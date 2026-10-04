@@ -15,8 +15,8 @@ curso.
    esta guía.
 2. Cada archivo de `src/topics/` es un módulo. El número del módulo coincide
    con el número del archivo.
-3. Cada módulo termina con **preguntas de entrevista de nivel senior**. La
-   respuesta está plegada: piensa la tuya primero y luego ábrela.
+3. Cada módulo termina con **preguntas de entrevista de nivel senior**, cada
+   una con su respuesta debajo. Intenta responder antes de leerla.
 4. Si algo no te queda claro, cámbialo en el archivo del tópico, ejecuta
    `npx tsc` y mira qué error aparece. El compilador es el mejor profesor.
 
@@ -113,8 +113,9 @@ Vite compila.
 
 ### Preguntas de entrevista (senior)
 
-<details>
-<summary>1. Si los tipos se borran en runtime, ¿cómo garantizas que la respuesta de una API cumple una interfaz?</summary>
+#### 1. Si los tipos se borran en runtime, ¿cómo garantizas que la respuesta de una API cumple una interfaz?
+
+**Respuesta:**
 
 No se puede con tipos solos. Hay que validar en runtime en el borde del
 sistema: con un *type guard* escrito a mano (`function isUser(x: unknown): x is User`)
@@ -122,10 +123,9 @@ o con una librería de esquemas (Zod, Valibot) que genere el tipo a partir del
 esquema, así el tipo y la validación no se desincronizan. Dentro del sistema,
 una vez validado, el tipo ya es confiable.
 
-</details>
+#### 2. ¿Qué diferencia hay entre revisar tipos y transpilar? ¿Por qué Vite no revisa tipos?
 
-<details>
-<summary>2. ¿Qué diferencia hay entre revisar tipos y transpilar? ¿Por qué Vite no revisa tipos?</summary>
+**Respuesta:**
 
 Transpilar es quitar la sintaxis de TypeScript y producir JavaScript; se puede
 hacer archivo por archivo, muy rápido (esbuild, SWC, Oxc). Revisar tipos
@@ -133,10 +133,9 @@ requiere entender el programa completo, porque un tipo puede venir de otro
 archivo. Vite separa las dos tareas para que el servidor de desarrollo sea
 rápido; la revisión se hace con `tsc` (en el editor, en CI o en `npm run build`).
 
-</details>
+#### 3. ¿Qué activa `strict` y por qué conviene en un proyecto nuevo?
 
-<details>
-<summary>3. ¿Qué activa <code>strict</code> y por qué conviene en un proyecto nuevo?</summary>
+**Respuesta:**
 
 Agrupa varias revisiones, entre ellas `noImplicitAny` (prohíbe parámetros sin
 tipo que caen en `any`), `strictNullChecks` (`null` y `undefined` dejan de
@@ -145,18 +144,15 @@ proyecto nuevo cuesta poco activarlo; en uno existente se activa de a una
 opción para no tener miles de errores juntos. Angular genera proyectos con
 `strict` activo.
 
-</details>
+#### 4. ¿Qué es `isolatedModules` / `verbatimModuleSyntax` y por qué existen?
 
-<details>
-<summary>4. ¿Qué es <code>isolatedModules</code> / <code>verbatimModuleSyntax</code> y por qué existen?</summary>
+**Respuesta:**
 
 Las herramientas que transpilan archivo por archivo no pueden saber si un
 import es un tipo o un valor que vive en otro archivo. `verbatimModuleSyntax`
 obliga a escribir `import type { X }` para los tipos, así el transpilador
 puede borrar ese import sin mirar otros archivos. Este repositorio lo tiene
 activo.
-
-</details>
 
 <!-- /study-guide:section:typescript-fundamentals -->
 
@@ -262,8 +258,9 @@ literales para limitar los valores posibles.
 
 ### Preguntas de entrevista (senior)
 
-<details>
-<summary>1. Diferencia entre <code>any</code>, <code>unknown</code> y <code>never</code>. ¿Cuándo usarías cada uno?</summary>
+#### 1. Diferencia entre `any`, `unknown` y `never`. ¿Cuándo usarías cada uno?
+
+**Respuesta:**
 
 `any` desactiva la revisión: se puede asignar a todo y usar como sea; se
 contagia a lo que toca. `unknown` acepta cualquier valor pero no deja usarlo
@@ -273,20 +270,18 @@ valores: el retorno de una función que siempre lanza, o la rama imposible en
 un chequeo exhaustivo. `any` sólo se justifica en migraciones o con librerías
 mal tipadas, y aislado.
 
-</details>
+#### 2. ¿Qué tipo infiere TypeScript para `const x = 'a'` y para `let x = 'a'`? ¿Por qué?
 
-<details>
-<summary>2. ¿Qué tipo infiere TypeScript para <code>const x = 'a'</code> y para <code>let x = 'a'</code>? ¿Por qué?</summary>
+**Respuesta:**
 
 `const` infiere el literal `'a'` porque el valor no puede cambiar. `let`
 infiere `string` (*widening*) porque se espera reasignarlo. Lo mismo pasa con
 las propiedades de un objeto: `{ status: 'FULL' }` infiere `status: string`,
 salvo que se use `as const` o se anote el tipo.
 
-</details>
+#### 3. ¿Cómo garantizas que un `switch` sobre una unión cubre todos los casos?
 
-<details>
-<summary>3. ¿Cómo garantizas que un <code>switch</code> sobre una unión cubre todos los casos?</summary>
+**Respuesta:**
 
 Con un chequeo exhaustivo usando `never`:
 
@@ -307,10 +302,9 @@ function label(s: LifeStatus): string {
 Si mañana se agrega `'POISONED'` a `LifeStatus`, `s` deja de ser `never` en el
 `default` y el compilador marca el error en todos los `switch` que faltan.
 
-</details>
+#### 4. Unión de literales vs `enum` vs objeto `as const`: ¿qué eliges y por qué?
 
-<details>
-<summary>4. Unión de literales vs <code>enum</code> vs objeto <code>as const</code>: ¿qué eliges y por qué?</summary>
+**Respuesta:**
 
 - Unión de literales: cero código en runtime, se lee bien, buen autocompletado.
   No da una lista de valores para iterar.
@@ -325,17 +319,14 @@ En código nuevo suele preferirse la unión o el objeto `as const`; `enum` sigue
 siendo común en código Angular existente. En este repositorio `enum` está
 permitido a propósito.
 
-</details>
+#### 5. ¿Qué cambia `strictNullChecks`?
 
-<details>
-<summary>5. ¿Qué cambia <code>strictNullChecks</code>?</summary>
+**Respuesta:**
 
 Sin él, `null` y `undefined` se pueden asignar a cualquier tipo, y
 `user.name.length` compila aunque `user` pueda ser `null`. Con él, hay que
 declararlo (`string | null`) y estrecharlo antes de usarlo (`if (user)`,
 `user?.name`, `??`). Es la opción que más errores reales evita.
-
-</details>
 
 <!-- /study-guide:section:module-01-basic-types -->
 
@@ -462,8 +453,9 @@ literales escritos directamente reciben una revisión extra de propiedades.
 
 ### Preguntas de entrevista (senior)
 
-<details>
-<summary>1. <code>interface</code> vs <code>type</code>: ¿cuándo usas cada uno?</summary>
+#### 1. `interface` vs `type`: ¿cuándo usas cada uno?
+
+**Respuesta:**
 
 `type` es obligatorio para uniones, tuplas, tipos mapeados y condicionales.
 Para formas de objetos ambos sirven; muchas guías prefieren `interface` porque
@@ -474,10 +466,9 @@ permite *declaration merging*, útil para extender tipos de librerías
 (por ejemplo, agregar propiedades a `Window`). Lo importante es ser
 consistente en el proyecto.
 
-</details>
+#### 2. ¿Por qué `const c: Character = { ..., extra: 1 }` falla pero pasando por una variable intermedia no?
 
-<details>
-<summary>2. ¿Por qué <code>const c: Character = { ..., extra: 1 }</code> falla pero pasando por una variable intermedia no?</summary>
+**Respuesta:**
 
 Por la revisión de propiedades sobrantes (*excess property checking*), que
 sólo aplica a literales de objeto "frescos" asignados directamente a un tipo.
@@ -486,10 +477,9 @@ todo lo que `Character` exige, así que es asignable. Es una heurística para
 detectar errores de tipeo, no una garantía de que el objeto no tenga
 propiedades extra; en runtime puede tenerlas.
 
-</details>
+#### 3. ¿Qué es el tipado estructural y cómo simularías tipado nominal?
 
-<details>
-<summary>3. ¿Qué es el tipado estructural y cómo simularías tipado nominal?</summary>
+**Respuesta:**
 
 Dos tipos son compatibles si sus formas lo son, sin importar el nombre. Esto
 causa problemas cuando dos conceptos tienen la misma forma (`UserId` y
@@ -502,10 +492,9 @@ const toUserId = (s: string) => s as UserId
 
 Así un `OrderId` no se puede pasar donde se espera un `UserId`.
 
-</details>
+#### 4. ¿Diferencia entre `age?: number` y `age: number | undefined`?
 
-<details>
-<summary>4. ¿Diferencia entre <code>age?: number</code> y <code>age: number | undefined</code>?</summary>
+**Respuesta:**
 
 Con `?` la propiedad puede faltar del todo; con `| undefined` debe estar
 presente, aunque sea con valor `undefined`. Por defecto TypeScript también
@@ -513,10 +502,9 @@ permite asignar `undefined` explícito a una propiedad `?`; con
 `exactOptionalPropertyTypes` eso se prohíbe, y la diferencia importa para
 `'age' in obj`, `Object.keys` o al serializar a JSON.
 
-</details>
+#### 5. `const`, `readonly` y `Object.freeze`: ¿qué protege cada uno?
 
-<details>
-<summary>5. <code>const</code>, <code>readonly</code> y <code>Object.freeze</code>: ¿qué protege cada uno?</summary>
+**Respuesta:**
 
 `const` impide reasignar la variable, no cambiar el objeto. `readonly` (y
 `ReadonlyArray<T>` / `readonly T[]`) impide modificar en tiempo de compilación,
@@ -525,8 +513,6 @@ siendo mutables). `Object.freeze` protege en runtime y también es superficial.
 En Angular, tratar los datos como inmutables importa para la detección de
 cambios con `OnPush` y con signals: si mutas un objeto en lugar de crear uno
 nuevo, la referencia no cambia y la vista puede no actualizarse.
-
-</details>
 
 <!-- /study-guide:section:module-02-object-interface -->
 
