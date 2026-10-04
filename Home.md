@@ -7,6 +7,8 @@ repositorio es un proyecto independiente; esta wiki reúne la teoría.
 
 - [Guía de estudio](study-guide): teoría de cada tópico y preguntas de
   entrevista de nivel senior.
+- [Hoja de atajos de Angular](cheatsheet): referencia rápida de sintaxis, con
+  lo que es legacy y su forma actual.
 
 ## Proyectos
 
