@@ -46,6 +46,62 @@ angular-ufh/
 
 ---
 
+<!-- study-guide:section:angular-overview -->
+## Qué es Angular
+
+Angular es un framework *opinionado*: ya decidió por ti cómo se enruta, cómo
+se hacen los formularios, cómo se pide información a una API y cómo se
+organiza el código. Eso promueve orden y legibilidad, porque dos proyectos de
+Angular se parecen mucho entre sí.
+
+Con los años se volvió más flexible. Antes todo componente tenía que
+declararse dentro de un módulo (`NgModule`); hoy los componentes son
+*standalone*: cada uno declara lo que necesita y los módulos son opcionales.
+
+### Decoradores
+
+Un **decorador** es una etiqueta que empieza con `@` y se pone encima de una
+clase (o de una propiedad) para decirle a Angular qué es y cómo usarla. La
+clase sola es TypeScript normal; el decorador es lo que la convierte en
+componente, servicio o directiva.
+
+```ts
+@Component({
+  selector: 'app-hero',
+  template: `<h1>{{ name }}</h1>`
+})
+export class Hero {
+  name = 'Geralt'
+}
+```
+
+Sin `@Component`, `Hero` es una clase cualquiera. Con él, Angular sabe que es
+una pieza de pantalla, con qué etiqueta HTML se usa (`<app-hero>`) y qué
+dibuja.
+
+| Decorador             | Qué le dice a Angular                                        |
+| --------------------- | ------------------------------------------------------------ |
+| `@Component`          | Es una pieza de pantalla, con su template                    |
+| `@Directive`          | Agrega comportamiento a un elemento que ya existe            |
+| `@Pipe`               | Transforma un valor para mostrarlo (`{{ price \| currency }}`) |
+| `@Injectable`         | Es un servicio: Angular puede crearlo y entregarlo a quien lo pida |
+| `@Input` / `@Output`  | Datos que entran al componente / eventos que salen           |
+
+Por qué ayudan a leer el código: abres un archivo y, con sólo ver el
+decorador, ya sabes qué papel cumple esa clase.
+
+Por dentro, un decorador es una función que recibe la clase y le adjunta
+información (*metadata*). Angular lee esa información al compilar.
+
+Ojo: en el Angular actual varios decoradores de propiedad tienen un reemplazo
+en forma de función (`input()` y `output()` en lugar de `@Input` y `@Output`).
+Los de clase (`@Component`, `@Injectable`, `@Directive`, `@Pipe`) se siguen
+usando igual.
+
+<!-- /study-guide:section:angular-overview -->
+
+---
+
 <!-- study-guide:section:angular-myths -->
 ## Mitos sobre Angular
 
@@ -76,15 +132,37 @@ es muy buena y la comunidad es grande, así que ponerse al día cuesta poco.
 ### Mito 3: «Las aplicaciones de Angular son muy pesadas»
 
 **Realidad:** cada versión reduce el *bundle* (lo que el navegador tiene que
-descargar). Hoy el peso depende sobre todo de ti:
+descargar). Hoy el peso depende sobre todo de ti y de las buenas prácticas
+que apliques.
 
-- Cuántas dependencias agregas al proyecto.
-- Si usas *lazy loading*: cargar cada pantalla sólo cuando alguien la visita,
-  en lugar de descargar todo al entrar.
+**Para que pese menos:**
 
-Otras buenas prácticas, como manejar bien el ciclo de vida de los componentes
-y cerrar las suscripciones, no reducen el peso, pero evitan que la aplicación
-se vuelva lenta con el uso.
+- ***Lazy loading* de rutas.** Cada pantalla se descarga sólo cuando alguien
+  la visita, en lugar de bajar todo al entrar:
+  `{ path: 'heroes', loadComponent: () => import('./heroes/heroes').then(m => m.Heroes) }`.
+- **`@defer` en el template.** Lo mismo, pero para un pedazo de pantalla: un
+  gráfico pesado se descarga recién cuando aparece en el área visible.
+- **Cuidar las dependencias.** Cada librería que instalas viaja al navegador.
+  Importa sólo lo que usas y desconfía de las librerías enormes para tareas
+  pequeñas.
+- **Componentes compartidos.** Un botón o una tarjeta se escriben una vez y
+  se reutilizan; copiar y pegar el mismo código en diez pantallas lo descarga
+  diez veces.
+- ***Budgets*.** En `angular.json` se define un tamaño máximo; si el build lo
+  supera, avisa o falla. Así el peso no crece sin que nadie lo note.
+
+**Para que no se vuelva lenta con el uso** (no cambia el peso, sí la
+experiencia):
+
+- **Cerrar las suscripciones.** Una suscripción abierta sigue trabajando
+  aunque el componente ya no esté en pantalla, y la memoria nunca se libera.
+  Se evita con el pipe `async` en el template o con `takeUntilDestroyed()`.
+- **Respetar el ciclo de vida.** Lo que el componente abre (un temporizador,
+  un *listener*) lo cierra al destruirse (`ngOnDestroy` o `DestroyRef`).
+- **Signals u `OnPush`.** Angular revisa sólo los componentes cuyos datos
+  cambiaron, en lugar de revisar todos.
+- **`track` en `@for`.** Al cambiar una lista, Angular reutiliza los elementos
+  que ya estaban en pantalla en lugar de dibujarlos de nuevo.
 
 ### Mito 4: «Angular no es SEO friendly»
 
@@ -93,6 +171,38 @@ dejarla armada de antemano al compilar (*prerender*). En los dos casos Google
 recibe HTML con el contenido ya puesto, no una página vacía que depende de
 JavaScript. Después, en el navegador, Angular «hidrata» esa página: la vuelve
 interactiva sin dibujarla otra vez.
+
+**De dónde viene el mito.** Una aplicación clásica de Angular se dibuja en el
+navegador (CSR, *client-side rendering*). El servidor manda un HTML casi
+vacío, apenas `<app-root></app-root>` y los scripts, y el contenido aparece
+recién cuando el JavaScript se descarga y corre. Un robot que lee ese HTML sin
+ejecutar JavaScript no ve nada. Google sí ejecuta JavaScript, pero lo hace más
+tarde y con límites; las vistas previas de redes sociales y apps de mensajería
+directamente no lo ejecutan.
+
+**Las tres formas de dibujar la página:**
+
+```text
+CSR         servidor manda HTML vacío ------> el navegador baja el JS -> el JS dibuja la página
+SSR         servidor dibuja en cada visita -> manda HTML completo ----> hidratación
+Prerender   se dibuja una vez al compilar --> se guarda como .html ---> hidratación
+```
+
+- **SSR** (*server-side rendering*): sirve cuando el contenido cambia seguido
+  o depende de quién visita (una tienda, un perfil público).
+- **Prerender** (también llamado SSG): sirve cuando el contenido casi no
+  cambia (un blog, una página de presentación). Es lo más rápido, porque el
+  HTML ya está hecho.
+- **CSR**: alcanza para pantallas detrás de un login, donde el SEO no importa.
+
+**Qué es la hidratación.** El HTML que llega del servidor se ve, pero todavía
+no responde: los botones no hacen nada. Hidratar es el momento en que Angular,
+ya en el navegador, reconoce ese HTML que está en pantalla y le conecta los
+eventos y el estado. No lo borra ni lo dibuja otra vez; antes de la versión 16
+sí lo hacía, y la página parpadeaba.
+
+**Un beneficio extra.** Como el contenido llega ya dibujado, la página se ve
+antes. Google también mide esa velocidad para posicionar.
 
 Ojo: hay que activarlo (`ng new --ssr` al crear el proyecto, o
 `ng add @angular/ssr` después). Sin eso, la aplicación se dibuja sólo en el
@@ -180,6 +290,36 @@ versión final. En el navegador no queda ningún `string`, `interface` ni
 aplicación ya está corriendo (la respuesta de una API, lo que alguien escribe
 en un formulario). Para eso hace falta código de verdad: una función que
 compruebe el dato (*type guard*) o una librería de validación.
+
+### Babel, transpiladores y por qué aquí no hacen falta
+
+Los navegadores sólo entienden JavaScript, y los más viejos sólo entienden
+JavaScript viejo. Un **transpilador** (o transformador) es un programa que
+traduce código a otro código equivalente: de JavaScript moderno a uno más
+antiguo, o de TypeScript a JavaScript.
+
+**Babel** es el transpilador más conocido. Nació para poder escribir
+JavaScript moderno y que igual funcionara en navegadores viejos. Se arma con
+*plugins* y *presets*: uno por cada cosa que quieres traducir, y hay que
+configurarlos a mano.
+
+```text
+  JavaScript moderno   --Babel-->   JavaScript que entiende un navegador viejo
+  TypeScript           --tsc--->    JavaScript (la versión que pidas en "target")
+```
+
+Con TypeScript ese paso extra no hace falta: el compilador ya sabe traducir la
+sintaxis moderna a la versión de JavaScript que le indiques en `target`.
+Escribes con las características nuevas del lenguaje y sale código compatible,
+sin instalar ni configurar Babel.
+
+Ojo: traducir sintaxis no es lo mismo que agregar funciones que el navegador
+no tiene. Si usas un método nuevo (por ejemplo `array.at(-1)`) en un navegador
+que no lo trae, ningún transpilador lo inventa; para eso existen los
+*polyfills*.
+
+En este repositorio quien traduce es Vite, con su transpilador integrado
+(`tsc` sólo revisa). En Angular lo hace el CLI: tampoco configuras nada.
 
 ### Cómo se aplica en este repositorio
 
