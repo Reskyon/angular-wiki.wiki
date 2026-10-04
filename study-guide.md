@@ -28,7 +28,8 @@ angular-ufh/
     └── src/topics/
         ├── 01-basic-types.ts       Módulo 1: tipos básicos
         ├── 02-object-interface.ts  Módulo 2: arrays e interfaces
-        └── 03-functions.ts         Módulo 3: funciones
+        ├── 03-functions.ts         Módulo 3: funciones
+        └── 04-homework-types.ts    Módulo 4: tarea, interfaces anidadas
 ```
 
 ## Ruta recomendada
@@ -39,6 +40,7 @@ angular-ufh/
 | 1     | Tipos básicos, literales y uniones         | Leer y escribir anotaciones de tipo sin dudar          |
 | 2     | Arrays tipados e interfaces                | Describir la forma de un objeto y entender los errores |
 | 3     | Funciones y parámetros                     | Tipar parámetros y retornos, opcionales y por defecto  |
+| 4     | Tarea: interfaces anidadas                 | Componer interfaces y nombrar tipos según convención   |
 
 ---
 
@@ -995,6 +997,258 @@ eso en estado de UI se prefiere la inmutabilidad
 `readonly` en la interfaz para que `tsc` impida la mutación.
 
 <!-- /study-guide:section:module-03-functions -->
+
+---
+
+<!-- study-guide:section:module-04-homework-types -->
+## Parte 1 · Módulo 4. Tarea: interfaces anidadas
+
+Archivo: `01-typescript-intro/src/topics/04-homework-types.ts`
+
+### El enunciado
+
+> Crear una interfaz `SuperHero` con `name` (string), `age` (number),
+> `address` (un objeto con `street`, `country` y `city`) y un método
+> `showAddress` que devuelva un texto con el nombre y la dirección del héroe.
+> Después crear un objeto que cumpla la interfaz y llamar a `showAddress`.
+
+Esta tarea junta lo visto en los módulos 2 y 3: interfaces, propiedades de
+tipo objeto y funciones dentro de una interfaz.
+
+### El problema que resuelve
+
+Los datos reales casi nunca son planos: un héroe tiene una dirección, un
+pedido tiene un cliente, un cliente tiene una dirección. Hace falta describir
+**objetos dentro de objetos**, y poder reutilizar la descripción de la parte
+interna (la dirección) en otros lugares.
+
+### Definición simple
+
+- **Interfaz anidada**: una propiedad cuyo tipo es otra interfaz
+  (`address: Address`).
+- **Composición**: armar un tipo grande a partir de tipos pequeños.
+- **Convención de nombres**: reglas de escritura que no exige el compilador
+  pero que todo el equipo sigue para que el código se lea igual.
+
+### La solución del repositorio
+
+```ts
+interface Address {
+  street: string
+  country: string
+  city: string
+}
+
+interface SuperHero {
+  name: string
+  age: number
+  address: Address
+  showAddress: () => string
+}
+
+const superHeroe: SuperHero = {
+  name: "Spiderman",
+  age: 30,
+  address: {
+    street: "Main St",
+    country: "USA",
+    city: "NY",
+  },
+  showAddress() {
+    return this.name + ", " + this.address.city + ", " + this.address.country
+  },
+}
+
+console.log(superHeroe.showAddress()) // Spiderman, NY, USA
+```
+
+```text
+SuperHero
+├── name: string
+├── age: number
+├── address: Address ──> Address
+│                        ├── street: string
+│                        ├── country: string
+│                        └── city: string
+└── showAddress: () => string
+```
+
+### Cómo funciona por dentro
+
+**Interfaz separada o tipo en línea.** La dirección se podría escribir dentro
+de `SuperHero`:
+
+```ts
+interface SuperHero {
+  address: { street: string; country: string; city: string } // tipo en línea
+}
+```
+
+Funciona igual, pero separarla en `Address` tiene ventajas: se reutiliza (un
+`Villain` o un `Company` también tienen dirección), tiene nombre propio en los
+mensajes de error y se puede usar como tipo de un parámetro
+(`function formatAddress(a: Address)`).
+
+**Las revisiones llegan a los objetos internos.** TypeScript revisa cada
+nivel, también dentro de `address`:
+
+```ts
+address: { street: 's', country: 'c' }
+// error: Property 'city' is missing ... but required in type 'Address'.
+
+address: { street: 's', country: 'c', city: 'x', zip: '1' }
+// error: Object literal may only specify known properties, and 'zip' does not exist in type 'Address'.
+```
+
+**El tipo de retorno del método también se revisa.** `showAddress: () => string`
+obliga a devolver un texto. Si el método no tiene `return`, `tsc` da
+`Type '() => void' is not assignable to type '() => string'`.
+
+**`this` dentro de `showAddress`.** Igual que en el Módulo 3: con la forma
+corta `showAddress() { ... }`, `this` es el objeto y TypeScript sabe que es un
+`SuperHero`. Con una flecha, `this` no sería el héroe.
+
+### Convenciones de nombres
+
+El comentario del archivo dice que las interfaces usan *UpperCamelCase*
+(también llamado **PascalCase**). La regla es más general: en TypeScript,
+**todos los tipos** se escriben en PascalCase, no sólo las interfaces:
+
+| Qué se nombra                              | Convención                    | Ejemplo                   |
+| ------------------------------------------ | ----------------------------- | ------------------------- |
+| Interfaces, alias `type`, clases, `enum`   | PascalCase                    | `SuperHero`, `LifeStatus` |
+| Variables, funciones, métodos, propiedades | camelCase                     | `showAddress`, `hpPoints` |
+| Constantes fijas de configuración          | UPPER_SNAKE_CASE              | `MAX_HP`                  |
+| Miembros de un `enum`                      | PascalCase o UPPER_SNAKE_CASE | `Status.Full`, `FULL`     |
+
+Así, con sólo leer `SuperHero` sabes que es un tipo, y con `superHero` que es
+un valor. No se usa el prefijo `I` (`ISuperHero`): la guía oficial de
+TypeScript y la de Angular lo desaconsejan.
+
+### Detalles de estilo en este archivo
+
+El código compila y funciona, pero tiene tres diferencias con las
+convenciones del resto del repositorio:
+
+- **Comillas dobles** (`"Spiderman"`). El repositorio usa comillas simples.
+- **`superHeroe`** mezcla inglés y español. Siguiendo la regla de código en
+  inglés, sería `superHero`.
+- **Concatenación con `+`**. Un *template literal* (Módulo 3) se lee mejor:
+
+```ts
+showAddress() {
+  return `${this.name}, ${this.address.city}, ${this.address.country}`
+}
+```
+
+### Comparación con Angular
+
+Así se modelan los datos de una API en Angular: una interfaz por entidad y
+otras para sus partes (`Address`, `Order`, `OrderItem`). Pero hay una trampa:
+**los datos que llegan de una API son JSON, y JSON no tiene funciones**. Si
+una interfaz de datos incluye un método, como `showAddress`, el objeto que
+devuelve `http.get<SuperHero>()` no lo tendrá. Ver la pregunta 4.
+
+### Errores comunes
+
+- Repetir la misma forma en línea en varias interfaces en lugar de extraerla
+  a un tipo con nombre.
+- Creer que `Readonly<SuperHero>` o `Partial<SuperHero>` llegan a los objetos
+  internos. Sólo actúan sobre el primer nivel (preguntas 2 y 3).
+- Poner métodos en interfaces que describen datos de una API.
+
+### Resumen
+
+Las interfaces se componen: una propiedad puede tener como tipo otra
+interfaz, y TypeScript revisa todos los niveles. Todos los tipos van en
+PascalCase y todos los valores en camelCase.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Cuándo extraes un tipo anidado a su propia interfaz y cuándo lo dejas en línea?
+
+**Respuesta:**
+
+Se extrae cuando se reutiliza en más de un lugar, cuando tiene significado
+propio en el dominio (una `Address` existe aunque no haya héroe), cuando se
+usa como parámetro o retorno de una función, o cuando los mensajes de error
+con el tipo en línea se vuelven ilegibles. Se deja en línea cuando es pequeño,
+se usa en un solo lugar y no tiene sentido fuera de su contenedor (por
+ejemplo, las opciones de una única función). Si después hace falta el tipo
+interno, se puede obtener sin duplicarlo: `type Address = SuperHero['address']`.
+
+#### 2. `Readonly<SuperHero>`: ¿impide modificar `hero.address.city`?
+
+**Respuesta:**
+
+No. `Readonly<T>` es **superficial**: marca como `readonly` sólo las
+propiedades del primer nivel.
+
+```ts
+const hero: Readonly<SuperHero> = superHeroe
+hero.name = 'Batman'      // error: Cannot assign to 'name' because it is a read-only property.
+hero.address.city = 'LA'  // compila: address es readonly, pero su contenido no
+```
+
+Para proteger todos los niveles hay que marcar `readonly` también en
+`Address`, o escribir un tipo recursivo (`DeepReadonly<T>`) con tipos
+mapeados y condicionales. `Object.freeze` tiene la misma limitación en
+runtime. Para estado de UI en Angular, la práctica habitual es no mutar y
+crear objetos nuevos con *spread* en cada nivel que cambia.
+
+#### 3. Quieres actualizar sólo la ciudad de un héroe. ¿Sirve `Partial<SuperHero>`?
+
+**Respuesta:**
+
+No del todo, porque `Partial<T>` también es superficial: hace opcional
+`address`, pero si la pasas, tiene que ser una `Address` completa.
+
+```ts
+const patch: Partial<SuperHero> = { address: { city: 'LA' } }
+// error: Type '{ city: string; }' is missing the following properties from type 'Address': street, country
+```
+
+Opciones: un tipo específico para la operación
+(`{ address?: Partial<Address> }`), un `DeepPartial<T>` recursivo, o derivar
+tipos con `Pick` y `Omit`
+(`type HeroSummary = Pick<SuperHero, 'name' | 'age'>`). En APIs suele ser más
+claro un tipo por operación (`UpdateHeroAddress`) que un `DeepPartial`
+genérico, porque documenta exactamente qué se puede cambiar.
+
+#### 4. Una interfaz con métodos describe la respuesta de una API. ¿Qué puede salir mal?
+
+**Respuesta:**
+
+JSON sólo transporta datos: textos, números, booleanos, arrays y objetos. No
+tiene funciones. El código compila, pero falla al ejecutarse:
+
+```ts
+const hero = JSON.parse(body) as SuperHero  // compila: as no valida nada
+hero.showAddress()                          // TypeError: hero.showAddress is not a function
+```
+
+Lo mismo pasa con `http.get<SuperHero>()` en Angular: el genérico es sólo una
+promesa al compilador. La solución es separar **datos** de **comportamiento**:
+una interfaz sólo con datos para lo que viene de la API (`SuperHeroDto`) y
+funciones aparte que trabajan sobre ella
+(`formatAddress(hero: SuperHeroDto): string`), o una clase que se construye a
+partir del DTO después de validarlo. Para validar en runtime, ver la sección 0.
+
+#### 5. ¿Por qué PascalCase para tipos y camelCase para valores? ¿Usarías el prefijo `I`?
+
+**Respuesta:**
+
+TypeScript tiene dos espacios de nombres: el de los **tipos** y el de los
+**valores**. Un mismo nombre puede existir en los dos (por ejemplo, una clase
+es a la vez un tipo y un valor). La convención de mayúsculas hace visible en
+cuál estás: `SuperHero` es un tipo, `superHero` es un valor. El prefijo `I`
+(`ISuperHero`) viene de C# y Java; la guía de TypeScript y la de Angular lo
+desaconsejan porque al que usa el tipo no le importa si es una `interface` o
+un `type`, y si cambias uno por el otro tendrías que renombrarlo en todo el
+código. Lo importante, en cualquier caso, es que el equipo sea consistente; un
+linter (`@typescript-eslint/naming-convention`) puede exigirlo.
+
+<!-- /study-guide:section:module-04-homework-types -->
 
 ---
 
