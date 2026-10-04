@@ -686,10 +686,17 @@ describa un objeto (`class Sq implements Shape` funciona con
 ### Funciones que modifican objetos y *early return*
 
 ```ts
+const MAX_HP = 100
+
 const healCharacter = (character: Character, amount: number) => {
-  if (character.hp === 100) { return }
-  character.hp += amount
+  if (character.hp >= MAX_HP) { return }
+  character.hp = Math.min(character.hp + amount, MAX_HP)
 }
+
+healCharacter(geralt, 20) // 70 -> 90
+healCharacter(geralt, 20) // 90 -> 100 (Math.min evita llegar a 110)
+healCharacter(geralt, 20) // ya está en 100: early return, sigue en 100
+geralt.showHp()           // "Current HP of Geralt is: 100"
 ```
 
 - **El tipo atrapa errores de tipeo.** `character.healtPoints += amount` da
@@ -701,33 +708,34 @@ const healCharacter = (character: Character, amount: number) => {
 - **Los objetos se pasan por referencia.** `healCharacter` no devuelve nada:
   modifica el mismo objeto `geralt` que recibió.
 
-**Cuidado: este ejemplo no limita la vida a 100.** La condición sólo detiene
-la curación si el HP vale **exactamente** 100:
+**El error que tenía la primera versión.** El ejemplo empezó con un tope que
+no funcionaba:
+
+```ts
+if (character.hp === 100) { return }
+character.hp += amount
+```
+
+La condición sólo detenía la curación si el HP valía **exactamente** 100:
 
 ```text
 hp inicial            70
 healCharacter(+20)    70 !== 100  -> suma  -> 90
 healCharacter(+20)    90 !== 100  -> suma  -> 110   <- supera el máximo
-geralt.showHp()       "Current HP of Geralt is: 110"
 ```
 
-El comentario del archivo dice que la segunda llamada deja el HP en 90, pero al
-ejecutarlo da 110. Para poner un tope real:
+La versión actual lo corrige así:
 
-```ts
-const MAX_HP = 100
+- `>=` en lugar de `===`: también se detiene si el HP ya llegó por encima del
+  máximo por otro camino.
+- `Math.min(hp + amount, MAX_HP)`: devuelve el menor de los dos valores, así
+  que la suma nunca pasa del máximo.
+- Además, `MAX_HP` reemplaza el `100` escrito a mano (un "número mágico"): si
+  el máximo cambia, se cambia en un solo lugar.
 
-const healCharacter = (character: Character, amount: number) => {
-  if (character.hp >= MAX_HP) { return }
-  character.hp = Math.min(character.hp + amount, MAX_HP)
-}
-// 70 -> 90 -> 100
-```
-
-`>=` cubre también un HP que ya llegó por encima del máximo por otro camino, y
-`Math.min` asegura que la suma nunca lo pase. TypeScript no detecta este tipo
-de error: los tipos revisan **qué** datos usas, no **si la lógica es
-correcta**. Para eso están las pruebas.
+TypeScript no detectó el error original: los tipos revisan **qué** datos usas,
+no **si la lógica es correcta**. Ambas versiones compilan igual. Para eso están
+las pruebas.
 
 ### Detalle de este proyecto: `export { }`
 
