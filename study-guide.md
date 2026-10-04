@@ -19,6 +19,8 @@ curso.
    una con su respuesta debajo. Intenta responder antes de leerla.
 4. Si algo no te queda claro, cámbialo en el archivo del tópico, ejecuta
    `npx tsc` y mira qué error aparece. El compilador es el mejor profesor.
+   (`tsc` es el compilador de TypeScript; la Introducción explica qué es y
+   qué hace.)
 
 ## Mapa general
 
@@ -272,6 +274,30 @@ variable).
 
 ### Cómo funciona por dentro
 
+En este proyecto trabajan dos herramientas, y cada una hace una cosa distinta.
+
+**`tsc`** son las siglas de ***T**ype**S**cript **C**ompiler*: el compilador
+de TypeScript. Es el programa oficial del lenguaje y viene dentro del paquete
+`typescript` de npm. Sabe hacer dos trabajos:
+
+- **Revisar los tipos**: lee todo el proyecto y avisa de cada error.
+- **Generar JavaScript**: convierte los archivos `.ts` en archivos `.js`.
+
+Aquí sólo se usa para lo primero (la opción `noEmit` de `tsconfig.json` apaga
+lo segundo). Se ejecuta con `npx tsc`; `npx` corre un programa instalado en el
+proyecto sin tener que instalarlo en toda la computadora.
+
+**Vite** no es una sigla: es «rápido» en francés, y se pronuncia «vit». Es
+una herramienta de desarrollo que también hace dos trabajos:
+
+- **Servidor de desarrollo** (`npm run dev`): muestra la aplicación en el
+  navegador y la actualiza al instante cada vez que guardas un archivo.
+- **Empaquetador** (`npm run build`): junta y comprime todo el código en
+  pocos archivos listos para publicar, en la carpeta `dist/`.
+
+Para ser rápido, Vite convierte TypeScript a JavaScript **sin revisar los
+tipos**: simplemente los quita. Por eso hacen falta las dos herramientas.
+
 ```text
   archivo.ts
       |
@@ -316,10 +342,76 @@ sin instalar ni configurar Babel.
 Ojo: traducir sintaxis no es lo mismo que agregar funciones que el navegador
 no tiene. Si usas un método nuevo (por ejemplo `array.at(-1)`) en un navegador
 que no lo trae, ningún transpilador lo inventa; para eso existen los
-*polyfills*.
+*polyfills*, que se explican a continuación.
 
 En este repositorio quien traduce es Vite, con su transpilador integrado
-(`tsc` sólo revisa). En Angular lo hace el CLI: tampoco configuras nada.
+(`tsc` sólo revisa). En Angular lo hace el CLI, que por dentro también usa
+Vite para el servidor de desarrollo: tampoco configuras nada.
+
+### Polyfills
+
+Un **polyfill** es un pedazo de código que le agrega a un navegador una
+función que todavía no trae. El nombre viene de Polyfilla, una marca de
+masilla para tapar agujeros en la pared: un polyfill «rellena el hueco» de lo
+que le falta al navegador.
+
+Funciona así: al cargar la página, el polyfill pregunta «¿este navegador ya
+tiene esta función?». Si la tiene, no hace nada. Si no, la escribe usando
+JavaScript que el navegador sí entiende.
+
+```js
+// Simplified polyfill for Array.prototype.at
+if (!Array.prototype.at) {
+  Array.prototype.at = function (index) {
+    const position = index < 0 ? this.length + index : index
+    return this[position]
+  }
+}
+
+['a', 'b', 'c'].at(-1) // 'c', even in a browser that never had .at()
+```
+
+**Transpilador o polyfill: cuál resuelve qué.** La diferencia está en si lo
+nuevo es una forma de *escribir* o una *función que existe*:
+
+| Lo nuevo es...                         | Ejemplos                                   | Lo resuelve      |
+| -------------------------------------- | ------------------------------------------ | ---------------- |
+| **Sintaxis** (una forma de escribir)   | `a?.b`, `a ?? b`, `=>`, `class`, `async`/`await` | Un transpilador  |
+| **Una función u objeto** que no existe | `array.at()`, `Promise`, `fetch()`, `structuredClone()` | Un polyfill      |
+
+Un navegador viejo ni siquiera puede leer `a?.b`: falla antes de ejecutar
+nada, así que hay que reescribirlo (transpilar). En cambio `array.at(-1)` se
+lee sin problema; lo que falla es que `.at` no existe, y eso se arregla
+agregándolo (polyfill).
+
+**Ejemplos de polyfills conocidos:**
+
+- `Promise` y `fetch()`: durante años no existieron en Internet Explorer, y
+  casi todo proyecto cargaba un polyfill para cada uno.
+- `Array.prototype.includes()`, `Object.entries()`, `String.prototype.padStart()`:
+  métodos que fueron llegando versión a versión.
+- `structuredClone()` y `Array.prototype.at()`: más recientes; faltan en
+  navegadores de hace pocos años.
+- **core-js**: la librería más usada. Trae polyfills para casi todo el
+  JavaScript moderno, y se puede cargar sólo la parte que necesitas.
+
+**Qué no puede hacer un polyfill.** No todo se puede imitar con JavaScript.
+Si la función depende de algo que el navegador no tiene por dentro (acceso a
+la cámara, una API de gráficos nueva), no hay polyfill posible.
+
+**TypeScript no agrega polyfills.** La opción `target` de `tsconfig.json` sólo
+traduce sintaxis, y la opción `lib` sólo le dice al compilador qué funciones
+*dar por existentes* para no marcar error. Si escribes `array.at(-1)` con
+`lib: ["ES2023"]`, compila; que funcione en el navegador es asunto tuyo.
+
+**En este repositorio** no hay polyfills: se apunta a navegadores modernos
+(`target: "es2023"`). **En Angular** las versiones antiguas traían un archivo
+`polyfills.ts` lleno de imports de core-js para soportar Internet Explorer;
+hoy sólo soporta navegadores modernos y en `angular.json` la lista
+`polyfills` suele tener una sola entrada, `zone.js`.
+
+El precio de un polyfill es que es código extra que el navegador descarga.
+Agrega sólo los que necesiten los navegadores que de verdad quieres soportar.
 
 ### Cómo se aplica en este repositorio
 
