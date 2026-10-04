@@ -1110,9 +1110,8 @@ corta `showAddress() { ... }`, `this` es el objeto y TypeScript sabe que es un
 
 ### Convenciones de nombres
 
-El comentario del archivo dice que las interfaces usan *UpperCamelCase*
-(también llamado **PascalCase**). La regla es más general: en TypeScript,
-**todos los tipos** se escriben en PascalCase, no sólo las interfaces:
+En TypeScript, **todos los tipos** se escriben en *UpperCamelCase* (también
+llamado **PascalCase**), no sólo las interfaces:
 
 | Qué se nombra                              | Convención                    | Ejemplo                   |
 | ------------------------------------------ | ----------------------------- | ------------------------- |
