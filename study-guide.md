@@ -747,13 +747,15 @@ const bad: Character = {
 Una flecha usa el `this` de afuera; en el nivel superior de un módulo ese
 `this` es `undefined`.
 
-**¿Por qué `interface` y no `type`?** El comentario del archivo da dos motivos.
-Uno es correcto: las interfaces se pueden **fusionar** (dos declaraciones con
-el mismo nombre se combinan en una). El otro hay que matizarlo: una clase
-puede hacer `implements` de una interfaz, pero **también de un `type`** que
-describa un objeto (`class Sq implements Shape` funciona con
-`type Shape = { area(): number }`). La diferencia real está en la tabla de
-`interface` o `type` del Módulo 2.
+**¿Por qué `interface` y no `type`?** Para un objeto, los dos sirven. Poder
+extenderse o implementarse **no es exclusivo** de las interfaces: una clase
+puede hacer `implements` de un `type` que describa un objeto
+(`class Sq implements Shape` funciona con `type Shape = { area(): number }`),
+y una interfaz puede hacer `extends` de un `type`. Las diferencias reales son
+dos: las interfaces se pueden **fusionar** (dos declaraciones con el mismo
+nombre se combinan en una), y `extends` informa mejor los conflictos entre
+propiedades que una intersección (`&`). Usar `interface` para objetos es una
+convención común. La tabla completa está en `interface` o `type` del Módulo 2.
 
 ### Funciones que modifican objetos y *early return*
 
