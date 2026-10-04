@@ -46,8 +46,12 @@ angular-ufh/
 
 ---
 
+# Parte 1: TypeScript sin framework
+
+Proyecto: `01-typescript-intro/`
+
 <!-- study-guide:section:typescript-fundamentals -->
-## Parte 1 · 0. Qué es TypeScript
+## Introducción: qué es TypeScript
 
 ### El problema que resuelve
 
@@ -62,13 +66,16 @@ hp.toUpperCase() // TypeError en runtime
 ```
 
 TypeScript agrega un **sistema de tipos que se revisa antes de ejecutar**. El
-mismo error aparece en el editor, mientras escribes.
+mismo error aparece en el editor, mientras escribes. En esta guía, *runtime*
+significa «cuando el código ya se está ejecutando».
 
 ### Definición simple
 
-TypeScript es JavaScript con anotaciones de tipo. Todo JavaScript válido es
-casi siempre TypeScript válido; TypeScript sólo agrega información para que el
-compilador pueda revisar el código.
+TypeScript es un *superset* de JavaScript: es JavaScript con tipos encima.
+Casi todo el JavaScript que ya conoces también es TypeScript válido. Los tipos
+sirven para dos cosas: saber si el código tiene errores **antes de
+ejecutarlo**, y que se lea mejor (con ver `hp: number` ya sabes qué guarda esa
+variable).
 
 ### Cómo funciona por dentro
 
@@ -83,10 +90,13 @@ compilador pueda revisar el código.
                            el navegador ejecuta JavaScript
 ```
 
-Idea clave: **los tipos se borran** (*type erasure*). En el navegador no
-queda ningún `string`, `interface` ni `type`. Por eso TypeScript no puede
-validar datos que llegan en runtime (una API, un formulario): eso requiere
-código real (*type guards* o librerías de validación).
+Idea clave: **los tipos se borran** al compilar (*type erasure*). Son como las
+notas a lápiz en un borrador: ayudan mientras escribes, pero no salen en la
+versión final. En el navegador no queda ningún `string`, `interface` ni
+`type`. Por eso TypeScript no puede revisar los datos que llegan cuando la
+aplicación ya está corriendo (la respuesta de una API, lo que alguien escribe
+en un formulario). Para eso hace falta código de verdad: una función que
+compruebe el dato (*type guard*) o una librería de validación.
 
 ### Cómo se aplica en este repositorio
 
@@ -101,9 +111,9 @@ código real (*type guards* o librerías de validación).
 
 ### Comparación con Angular
 
-Angular usa el mismo compilador de TypeScript, pero envuelto en su propio
-compilador (`ngc`), que además revisa los templates HTML. Lo que aprendas aquí
-aplica directamente a componentes, servicios y formularios.
+Angular está escrito en TypeScript y usa el mismo compilador, al que le suma
+el suyo propio para revisar también los templates HTML. Todo lo que aprendas
+aquí lo vas a usar tal cual en componentes, servicios y formularios.
 
 ### Errores comunes
 
@@ -123,11 +133,12 @@ Vite compila.
 
 **Respuesta:**
 
-No se puede con tipos solos. Hay que validar en runtime en el borde del
-sistema: con un *type guard* escrito a mano (`function isUser(x: unknown): x is User`)
-o con una librería de esquemas (Zod, Valibot) que genere el tipo a partir del
-esquema, así el tipo y la validación no se desincronizan. Dentro del sistema,
-una vez validado, el tipo ya es confiable.
+No se puede con tipos solos. Hay que comprobar el dato cuando llega, justo en
+la entrada de la aplicación: con un *type guard* escrito a mano
+(`function isUser(x: unknown): x is User`) o con una librería de esquemas
+(Zod, Valibot) que genere el tipo a partir del esquema, así el tipo y la
+validación nunca dicen cosas distintas. Una vez comprobado en la entrada, el
+resto de la aplicación puede confiar en el tipo.
 
 #### 2. ¿Qué diferencia hay entre revisar tipos y transpilar? ¿Por qué Vite no revisa tipos?
 
@@ -154,18 +165,21 @@ opción para no tener miles de errores juntos. Angular genera proyectos con
 
 **Respuesta:**
 
-Las herramientas que transpilan archivo por archivo no pueden saber si un
-import es un tipo o un valor que vive en otro archivo. `verbatimModuleSyntax`
-obliga a escribir `import type { X }` para los tipos, así el transpilador
-puede borrar ese import sin mirar otros archivos. Este repositorio lo tiene
-activo.
+Las dos existen por la misma razón: las herramientas que convierten archivo
+por archivo (como Vite) no ven los demás archivos, así que no pueden saber si
+un import trae un tipo o un valor real. `isolatedModules` hace que `tsc` avise
+cuando escribes algo que esas herramientas no pueden convertir mirando un solo
+archivo. `verbatimModuleSyntax` va un paso más allá: obliga a escribir
+`import type { X }` para los tipos, y así la herramienta puede borrar ese
+import sin mirar nada más. Este repositorio tiene activo
+`verbatimModuleSyntax`.
 
 <!-- /study-guide:section:typescript-fundamentals -->
 
 ---
 
 <!-- study-guide:section:module-01-basic-types -->
-## Parte 1 · Módulo 1. Tipos básicos, literales y uniones
+## Módulo 1: Tipos básicos, literales y uniones
 
 Archivo: `01-typescript-intro/src/topics/01-basic-types.ts`
 
@@ -181,9 +195,10 @@ Sin tipos, `hpPoints = 'FUL'` (con un error de tipeo) pasaría sin aviso.
   (`const name: string`).
 - **Tipos primitivos**: `string`, `number`, `boolean`, `bigint`, `symbol`,
   `null`, `undefined`.
-- **Tipo literal**: un tipo que acepta un único valor (`'FULL'`).
-- **Unión** (`|`): un valor puede ser de uno de varios tipos.
-- **Alias de tipo** (`type`): un nombre para un tipo.
+- **Tipo literal**: un tipo que acepta un único valor exacto (`'FULL'` y nada
+  más).
+- **Unión** (`|`): se lee «o». `number | string` es «un número o un texto».
+- **Alias de tipo** (`type`): ponerle nombre a un tipo para no repetirlo.
 
 ### El código del repositorio
 
@@ -259,10 +274,12 @@ const a = 'Titus' // tipo: 'Titus'  (literal: un const no puede cambiar)
 let b = 'Titus'   // tipo: string   (se "ensancha": un let puede cambiar)
 ```
 
-A esto se le llama *widening*. En el archivo, `const name: string` pierde el
-tipo literal porque la anotación lo ensancha a `string` a propósito.
+A esto se le llama *widening* (ensanchar): pasar de un valor exacto a un tipo
+más amplio. En el archivo, `const name: string` es `string` y no `'Titus'`
+porque la anotación lo ensancha a propósito.
 
-**Narrowing (estrechamiento).** El tipo declarado de `hpPoints` es
+**Narrowing (estrechamiento).** Es lo contrario: ir descartando opciones hasta
+saber qué hay. El tipo declarado de `hpPoints` es
 `number | LifeStatus`, pero después de `hpPoints = 'FULL'` el compilador sabe
 que en ese punto vale exactamente `'FULL'`. TypeScript sigue el flujo del
 código y estrecha el tipo:
@@ -281,7 +298,7 @@ function describe(hp: number | LifeStatus) {
 ```text
 unknown  "puede ser cualquier cosa; demuéstrame qué es antes de usarlo"  (seguro)
 any      "puede ser cualquier cosa; no reviso nada"                     (apaga el sistema)
-never    "esto no puede ocurrir"                                         (unión vacía)
+never    "esto no puede ocurrir"                                         (ningún valor entra aquí)
 ```
 
 ### Comparación con JavaScript
@@ -320,9 +337,10 @@ literales para limitar los valores posibles. Para nombrar una unión se usa
 `any` desactiva la revisión: se puede asignar a todo y usar como sea; se
 contagia a lo que toca. `unknown` acepta cualquier valor pero no deja usarlo
 hasta estrecharlo (`typeof`, `instanceof`, un *type guard*); es el tipo
-correcto para datos externos y para `catch (e)`. `never` es el tipo sin
-valores: el retorno de una función que siempre lanza, o la rama imposible en
-un chequeo exhaustivo. `any` sólo se justifica en migraciones o con librerías
+correcto para datos externos y para `catch (e)`. `never` es el tipo donde no
+entra ningún valor: lo que devuelve una función que siempre lanza un error, o
+el caso «imposible» de un `switch` que ya cubrió todas las opciones
+(pregunta 3). `any` sólo se justifica en migraciones o con librerías
 mal tipadas, y aislado.
 
 #### 2. ¿Qué tipo infiere TypeScript para `const x = 'a'` y para `let x = 'a'`? ¿Por qué?
@@ -411,7 +429,7 @@ objetos que otros pueden extender, `type` para todo lo demás.
 ---
 
 <!-- study-guide:section:module-02-object-interface -->
-## Parte 1 · Módulo 2. Arrays tipados e interfaces
+## Módulo 2: Arrays tipados e interfaces
 
 Archivo: `01-typescript-intro/src/topics/02-object-interface.ts`
 
@@ -461,8 +479,9 @@ geralt.age = 100
 
 ### Cómo funciona por dentro
 
-**Tipado estructural.** TypeScript compara formas, no nombres. Cualquier objeto
-con las propiedades de `Character` es un `Character`, aunque nunca se haya
+**Tipado estructural.** TypeScript compara formas, no nombres. Es la regla de
+«si camina como pato y hace cuac, es un pato»: cualquier objeto con las
+propiedades de `Character` cuenta como un `Character`, aunque nunca se haya
 declarado así.
 
 ```text
@@ -481,8 +500,9 @@ const raw = { ..., extra: 1 }
 const c2: Character = raw               // sin error: raw ya no es un literal "fresco"
 ```
 
-La revisión sólo aplica a literales recién escritos, porque ahí casi siempre
-indica un error de tipeo. Con una variable intermedia, el tipado estructural
+La revisión sólo aplica a objetos escritos ahí mismo, entre llaves (lo que se
+llama un literal «fresco»), porque en ese caso una propiedad de más casi
+siempre es un error de tipeo. Con una variable intermedia, el tipado estructural
 acepta el objeto porque tiene todo lo que pide la interfaz.
 
 **Opcional no es lo mismo que `undefined`:**
@@ -498,7 +518,7 @@ En Angular las interfaces se usan para describir los datos: la respuesta de
 una API (`http.get<Character[]>(...)`), las entradas de un componente
 (`@Input() character!: Character` o `input<Character>()`) y los modelos de
 formularios. Recuerda que en `http.get<Character[]>` la interfaz no valida
-nada en runtime (ver la sección 0).
+nada en runtime (ver la Introducción).
 
 ### `interface` o `type`
 
@@ -539,7 +559,7 @@ literales escritos directamente reciben una revisión extra de propiedades.
 Para formas de objetos ambos sirven; muchas guías prefieren `interface` porque
 los errores son más legibles, `extends` falla temprano cuando hay propiedades
 incompatibles (una intersección `&` puede producir `never` en silencio) y el
-compilador cachea mejor las relaciones entre interfaces. `interface` además
+compilador trabaja más rápido con interfaces en proyectos grandes. `interface` además
 permite *declaration merging*, útil para extender tipos de librerías
 (por ejemplo, agregar propiedades a `Window`). Lo importante es ser
 consistente en el proyecto.
@@ -551,9 +571,9 @@ consistente en el proyecto.
 Por la revisión de propiedades sobrantes (*excess property checking*), que
 sólo aplica a literales de objeto "frescos" asignados directamente a un tipo.
 Con una variable intermedia rige el tipado estructural normal: el objeto tiene
-todo lo que `Character` exige, así que es asignable. Es una heurística para
+todo lo que `Character` exige, así que es asignable. Es una ayuda para
 detectar errores de tipeo, no una garantía de que el objeto no tenga
-propiedades extra; en runtime puede tenerlas.
+propiedades extra; al ejecutarse puede tenerlas.
 
 #### 3. ¿Qué es el tipado estructural y cómo simularías tipado nominal?
 
@@ -561,7 +581,8 @@ propiedades extra; en runtime puede tenerlas.
 
 Dos tipos son compatibles si sus formas lo son, sin importar el nombre. Esto
 causa problemas cuando dos conceptos tienen la misma forma (`UserId` y
-`OrderId`, ambos `string`). Se simula tipado nominal con *branded types*:
+`OrderId`, ambos `string`). Se simula tipado nominal con *branded types*, que
+consisten en pegarle al tipo una etiqueta que sólo existe para el compilador:
 
 ```ts
 type UserId = string & { readonly __brand: 'UserId' }
@@ -597,7 +618,7 @@ nuevo, la referencia no cambia y la vista puede no actualizarse.
 ---
 
 <!-- study-guide:section:module-03-functions -->
-## Parte 1 · Módulo 3. Funciones y parámetros
+## Módulo 3: Funciones y parámetros
 
 Archivo: `01-typescript-intro/src/topics/03-functions.ts`
 
@@ -783,8 +804,8 @@ geralt.showHp()           // "Current HP of Geralt is: 100"
 - **Early return** (o *guard clause*): salir de la función al principio cuando
   no hay nada que hacer, en lugar de envolver todo en un `if`. Hace el código
   más fácil de leer; el beneficio no es de rendimiento sino de claridad.
-- **Los objetos se pasan por referencia.** `healCharacter` no devuelve nada:
-  modifica el mismo objeto `geralt` que recibió.
+- **La función recibe el mismo objeto, no una copia.** `healCharacter` no
+  devuelve nada: modifica directamente el `geralt` que le pasaron.
 
 **El error que tenía la primera versión.** El ejemplo empezó con un tope que
 no funcionaba:
@@ -859,7 +880,8 @@ lógica: un tope mal escrito compila igual.
 
 **Respuesta:**
 
-- **`this`**: la flecha toma el `this` del lugar donde se escribió (léxico); la
+- **`this`**: la flecha toma el `this` del lugar donde se escribió (a eso se le
+  llama `this` léxico); la
   tradicional lo recibe según cómo se la llama. Por eso un método pasado como
   callback pierde su `this` y una flecha no.
 - **`arguments`**: la flecha no tiene su propio objeto `arguments`; se usan
@@ -907,7 +929,8 @@ La inferencia del retorno es confiable. Conviene anotarlo cuando:
 - La función es parte de una API pública (exportada, un servicio): el tipo
   anotado es el contrato, y un cambio accidental en el cuerpo da error en la
   función y no en todos los lugares que la usan.
-- La función es recursiva, porque TypeScript no puede inferirla.
+- La función es recursiva (se llama a sí misma): muchas veces TypeScript no
+  logra deducir el retorno y da error (`TS7023`) hasta que lo anotas.
 - El proyecto usa `isolatedDeclarations`, que exige retornos explícitos en lo
   exportado para generar archivos `.d.ts` sin revisar todo el programa.
 
@@ -961,10 +984,12 @@ llamarlo suelto (`const fn = obj.method`); para eso hay reglas de lint como
 
 **Respuesta:**
 
-Se usan igual, pero el compilador las revisa distinto. Con
-`strictFunctionTypes` (incluido en `strict`), los parámetros de una **propiedad
-función** se revisan de forma estricta (contravariante), mientras que los de un
-**método** se revisan de forma más permisiva (bivariante):
+Se usan igual, pero el compilador las revisa distinto. En simple: con la
+sintaxis de propiedad, TypeScript no te deja guardar una función que acepta
+**menos** cosas de las que promete la interfaz; con la sintaxis de método, sí.
+El nombre técnico: con `strictFunctionTypes` (incluido en `strict`), los
+parámetros de una **propiedad función** se revisan de forma estricta
+(contravariante) y los de un **método** de forma más permisiva (bivariante):
 
 ```ts
 interface WithProp   { handle: (x: string | number) => void }
@@ -1003,7 +1028,7 @@ eso en estado de UI se prefiere la inmutabilidad
 ---
 
 <!-- study-guide:section:module-04-homework-types -->
-## Parte 1 · Módulo 4. Tarea: interfaces anidadas
+## Módulo 4: Interfaces anidadas (tarea)
 
 Archivo: `01-typescript-intro/src/topics/04-homework-types.ts`
 
@@ -1028,7 +1053,8 @@ interna (la dirección) en otros lugares.
 
 - **Interfaz anidada**: una propiedad cuyo tipo es otra interfaz
   (`address: Address`).
-- **Composición**: armar un tipo grande a partir de tipos pequeños.
+- **Composición**: armar un tipo grande a partir de tipos pequeños, como
+  piezas de Lego.
 - **Convención de nombres**: reglas de escritura que no exige el compilador
   pero que todo el equipo sigue para que el código se lea igual.
 
@@ -1123,8 +1149,8 @@ llamado **PascalCase**), no sólo las interfaces:
 | Miembros de un `enum`                      | PascalCase o UPPER_SNAKE_CASE | `Status.Full`, `FULL`     |
 
 Así, con sólo leer `SuperHero` sabes que es un tipo, y con `superHero` que es
-un valor. No se usa el prefijo `I` (`ISuperHero`): la guía oficial de
-TypeScript y la de Angular lo desaconsejan.
+un valor. No se usa el prefijo `I` (`ISuperHero`): la guía de estilo de
+Angular y la de Google para TypeScript lo desaconsejan.
 
 ### Detalles de estilo en este archivo
 
@@ -1233,18 +1259,18 @@ promesa al compilador. La solución es separar **datos** de **comportamiento**:
 una interfaz sólo con datos para lo que viene de la API (`SuperHeroDto`) y
 funciones aparte que trabajan sobre ella
 (`formatAddress(hero: SuperHeroDto): string`), o una clase que se construye a
-partir del DTO después de validarlo. Para validar en runtime, ver la sección 0.
+partir del DTO después de validarlo. Para validar en runtime, ver la Introducción.
 
 #### 5. ¿Por qué PascalCase para tipos y camelCase para valores? ¿Usarías el prefijo `I`?
 
 **Respuesta:**
 
-TypeScript tiene dos espacios de nombres: el de los **tipos** y el de los
-**valores**. Un mismo nombre puede existir en los dos (por ejemplo, una clase
+TypeScript separa dos mundos: el de los **tipos** (se borran al compilar) y el
+de los **valores** (existen al ejecutar). Un mismo nombre puede existir en los dos (por ejemplo, una clase
 es a la vez un tipo y un valor). La convención de mayúsculas hace visible en
 cuál estás: `SuperHero` es un tipo, `superHero` es un valor. El prefijo `I`
-(`ISuperHero`) viene de C# y Java; la guía de TypeScript y la de Angular lo
-desaconsejan porque al que usa el tipo no le importa si es una `interface` o
+(`ISuperHero`) viene de C#; la guía de estilo de Angular y la de Google para
+TypeScript lo desaconsejan porque al que usa el tipo no le importa si es una `interface` o
 un `type`, y si cambias uno por el otro tendrías que renombrarlo en todo el
 código. Lo importante, en cualquier caso, es que el equipo sea consistente; un
 linter (`@typescript-eslint/naming-convention`) puede exigirlo.
@@ -1254,7 +1280,7 @@ linter (`@typescript-eslint/naming-convention`) puede exigirlo.
 ---
 
 <!-- study-guide:section:module-05-basic-destructuring -->
-## Parte 1 · Módulo 5. Desestructuración de objetos
+## Módulo 5: Desestructuración de objetos
 
 Archivo: `01-typescript-intro/src/topics/05-basic-destructuring.ts`
 
