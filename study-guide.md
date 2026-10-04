@@ -630,6 +630,105 @@ base = 2         toma 2               number
   entonces deja de ser omitible: hay que pasar `undefined` a mano para usar el
   valor por defecto (`f(undefined, 2)`). Por eso se ponen al final.
 
+### Funciones dentro de interfaces: métodos
+
+Una interfaz puede describir también las funciones que tiene un objeto:
+
+```ts
+interface Character {
+  name: string
+  hp: number
+  showHp: () => void
+}
+
+const geralt: Character = {
+  name: 'Geralt',
+  hp: 70,
+  showHp() {
+    console.log(`Current HP of ${this.name} is: ${this.hp}`)
+  }
+}
+```
+
+- `showHp: () => void` dice: "este objeto tiene una propiedad `showHp` que es
+  una función sin parámetros y cuyo resultado no se usa".
+- Todo objeto declarado como `Character` está obligado a tener `showHp`. Si
+  falta, `tsc` da error al crear el objeto, y por eso `geralt.showHp()` se
+  puede llamar sin revisar si existe.
+- Hay dos formas de escribirlo en una interfaz: como propiedad
+  (`showHp: () => void`) o como método (`showHp(): void`). Parecen iguales pero
+  no lo son: ver la pregunta 7.
+
+**`this` dentro del método.** `showHp() { ... }` es la forma corta de un
+método. Al llamarlo como `geralt.showHp()`, `this` es `geralt`, y TypeScript
+sabe que `this` es un `Character`. Si se escribiera como flecha, `this` no
+sería el objeto:
+
+```ts
+const bad: Character = {
+  name: 'Geralt',
+  hp: 70,
+  showHp: () => console.log(this.name) // error: Object is possibly 'undefined'.
+}
+```
+
+Una flecha usa el `this` de afuera; en el nivel superior de un módulo ese
+`this` es `undefined`.
+
+**¿Por qué `interface` y no `type`?** El comentario del archivo da dos motivos.
+Uno es correcto: las interfaces se pueden **fusionar** (dos declaraciones con
+el mismo nombre se combinan en una). El otro hay que matizarlo: una clase
+puede hacer `implements` de una interfaz, pero **también de un `type`** que
+describa un objeto (`class Sq implements Shape` funciona con
+`type Shape = { area(): number }`). La diferencia real está en la tabla de
+`interface` o `type` del Módulo 2.
+
+### Funciones que modifican objetos y *early return*
+
+```ts
+const healCharacter = (character: Character, amount: number) => {
+  if (character.hp === 100) { return }
+  character.hp += amount
+}
+```
+
+- **El tipo atrapa errores de tipeo.** `character.healtPoints += amount` da
+  error porque `healtPoints` no existe en `Character`. En JavaScript esa línea
+  crearía una propiedad nueva con `NaN` y no avisaría nada.
+- **Early return** (o *guard clause*): salir de la función al principio cuando
+  no hay nada que hacer, en lugar de envolver todo en un `if`. Hace el código
+  más fácil de leer; el beneficio no es de rendimiento sino de claridad.
+- **Los objetos se pasan por referencia.** `healCharacter` no devuelve nada:
+  modifica el mismo objeto `geralt` que recibió.
+
+**Cuidado: este ejemplo no limita la vida a 100.** La condición sólo detiene
+la curación si el HP vale **exactamente** 100:
+
+```text
+hp inicial            70
+healCharacter(+20)    70 !== 100  -> suma  -> 90
+healCharacter(+20)    90 !== 100  -> suma  -> 110   <- supera el máximo
+geralt.showHp()       "Current HP of Geralt is: 110"
+```
+
+El comentario del archivo dice que la segunda llamada deja el HP en 90, pero al
+ejecutarlo da 110. Para poner un tope real:
+
+```ts
+const MAX_HP = 100
+
+const healCharacter = (character: Character, amount: number) => {
+  if (character.hp >= MAX_HP) { return }
+  character.hp = Math.min(character.hp + amount, MAX_HP)
+}
+// 70 -> 90 -> 100
+```
+
+`>=` cubre también un HP que ya llegó por encima del máximo por otro camino, y
+`Math.min` asegura que la suma nunca lo pase. TypeScript no detecta este tipo
+de error: los tipos revisan **qué** datos usas, no **si la lógica es
+correcta**. Para eso están las pruebas.
+
 ### Detalle de este proyecto: `export { }`
 
 El archivo termina con `export { }` vacío. Esa línea convierte un archivo en
@@ -655,12 +754,18 @@ En Angular casi todo son métodos de clase y funciones flecha:
   `number | undefined` y hay que manejar el `undefined`.
 - Escribir una flecha con llaves y olvidar el `return`: `(a, b) => { a + b }`
   devuelve `undefined`.
+- Definir un método de objeto como flecha (`showHp: () => console.log(this.name)`):
+  `this` no es el objeto.
+- Comparar con `===` contra un límite (`hp === 100`) cuando lo que se quiere es
+  un tope: usa `>=` y `Math.min`.
 
 ### Resumen
 
 Tipa siempre los parámetros; el retorno se puede inferir, pero anotarlo
 documenta el contrato. Opcionales y por defecto van al final, y para valores
-por defecto se usa `??`.
+por defecto se usa `??`. Los métodos de un objeto se escriben con la forma
+corta (`showHp() {}`) para que `this` sea el objeto. Los tipos no revisan la
+lógica: un tope mal escrito compila igual.
 
 ### Preguntas de entrevista (senior)
 
@@ -744,6 +849,68 @@ fuera: sólo se pueden usar las firmas declaradas arriba. Por eso, si el
 argumento es `string | number`, la llamada falla con
 `No overload matches this call`, aunque la implementación lo acepte. Una alternativa
 moderna son los genéricos con tipos condicionales, que se verán más adelante.
+
+#### 6. ¿Cómo se determina `this` en JavaScript y qué hace TypeScript para ayudar?
+
+**Respuesta:**
+
+En una función tradicional o un método, `this` depende de **cómo se llama**,
+no de dónde se escribió:
+
+- `geralt.showHp()`: `this` es `geralt`.
+- `const fn = geralt.showHp; fn()`: `this` es `undefined` (en módulos y modo
+  estricto), y `this.name` falla en runtime.
+- `fn.call(otro)` o `fn.bind(otro)`: `this` es `otro`.
+- En una flecha, `this` es el del lugar donde se escribió.
+
+TypeScript ayuda de dos formas: con `noImplicitThis` (incluido en `strict`)
+marca usos de `this` cuyo tipo no conoce, y permite declarar un parámetro
+falso `this` para exigir cómo se llama una función:
+`function showHp(this: Character) { ... }`. Ese parámetro desaparece al
+compilar. Lo que TypeScript **no** detecta es extraer un método de una clase y
+llamarlo suelto (`const fn = obj.method`); para eso hay reglas de lint como
+`unbound-method`.
+
+#### 7. En una interfaz, ¿qué diferencia hay entre `showHp: () => void` y `showHp(): void`?
+
+**Respuesta:**
+
+Se usan igual, pero el compilador las revisa distinto. Con
+`strictFunctionTypes` (incluido en `strict`), los parámetros de una **propiedad
+función** se revisan de forma estricta (contravariante), mientras que los de un
+**método** se revisan de forma más permisiva (bivariante):
+
+```ts
+interface WithProp   { handle: (x: string | number) => void }
+interface WithMethod { handle(x: string | number): void }
+
+const onlyString = (x: string) => console.log(x)
+
+const p: WithProp   = { handle: onlyString } // error: number no es string
+const m: WithMethod = { handle: onlyString } // compila, y puede fallar en runtime
+```
+
+`onlyString` no sabe manejar números, así que el error de `p` es correcto; la
+sintaxis de método lo deja pasar por compatibilidad con código antiguo (por
+ejemplo, los métodos de `Array`). Por eso muchas guías de estilo recomiendan la
+sintaxis de propiedad, como la de este ejemplo.
+
+#### 8. ¿Es mejor que `healCharacter` modifique el objeto o que devuelva uno nuevo?
+
+**Respuesta:**
+
+Modificar el objeto (mutación) es simple y no crea objetos nuevos, pero tiene
+efectos a distancia: cualquier otra parte del código que tenga una referencia a
+`geralt` ve el cambio sin haberlo pedido, y es más difícil de probar. Devolver
+uno nuevo (`return { ...character, hp: Math.min(character.hp + amount, MAX_HP) }`)
+hace la función **pura**: misma entrada, misma salida, sin efectos.
+
+En Angular esto importa en la práctica: con `ChangeDetectionStrategy.OnPush` y
+con signals, la vista se actualiza cuando cambia la **referencia**. Si se muta
+el objeto, la referencia es la misma y la pantalla puede no actualizarse. Por
+eso en estado de UI se prefiere la inmutabilidad
+(`character.update(c => ({ ...c, hp: c.hp + 20 }))`). Se puede reforzar con
+`readonly` en la interfaz para que `tsc` impida la mutación.
 
 <!-- /study-guide:section:module-03-functions -->
 
