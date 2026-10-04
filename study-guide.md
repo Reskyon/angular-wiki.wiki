@@ -1766,6 +1766,374 @@ no una vez fuera del flujo.
 
 ---
 
+<!-- study-guide:section:angular-cheat-sheet -->
+## Hoja de atajos de Angular
+
+Referencia rápida para consultar mientras escribes código. Cubre los mismos
+temas que la
+[hoja de atajos de Angular de Fernando Herrera](https://github.com/Klerith/mas-talento/blob/main/angular/angular-cheat-sheet.pdf),
+reescritos y puestos al día: primero va la forma actual y después, cuando
+existe, la forma antigua que todavía vas a ver en proyectos existentes.
+
+### Angular CLI
+
+```bash
+npm install -g @angular/cli   # instala el CLI
+ng new my-app                 # crea un proyecto
+ng serve                      # servidor de desarrollo
+ng build                      # compila para producción
+ng generate --help            # ayuda de cualquier comando
+```
+
+Generar piezas (`g` es la forma corta de `generate`):
+
+| Comando                   | Corto        | Qué crea                                           |
+| ------------------------- | ------------ | -------------------------------------------------- |
+| `ng g component <nombre>` | `ng g c`     | Un componente. El nombre puede ser una ruta (`heroes/hero-card`) |
+| `ng g directive <nombre>` | `ng g d`     | Una directiva                                      |
+| `ng g pipe <nombre>`      | `ng g p`     | Un pipe                                            |
+| `ng g service <nombre>`   | `ng g s`     | Un servicio                                        |
+| `ng g guard <nombre>`     | `ng g g`     | Un guard para proteger rutas                       |
+| `ng g interceptor <nombre>` |            | Un interceptor de peticiones HTTP                  |
+
+Banderas útiles:
+
+| Bandera                 | Qué hace                                                       |
+| ----------------------- | -------------------------------------------------------------- |
+| `--dry-run`             | Muestra qué archivos crearía, sin crear nada. Úsala si dudas   |
+| `--flat`                | Crea los archivos en la carpeta actual, sin subcarpeta nueva   |
+| `--inline-style` (`-s`) | Pone los estilos dentro del archivo `.ts`                      |
+| `--inline-template` (`-t`) | Pone el HTML dentro del archivo `.ts`                       |
+| `--skip-tests`          | No crea el archivo de pruebas                                  |
+
+### Sintaxis de templates
+
+| Sintaxis                               | Qué hace                                                    |
+| -------------------------------------- | ----------------------------------------------------------- |
+| `{{ heroName }}`                       | Muestra el valor en pantalla (interpolación)                |
+| `<input [value]="firstName">`          | Enlaza una propiedad del elemento con un valor de la clase  |
+| `<div [attr.role]="ariaRole">`         | Enlaza un atributo HTML                                     |
+| `<div [class.active]="isActive">`      | Pone la clase `active` sólo si la expresión es verdadera    |
+| `<div [style.width.px]="size">`        | Enlaza un estilo, con su unidad                             |
+| `<button (click)="save($event)">`      | Escucha un evento y llama a un método                       |
+| `<app-title [(title)]="name" />`       | Enlace en los dos sentidos: lee y escribe                   |
+| `{{ heroName \| uppercase }}`          | Pasa el valor por un pipe antes de mostrarlo                |
+| `{{ hero?.name }}`                     | Navegación segura: no falla si `hero` es `null`             |
+| `<input #search>`                      | Referencia local: `search` nombra ese elemento en el template |
+
+El enlace en los dos sentidos es una forma corta de escribir esto:
+
+```html
+<app-title [title]="name" (titleChange)="name = $event" />
+```
+
+Regla para recordar: corchetes `[]` = el dato **entra** al elemento,
+paréntesis `()` = el evento **sale**, los dos juntos `[()]` = ida y vuelta.
+
+### Control de flujo
+
+```html
+@if (isAdmin) {
+  <button>Borrar</button>
+} @else {
+  <p>No tienes permiso.</p>
+}
+
+<ul>
+  @for (hero of heroes; track hero.id) {
+    <li>{{ $index + 1 }}. {{ hero.name }}</li>
+  } @empty {
+    <li>No hay héroes.</li>
+  }
+</ul>
+
+@switch (status) {
+  @case ('FULL') { <span>Sano</span> }
+  @case ('INJURED') { <span>Herido</span> }
+  @default { <span>Desconocido</span> }
+}
+```
+
+- `track` es obligatorio en `@for`. Le dice a Angular cómo reconocer cada
+  elemento para reutilizarlo cuando la lista cambia. Usa algo único, como el
+  `id`.
+- `@empty` se muestra cuando la lista no tiene elementos.
+
+Variables disponibles dentro de `@for`:
+
+| Variable           | Valor                               |
+| ------------------ | ----------------------------------- |
+| `$index`           | Posición del elemento (empieza en 0) |
+| `$count`           | Total de elementos                  |
+| `$first` / `$last` | `true` si es el primero / el último |
+| `$even` / `$odd`   | `true` si la posición es par / impar |
+
+**Forma antigua** (directivas de `CommonModule`). Hacen lo mismo y siguen
+apareciendo en proyectos existentes:
+
+```html
+<section *ngIf="showSection">...</section>
+<li *ngFor="let hero of heroes">{{ hero.name }}</li>
+<div [ngClass]="{ active: isActive, disabled: isDisabled }"></div>
+<div [ngStyle]="{ color: textColor }"></div>
+<input [(ngModel)]="userName">   <!-- necesita FormsModule -->
+```
+
+### Comunicación entre componentes
+
+```ts
+export class HeroCard {
+  hero = input.required<Hero>()   // dato que entra desde el padre
+  selected = output<Hero>()       // evento que sale hacia el padre
+
+  select() {
+    this.selected.emit(this.hero())
+  }
+}
+```
+
+```html
+<app-hero-card [hero]="geralt" (selected)="onSelect($event)" />
+```
+
+| Actual (funciones)      | Antigua (decoradores)                         | Para qué sirve                              |
+| ----------------------- | --------------------------------------------- | ------------------------------------------- |
+| `input()`               | `@Input()`                                    | Recibir un dato del componente padre        |
+| `output()`              | `@Output() x = new EventEmitter()`            | Avisar al padre de que pasó algo            |
+| `model()`               | `@Input()` + `@Output()` con sufijo `Change`  | Enlace en los dos sentidos (`[(x)]`)        |
+| `viewChild()`           | `@ViewChild()`                                | Obtener un elemento o componente del propio template |
+| `host: { ... }` en `@Component` | `@HostBinding()` / `@HostListener()`  | Poner clases o escuchar eventos en la etiqueta del propio componente |
+
+Ojo: un `input()` es un signal, así que se lee con paréntesis (`this.hero()`).
+
+### Ciclo de vida
+
+Métodos que Angular llama solo, en este orden, mientras un componente vive:
+
+| Método                  | Cuándo se llama                                                    |
+| ----------------------- | ------------------------------------------------------------------ |
+| `constructor`           | Al crear la clase. Los datos del padre todavía no llegaron         |
+| `ngOnChanges`           | Cada vez que cambia un dato de entrada. La primera vez, antes de `ngOnInit` |
+| `ngOnInit`              | Una sola vez, cuando ya llegaron los primeros datos de entrada     |
+| `ngDoCheck`             | En cada revisión de cambios. Corre muy seguido: evita trabajo pesado |
+| `ngAfterContentInit`    | Una vez, cuando está listo el contenido que el padre proyectó (`<ng-content>`) |
+| `ngAfterContentChecked` | Después de cada revisión de ese contenido                          |
+| `ngAfterViewInit`       | Una vez, cuando el template propio y los hijos ya están en pantalla |
+| `ngAfterViewChecked`    | Después de cada revisión del template propio                       |
+| `ngOnDestroy`           | Justo antes de destruir el componente. Aquí se limpia lo que se abrió |
+
+Los que más se usan: `ngOnInit` para cargar datos y `ngOnDestroy` para
+limpiar.
+
+### Rutas
+
+```ts
+export const routes: Routes = [
+  { path: '', component: Home },
+  { path: 'heroes/:id', component: HeroDetail },        // :id es un parámetro
+  { path: 'old-heroes', redirectTo: 'heroes' },
+  {
+    path: 'admin',
+    loadComponent: () => import('./admin/admin').then(m => m.Admin), // lazy loading
+    canActivate: [authGuard]
+  },
+  { path: '**', component: NotFound }                    // cualquier otra ruta
+]
+```
+
+Las rutas se registran con `provideRouter(routes)` en la configuración de la
+aplicación, y `<router-outlet />` marca el lugar del template donde se dibuja
+la ruta activa.
+
+Enlaces:
+
+```html
+<a routerLink="/heroes">Héroes</a>
+<a [routerLink]="['/heroes', hero.id]">Detalle</a>
+<a [routerLink]="['/heroes']" [queryParams]="{ page: 1 }">Página 1</a>
+<a [routerLink]="['/heroes']" fragment="top">Arriba</a>
+<a routerLink="/heroes" routerLinkActive="active">Héroes</a>
+```
+
+`routerLinkActive` agrega la clase indicada cuando esa ruta es la actual; se
+usa para resaltar el menú.
+
+**Forma antigua:** `RouterModule.forRoot(routes)` dentro de un `NgModule`, y
+`loadChildren` apuntando a un módulo para el *lazy loading*.
+
+### Protección de rutas (guards)
+
+Un guard es una función que responde «¿se puede pasar?» antes de entrar o
+salir de una ruta.
+
+```ts
+export const authGuard: CanActivateFn = () => {
+  const auth = inject(AuthService)
+  const router = inject(Router)
+
+  return auth.isLoggedIn() || router.createUrlTree(['/login'])
+}
+```
+
+Lo que devuelve decide qué pasa: `true` deja pasar, `false` bloquea, y un
+`UrlTree` redirige a otra ruta. También puede devolver una promesa o un
+observable con cualquiera de esos valores.
+
+| Tipo                 | Qué decide                                                       |
+| -------------------- | ---------------------------------------------------------------- |
+| `CanActivateFn`      | Si se puede entrar a la ruta                                     |
+| `CanActivateChildFn` | Si se puede entrar a las rutas hijas                             |
+| `CanDeactivateFn`    | Si se puede salir. Útil cuando hay cambios sin guardar           |
+| `CanMatchFn`         | Si la ruta cuenta como coincidencia. Evita incluso descargar su código |
+| `ResolveFn`          | No bloquea: trae datos antes de mostrar la ruta                  |
+
+**Forma antigua:** clases con `@Injectable()` que implementan `CanActivate`,
+`CanDeactivate` o `CanLoad`. Están en desuso; `CanMatchFn` reemplaza a
+`CanLoad`.
+
+### Pipes incluidos
+
+Un pipe cambia cómo se **muestra** un dato, sin tocar el dato original.
+
+| Pipe                        | Qué hace                                                  |
+| --------------------------- | --------------------------------------------------------- |
+| `date`                      | Da formato a una fecha                                    |
+| `uppercase` / `lowercase`   | Pasa todo el texto a mayúsculas / minúsculas              |
+| `titlecase`                 | Pone en mayúscula la primera letra de cada palabra        |
+| `currency`                  | Muestra un número como dinero                             |
+| `number`                    | Da formato a un número (decimales, separadores)           |
+| `percent`                   | Muestra un número como porcentaje                         |
+| `async`                     | Espera una promesa o un observable y muestra lo que llega. Cierra la suscripción solo |
+| `json`                      | Muestra un objeto como JSON. Útil para depurar            |
+| `keyvalue`                  | Convierte un objeto en una lista de pares clave y valor para recorrerla |
+| `slice`                     | Toma una parte de una lista o de un texto                 |
+| `i18nPlural`                | Elige un texto según una cantidad («1 mensaje», «3 mensajes») |
+| `i18nSelect`                | Elige un texto según un valor (por ejemplo, el idioma o el género) |
+
+### Signals
+
+Un signal es una caja que guarda un valor y avisa a quien lo usa cuando ese
+valor cambia. Así Angular sabe exactamente qué parte de la pantalla tiene que
+actualizar.
+
+```ts
+export class Counter {
+  count = signal(0)                               // signal que se puede escribir
+  doubleCount = computed(() => this.count() * 2)  // se recalcula solo
+
+  increment() {
+    this.count.update(value => value + 1)         // a partir del valor anterior
+  }
+
+  reset() {
+    this.count.set(0)                             // valor nuevo, sin mirar el anterior
+  }
+}
+```
+
+| Qué                     | Para qué                                                        |
+| ----------------------- | --------------------------------------------------------------- |
+| `signal(0)`             | Crea un signal con un valor inicial                             |
+| `count()`               | Lee el valor. Siempre con paréntesis                            |
+| `count.set(10)`         | Reemplaza el valor                                              |
+| `count.update(v => v + 1)` | Calcula el valor nuevo a partir del anterior                 |
+| `computed(() => ...)`   | Signal de sólo lectura que depende de otros y se recalcula solo |
+| `effect(() => ...)`     | Código que se vuelve a ejecutar cuando cambia un signal que lee |
+
+Ojo con los objetos y arrays: no los modifiques por dentro. Si la referencia
+es la misma, el signal no avisa. Crea uno nuevo:
+
+```ts
+todos.update(list => list.map(todo => ({ ...todo, done: true })))
+```
+
+**Effects.** Corren al menos una vez y se repiten cuando cambia alguno de los
+signals que leen. Se crean en el constructor o como propiedad de la clase, y
+se destruyen solos junto con el componente.
+
+```ts
+constructor() {
+  effect((onCleanup) => {
+    const timer = setTimeout(() => console.log(this.count()), 1000)
+    onCleanup(() => clearTimeout(timer))   // limpia antes de volver a correr
+  })
+}
+```
+
+- Úsalos para: registrar en consola o en analíticas, guardar en
+  `localStorage`, dibujar en un canvas, conectar librerías externas.
+- No los uses para copiar un signal en otro. Para eso está `computed`; hacerlo
+  con un effect produce ciclos y errores de detección de cambios.
+
+### Vistas aplazables (`@defer`)
+
+`@defer` deja para más tarde la descarga de un pedazo de pantalla, y te deja
+elegir el momento.
+
+```html
+@defer (on viewport; prefetch on idle) {
+  <app-calendar />
+} @placeholder (minimum 500ms) {
+  <p>Aquí va el calendario</p>
+} @loading (after 100ms; minimum 1s) {
+  <p>Cargando...</p>
+} @error {
+  <p>No se pudo cargar el calendario.</p>
+}
+```
+
+| Bloque         | Qué muestra                                    |
+| -------------- | ---------------------------------------------- |
+| `@defer`       | El contenido pesado, cuando se cumple la condición |
+| `@placeholder` | Lo que se ve antes de empezar a cargar         |
+| `@loading`     | Lo que se ve mientras se descarga              |
+| `@error`       | Lo que se ve si la descarga falla              |
+
+Cuándo se dispara la carga:
+
+| Condición           | Se dispara cuando...                                  |
+| ------------------- | ----------------------------------------------------- |
+| `on idle`           | El navegador queda libre. Es la opción por defecto    |
+| `on viewport`       | El bloque entra en el área visible                    |
+| `on interaction`    | Alguien hace clic o escribe sobre el elemento         |
+| `on hover`          | El mouse pasa por encima                              |
+| `on immediate`      | Apenas termina de dibujarse el resto de la página     |
+| `on timer(5s)`      | Pasa el tiempo indicado                               |
+| `when <condición>`  | La expresión se vuelve verdadera                      |
+
+- Se pueden combinar con `;`. Alcanza con que se cumpla una.
+- `on interaction(greeting)` y `on hover(greeting)` miran otro elemento,
+  marcado con `#greeting`, en lugar del placeholder.
+- `prefetch on idle` descarga el código por adelantado, sin dibujarlo, para
+  que aparezca al instante cuando llegue el momento.
+
+### Glosario
+
+| Término                    | En simple                                                           |
+| -------------------------- | ------------------------------------------------------------------- |
+| Angular / AngularJS        | Son dos cosas distintas. AngularJS es el antecesor y ya no tiene soporte |
+| Componente                 | Una pieza de pantalla: una clase TypeScript, un template HTML y estilos opcionales |
+| Directiva                  | Cambia el comportamiento de un elemento HTML o de un componente     |
+| Pipe                       | Cambia cómo se muestra un dato, sin modificar el dato               |
+| Servicio                   | Clase con lógica o datos que se comparten entre varios componentes  |
+| Inyección de dependencias (DI) | La clase no crea lo que necesita: lo pide, y Angular se lo entrega ya creado |
+| Guard                      | Portero de una ruta: decide si se puede entrar, cargar o salir      |
+| Interceptor                | Revisa o modifica las peticiones HTTP y sus respuestas al pasar     |
+| Observable                 | Objeto que va entregando valores a lo largo del tiempo. Suscribirse es quedarse escuchándolos |
+| RxJS                       | La librería de observables que usa Angular                          |
+| Módulo (`NgModule`)        | Agrupador de componentes relacionados. Opcional desde los componentes *standalone* |
+| Detección de cambios       | El mecanismo que mantiene la pantalla igual al estado de la aplicación |
+| Decorador                  | Etiqueta con `@` que le dice a Angular qué es una clase (ver «Qué es Angular») |
+| Polyfill                   | Código que agrega a un navegador una función que no trae            |
+
+Convenciones de nombres: las de TypeScript están en el Módulo 4. Angular suma
+una: *kebab-case* (`hero-card`) para nombres de archivo y selectores de
+componentes.
+
+<!-- /study-guide:section:angular-cheat-sheet -->
+
+---
+
 ## Referencias del repositorio
 
 - `01-typescript-intro/README.md`: cómo ejecutar el proyecto y agregar lecciones.
