@@ -198,6 +198,54 @@ hpPoints = 'FULL'
 - `hpPoints` acepta cualquier `number` **o** uno de esos tres textos.
 - `hpPoints = 'FUL'` daría error en `tsc`.
 
+### Por qué una unión, y no un `enum` ni una `interface`
+
+Los comentarios del archivo plantean tres preguntas de diseño.
+
+**1. ¿Unión o tipo literal?** No son opciones distintas: se combinan. Cada
+texto (`'FULL'`) es un **tipo literal**, y `|` los **une**:
+
+```text
+'FULL'                          tipo literal: acepta un solo valor
+'FULL' | 'DEAD' | 'INJURED'     unión de tres tipos literales  -> LifeStatus
+number | LifeStatus             unión de number con esa unión  -> tipo de hpPoints
+```
+
+Un tipo literal solo (`let hp: 'FULL'`) sería demasiado estricto: la variable
+sólo podría valer `'FULL'`. La unión es lo que permite elegir entre varios
+valores.
+
+**2. ¿Por qué no un `enum`?** La razón más concreta se ve en el propio
+archivo. Con un `enum` de textos, la línea `hpPoints = 'FULL'` deja de
+compilar:
+
+```ts
+enum LifeStatusEnum { FULL = 'FULL', DEAD = 'DEAD', INJURED = 'INJURED' }
+
+let hpPoints: number | LifeStatusEnum = 39
+hpPoints = 'FULL'                // error: Type '"FULL"' is not assignable to type 'number | LifeStatusEnum'.
+hpPoints = LifeStatusEnum.FULL   // así sí
+```
+
+Un `enum` de textos sólo acepta sus propios miembros, aunque el texto sea
+idéntico. Con la unión, el valor es un `string` común y corriente. Otras
+diferencias: la unión no genera código en runtime (desaparece al compilar) y
+el `enum` sí genera un objeto. La comparación completa está en la pregunta 4.
+
+**3. ¿Por qué `type` y no `interface`?** Porque `LifeStatus` no describe un
+objeto. Una `interface` sólo puede describir formas de objetos (con sus
+propiedades y métodos); no puede nombrar una unión ni un primitivo. `type`
+puede nombrar **cualquier** tipo:
+
+```ts
+type LifeStatus = 'FULL' | 'DEAD' | 'INJURED'   // unión: sólo con type
+type Hp = number                                // primitivo: sólo con type
+interface Character { name: string; hp: Hp }    // objeto: interface o type
+```
+
+Para objetos, la elección entre `interface` y `type` es en gran parte de
+estilo, pero hay diferencias reales; están en la tabla del Módulo 2.
+
 ### Cómo funciona por dentro
 
 **Inferencia.** Si no anotas, TypeScript deduce el tipo del valor inicial:
@@ -256,7 +304,8 @@ alcance, y por eso no hay conflicto.
 ### Resumen
 
 Anota lo necesario, deja que la inferencia haga el resto, y usa uniones de
-literales para limitar los valores posibles.
+literales para limitar los valores posibles. Para nombrar una unión se usa
+`type`; `interface` es sólo para objetos.
 
 ### Preguntas de entrevista (senior)
 
@@ -313,7 +362,10 @@ Si mañana se agrega `'POISONED'` a `LifeStatus`, `s` deja de ser `never` en el
 - `enum`: genera un objeto real en runtime (se puede iterar), pero es sintaxis
   propia de TypeScript que no se puede borrar sin más; herramientas como
   `erasableSyntaxOnly` o el modo de "sólo quitar tipos" de Node la rechazan.
-  Los `enum` numéricos además aceptan cualquier número.
+  Un `enum` de textos no acepta el texto literal (`'FULL'`), sólo
+  `LifeStatusEnum.FULL`, lo que complica recibir datos de una API. Un `enum`
+  numérico rechaza un literal fuera de rango (`const e: E = 42` da error desde
+  TypeScript 5.0), pero sigue aceptando cualquier variable de tipo `number`.
 - `const STATUS = { FULL: 'FULL', ... } as const` + `type Status = typeof STATUS[keyof typeof STATUS]`:
   da valores en runtime y un tipo derivado, sin sintaxis especial.
 
@@ -329,6 +381,26 @@ Sin él, `null` y `undefined` se pueden asignar a cualquier tipo, y
 `user.name.length` compila aunque `user` pueda ser `null`. Con él, hay que
 declararlo (`string | null`) y estrecharlo antes de usarlo (`if (user)`,
 `user?.name`, `??`). Es la opción que más errores reales evita.
+
+#### 6. ¿Se puede escribir `LifeStatus` con una `interface`? ¿Qué cosas sólo puede hacer `type`?
+
+**Respuesta:**
+
+No. Una `interface` sólo describe objetos, y ni siquiera puede extender una
+unión: `interface X extends LifeStatus {}` da
+`An interface can only extend an object type or intersection of object types with statically known members.`
+
+Sólo `type` puede nombrar:
+
+- Uniones (`'FULL' | 'DEAD'`) y primitivos (`type Hp = number`).
+- Tuplas (`type Point = [number, number]`).
+- Tipos mapeados (`type ReadonlyCharacter = { readonly [K in keyof Character]: Character[K] }`).
+- Tipos condicionales (`type IsString<T> = T extends string ? true : false`).
+- Tipos derivados de valores (`type Status = typeof STATUS[keyof typeof STATUS]`).
+
+A cambio, sólo `interface` permite la fusión de declaraciones (*declaration
+merging*). Por eso una regla práctica común es: `interface` para formas de
+objetos que otros pueden extender, `type` para todo lo demás.
 
 <!-- /study-guide:section:module-01-basic-types -->
 
