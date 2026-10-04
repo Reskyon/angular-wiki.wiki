@@ -29,7 +29,8 @@ angular-ufh/
         ├── 01-basic-types.ts       Módulo 1: tipos básicos
         ├── 02-object-interface.ts  Módulo 2: arrays e interfaces
         ├── 03-functions.ts         Módulo 3: funciones
-        └── 04-homework-types.ts    Módulo 4: tarea, interfaces anidadas
+        ├── 04-homework-types.ts    Módulo 4: tarea, interfaces anidadas
+        └── 05-basic-destructuring.ts  Módulo 5: desestructuración
 ```
 
 ## Ruta recomendada
@@ -41,6 +42,7 @@ angular-ufh/
 | 2     | Arrays tipados e interfaces                | Describir la forma de un objeto y entender los errores |
 | 3     | Funciones y parámetros                     | Tipar parámetros y retornos, opcionales y por defecto  |
 | 4     | Tarea: interfaces anidadas                 | Componer interfaces y nombrar tipos según convención   |
+| 5     | Desestructuración de objetos               | Extraer, renombrar y anidar valores sin errores        |
 
 ---
 
@@ -1248,6 +1250,270 @@ código. Lo importante, en cualquier caso, es que el equipo sea consistente; un
 linter (`@typescript-eslint/naming-convention`) puede exigirlo.
 
 <!-- /study-guide:section:module-04-homework-types -->
+
+---
+
+<!-- study-guide:section:module-05-basic-destructuring -->
+## Parte 1 · Módulo 5. Desestructuración de objetos
+
+Archivo: `01-typescript-intro/src/topics/05-basic-destructuring.ts`
+
+### El problema que resuelve
+
+Para usar varias propiedades de un objeto hay que repetir su nombre una y
+otra vez:
+
+```ts
+console.log(audioPlayer.audioVolume, audioPlayer.songDuration, audioPlayer.details.author)
+```
+
+La desestructuración saca esas propiedades a variables con una sola línea, y
+el código que sigue queda más corto y más fácil de leer.
+
+### Definición simple
+
+**Desestructurar** es extraer valores de un objeto (o de un array) y
+guardarlos en variables, escribiendo a la izquierda del `=` la forma de lo que
+quieres sacar. Es JavaScript (ES2015), no algo propio de TypeScript;
+TypeScript sólo agrega los tipos.
+
+### El código del repositorio
+
+```ts
+interface Details {
+  author: string
+  year: number
+}
+
+interface AudioPlayer {
+  audioVolume: number
+  songDuration: number
+  songTitle: string
+  details: Details
+}
+
+const audioPlayer: AudioPlayer = {
+  audioVolume: 90,
+  songDuration: 36,
+  songTitle: 'Falling away from me',
+  details: { author: 'Korn', year: 1999 }
+}
+
+const songTitle = 'Freak on a Leash'
+
+const { audioVolume, songDuration, songTitle: anotherTitle, details: { author, year } } = audioPlayer
+```
+
+Esa última línea crea **cinco variables**:
+
+```text
+patrón                       variable creada   valor
+audioVolume                  audioVolume       90
+songDuration                 songDuration      36
+songTitle: anotherTitle      anotherTitle      'Falling away from me'
+details: { author, year }    author            'Korn'
+                             year              1999
+                             (details NO se crea)
+```
+
+### Cómo funciona por dentro
+
+**1. Extraer con el mismo nombre.** `{ audioVolume }` busca la propiedad
+`audioVolume` y crea una variable con ese nombre. TypeScript infiere su tipo
+(`number`) desde `AudioPlayer`; no hace falta anotar nada.
+
+**2. Renombrar.** `songTitle: anotherTitle` se lee "toma la propiedad
+`songTitle` y guárdala en una variable llamada `anotherTitle`". Aquí hace
+falta porque ya existe una variable `songTitle`; sin renombrar, se declararía
+dos veces:
+
+```ts
+const songTitle = 'Freak on a Leash'
+const { songTitle } = audioPlayer
+// error TS2451: Cannot redeclare block-scoped variable 'songTitle'.
+```
+
+**Cuidado: dentro de un patrón, los dos puntos renombran; no anotan el tipo.**
+
+```ts
+const { songTitle: string } = audioPlayer
+// NO declara un string: crea una variable llamada `string`
+
+const { songTitle }: AudioPlayer = audioPlayer   // así se anota (casi nunca hace falta)
+```
+
+**3. Desestructuración anidada.** `details: { author, year }` se lee "entra en
+`details` y saca `author` y `year`". Los dos puntos aquí tampoco son un tipo:
+indican en qué propiedad entrar. El patrón crea `author` y `year`, pero **no**
+`details`. Por eso el archivo puede declarar `details` después sin conflicto.
+
+**4. La alternativa en dos pasos.** El archivo muestra la misma extracción sin
+anidar:
+
+```ts
+const { details } = audioPlayer
+const { author: songAuthor } = details
+```
+
+Con objetos profundos, dos líneas simples se leen mejor que un patrón anidado
+de tres niveles.
+
+### Lo que el archivo no muestra, pero conviene saber
+
+**Valores por defecto.** Se usan cuando la propiedad vale `undefined`:
+
+```ts
+const { audioVolume = 50 } = settings
+```
+
+Ojo: el valor por defecto sólo se aplica con `undefined`. Si la propiedad vale
+`null` o `0`, se queda con ese valor (ver la pregunta 2).
+
+**Resto (`...`).** Junta en un objeto nuevo las propiedades que no extrajiste:
+
+```ts
+const { details, ...rest } = audioPlayer
+// rest: { audioVolume: number; songDuration: number; songTitle: string }
+```
+
+TypeScript calcula el tipo de `rest` sin `details`.
+
+**En parámetros de funciones.** Es el uso más común en código real:
+
+```ts
+function play({ songTitle, audioVolume = 50 }: AudioPlayer) {
+  console.log(`Playing ${songTitle} at ${audioVolume}%`)
+}
+```
+
+El tipo va **después del patrón completo** (`}: AudioPlayer`), no dentro.
+
+**Arrays.** También se desestructuran, por posición en lugar de por nombre:
+
+```ts
+const [first, , third = 'z'] = ['a', 'b']  // first = 'a', se salta 'b', third = 'z'
+;[x, y] = [y, x]                           // intercambia dos variables
+```
+
+### Comparación con Angular
+
+En Angular aparece todo el tiempo: en parámetros
+(`map(({ id, name }) => ...)` en RxJS), al leer respuestas de API y al leer
+signals (`const { name } = this.user()`). Con signals hay un detalle
+importante: desestructurar **toma una foto** del valor en ese momento. Si el
+signal cambia después, `name` no se entera. Para que se actualice, la lectura
+tiene que estar dentro de un `computed()` o en el template.
+
+### Errores comunes
+
+- Leer `{ songTitle: string }` como una anotación de tipo. Es un renombre.
+- Creer que el patrón anidado crea también la variable del objeto padre
+  (`details`). No la crea.
+- Desestructurar una propiedad anidada que puede no existir: si `details`
+  fuera opcional, `const { details: { author } } = obj` falla. `tsc` lo avisa
+  (`Property 'author' does not exist on type 'Details | undefined'`) y, si se
+  ignora, en runtime da `TypeError: Cannot read properties of undefined`.
+- Creer que desestructurar copia los objetos. `const { details } = audioPlayer`
+  copia la **referencia**: si modificas `details.author`, cambia también
+  `audioPlayer.details.author`.
+
+### Resumen
+
+`{ a }` extrae, `{ a: b }` renombra, `{ a: { b } }` entra en `a` y extrae `b`.
+Los dos puntos dentro del patrón nunca son un tipo: el tipo va después del
+patrón completo, y casi siempre se infiere solo.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Cómo tipas una función que desestructura su parámetro? ¿Por qué `{ title: string }` no funciona?
+
+**Respuesta:**
+
+Porque dentro de un patrón de desestructuración, `:` significa "renombrar":
+`function f({ title: string })` crea una variable llamada `string` y deja el
+parámetro sin tipo (con `strict`, eso da error de `any` implícito). El tipo va
+después del patrón completo:
+
+```ts
+function play({ songTitle, audioVolume = 50 }: AudioPlayer) { ... }
+
+// o con un tipo en línea:
+function play({ songTitle }: { songTitle: string }) { ... }
+```
+
+En funciones con muchas opciones es común definir una interfaz para el
+parámetro (`PlayOptions`), porque el patrón y el tipo en línea juntos se
+vuelven difíciles de leer.
+
+#### 2. ¿Cuándo se aplica un valor por defecto en una desestructuración? ¿Qué pasa con `null`?
+
+**Respuesta:**
+
+Sólo cuando el valor es `undefined` (o la propiedad no existe):
+
+```ts
+const { a = 1 } = { a: undefined }  // a = 1
+const { b = 1 } = { b: null }       // b = null
+const { c = 1 } = { c: 0 }          // c = 0
+```
+
+Es la misma regla que en los parámetros por defecto de una función. Es
+distinto de `??`, que también reemplaza `null`. Las APIs suelen devolver
+`null` para "sin valor", así que un default en la desestructuración no lo
+cubre: hace falta `const b = data.b ?? 1`. TypeScript lo refleja en el tipo:
+si `b` era `number | null`, sigue siendo `number | null`.
+
+#### 3. ¿Desestructurar copia el objeto? ¿Qué implicaciones tiene?
+
+**Respuesta:**
+
+Copia los **valores** de primer nivel. Para primitivos (`number`, `string`) es
+una copia real; para objetos se copia la **referencia**:
+
+```ts
+const { details } = audioPlayer
+details.author = 'X'
+console.log(audioPlayer.details.author)  // 'X': es el mismo objeto
+```
+
+Lo mismo pasa con el resto (`...rest`) y con el *spread* (`{ ...obj }`): son
+copias **superficiales**. Para actualizar estado de forma inmutable (por
+ejemplo, en un signal de Angular) hay que hacer *spread* en cada nivel que
+cambia: `{ ...player, details: { ...player.details, author: 'X' } }`. Para
+copias profundas existe `structuredClone()`.
+
+#### 4. ¿Cómo quitarías una propiedad de un objeto sin mutarlo, y qué tipo obtienes?
+
+**Respuesta:**
+
+Con desestructuración y resto:
+
+```ts
+const { details, ...withoutDetails } = audioPlayer
+```
+
+`withoutDetails` es un objeto nuevo sin `details`, y TypeScript le asigna un
+tipo equivalente a `Omit<AudioPlayer, 'details'>`. Es la forma habitual de
+quitar datos sensibles antes de enviar o registrar un objeto
+(`const { password, ...safeUser } = user`). La variable extraída (`details`,
+`password`) queda sin usar, pero `noUnusedLocals` de TypeScript **no** la
+reporta: entiende que está ahí para excluirla del resto. Quien sí suele
+avisar es ESLint (`no-unused-vars`), salvo que se active su opción
+`ignoreRestSiblings`.
+
+#### 5. ¿Qué riesgo tiene desestructurar el valor de un signal o un observable en Angular?
+
+**Respuesta:**
+
+Desestructurar lee el valor **una vez**. `const { name } = this.user()` guarda
+el nombre de ese momento; si el signal `user` cambia, `name` queda
+desactualizado y la vista no reacciona. La lectura tiene que ocurrir donde
+Angular pueda seguirla: dentro de un `computed(() => this.user().name)`, de
+un `effect()` o en el template. Con RxJS pasa lo mismo: se desestructura
+dentro del `map(({ name }) => ...)`, para que se ejecute con cada valor nuevo,
+no una vez fuera del flujo.
+
+<!-- /study-guide:section:module-05-basic-destructuring -->
 
 ---
 
