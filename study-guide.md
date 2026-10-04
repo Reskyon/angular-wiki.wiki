@@ -46,6 +46,89 @@ angular-ufh/
 
 ---
 
+<!-- study-guide:section:angular-myths -->
+## Mitos sobre Angular
+
+Antes de empezar conviene despejar algunas ideas que se repiten mucho y que no
+son ciertas, o que ya dejaron de serlo.
+
+### Mito 1: «Angular es mejor (o peor) que React, Vue, Svelte o Solid»
+
+**Realidad:** no, son herramientas distintas. Angular es un framework
+*opinionado*: ya trae resuelto el enrutado, los formularios y las peticiones
+HTTP, y te dice cómo organizar el código. React es una librería, y Vue, Svelte
+y Solid son frameworks más livianos: dan más libertad, pero dejan más
+decisiones en manos del equipo. Ninguno es mejor en general; depende de lo que
+necesite tu proyecto.
+
+Ojo: la herramienta no garantiza el orden. La estructura de carpetas y la
+disciplina dependen del equipo, y también hay proyectos de Angular
+desordenados.
+
+### Mito 2: «Hay que volver a aprender Angular cada 6 meses»
+
+**Realidad:** no. Angular publica una versión mayor cada seis meses, pero la
+mayoría de los cambios no son disruptivos. Y cuando lo son, no hay que
+aprender de nuevo todo el framework: lo que ya sabes sigue sirviendo. Además,
+`ng update` hace buena parte de la migración por ti, la documentación oficial
+es muy buena y la comunidad es grande, así que ponerse al día cuesta poco.
+
+### Mito 3: «Las aplicaciones de Angular son muy pesadas»
+
+**Realidad:** cada versión reduce el *bundle* (lo que el navegador tiene que
+descargar). Hoy el peso depende sobre todo de ti:
+
+- Cuántas dependencias agregas al proyecto.
+- Si usas *lazy loading*: cargar cada pantalla sólo cuando alguien la visita,
+  en lugar de descargar todo al entrar.
+
+Otras buenas prácticas, como manejar bien el ciclo de vida de los componentes
+y cerrar las suscripciones, no reducen el peso, pero evitan que la aplicación
+se vuelva lenta con el uso.
+
+### Mito 4: «Angular no es SEO friendly»
+
+**Realidad:** sí lo es. Angular puede armar la página en el servidor (SSR) o
+dejarla armada de antemano al compilar (*prerender*). En los dos casos Google
+recibe HTML con el contenido ya puesto, no una página vacía que depende de
+JavaScript. Después, en el navegador, Angular «hidrata» esa página: la vuelve
+interactiva sin dibujarla otra vez.
+
+Ojo: hay que activarlo (`ng new --ssr` al crear el proyecto, o
+`ng add @angular/ssr` después). Sin eso, la aplicación se dibuja sólo en el
+navegador y el HTML inicial llega casi vacío.
+
+### Mito 5: «Angular no soporta Redux»
+
+**Realidad:** sí lo soporta. Redux es una forma de guardar todo el estado de
+la aplicación en un solo lugar, y en Angular se usa con librerías como NgRx o
+NGXS. Además, hoy Angular trae Signals, una opción nativa y más simple para
+manejar estado, que alcanza para muchas aplicaciones.
+
+### Mito 6: «En Angular sólo puedo usar TypeScript»
+
+**Realidad:** también puedes usar librerías y código JavaScript, porque al
+final TypeScript se convierte en JavaScript para correr en el navegador.
+
+- Si una librería JavaScript no trae tipos, se instalan aparte con
+  `@types/nombre-libreria`. Hoy la mayoría ya los incluye.
+- Puedes escribir archivos `.js` propios activando `allowJs` en
+  `tsconfig.json`.
+
+Es posible, pero se recomienda TypeScript: sin tipos pierdes el aviso de
+errores antes de ejecutar (ver la Introducción de la Parte 1).
+
+### Resumen
+
+Angular no es mejor ni peor que las demás opciones, no hay que reaprenderlo
+cada seis meses, no es pesado por obligación, sí sirve para SEO, sí soporta
+Redux y sí acepta JavaScript. Casi todos estos mitos vienen de versiones
+antiguas del framework.
+
+<!-- /study-guide:section:angular-myths -->
+
+---
+
 # Parte 1: TypeScript sin framework
 
 Proyecto: `01-typescript-intro/`
