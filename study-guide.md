@@ -173,7 +173,7 @@ JavaScript. Después, en el navegador, Angular «hidrata» esa página: la vuelv
 interactiva sin dibujarla otra vez.
 
 **De dónde viene el mito.** Una aplicación clásica de Angular se dibuja en el
-navegador (CSR, *client-side rendering*). El servidor manda un HTML casi
+navegador (CSR: *client-side rendering*, «renderizado del lado del cliente»). El servidor manda un HTML casi
 vacío, apenas `<app-root></app-root>` y los scripts, y el contenido aparece
 recién cuando el JavaScript se descarga y corre. Un robot que lee ese HTML sin
 ejecutar JavaScript no ve nada. Google sí ejecuta JavaScript, pero lo hace más
@@ -188,7 +188,7 @@ SSR         servidor dibuja en cada visita -> manda HTML completo ----> hidratac
 Prerender   se dibuja una vez al compilar --> se guarda como .html ---> hidratación
 ```
 
-- **SSR** (*server-side rendering*): sirve cuando el contenido cambia seguido
+- **SSR** (*server-side rendering*, «renderizado del lado del servidor»): sirve cuando el contenido cambia seguido
   o depende de quién visita (una tienda, un perfil público).
 - **Prerender** (también llamado SSG): sirve cuando el contenido casi no
   cambia (un blog, una página de presentación). Es lo más rápido, porque el
