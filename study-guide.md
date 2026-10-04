@@ -27,7 +27,8 @@ angular-ufh/
 └── 01-typescript-intro/        Parte 1: TypeScript sin framework
     └── src/topics/
         ├── 01-basic-types.ts       Módulo 1: tipos básicos
-        └── 02-object-interface.ts  Módulo 2: arrays e interfaces
+        ├── 02-object-interface.ts  Módulo 2: arrays e interfaces
+        └── 03-functions.ts         Módulo 3: funciones
 ```
 
 ## Ruta recomendada
@@ -37,6 +38,7 @@ angular-ufh/
 | 0     | Qué es TypeScript y cómo corre el proyecto | Saber qué hace `tsc` y qué hace Vite                   |
 | 1     | Tipos básicos, literales y uniones         | Leer y escribir anotaciones de tipo sin dudar          |
 | 2     | Arrays tipados e interfaces                | Describir la forma de un objeto y entender los errores |
+| 3     | Funciones y parámetros                     | Tipar parámetros y retornos, opcionales y por defecto  |
 
 ---
 
@@ -515,6 +517,235 @@ cambios con `OnPush` y con signals: si mutas un objeto en lugar de crear uno
 nuevo, la referencia no cambia y la vista puede no actualizarse.
 
 <!-- /study-guide:section:module-02-object-interface -->
+
+---
+
+<!-- study-guide:section:module-03-functions -->
+## Parte 1 · Módulo 3. Funciones y parámetros
+
+Archivo: `01-typescript-intro/src/topics/03-functions.ts`
+
+### El problema que resuelve
+
+Una función es un contrato: recibe ciertos datos y devuelve un resultado. En
+JavaScript nada impide llamar `addNumbers('5', 10)` (devuelve `'510'`, un
+texto) u olvidar un argumento (el resultado es `NaN`). TypeScript revisa ese
+contrato en cada llamada.
+
+### Definición simple
+
+- **Tipo de parámetro**: qué recibe la función (`a: number`).
+- **Tipo de retorno**: qué devuelve (`): number`).
+- **Parámetro opcional** (`b?: number`): se puede omitir; si se omite vale
+  `undefined`.
+- **Parámetro por defecto** (`base: number = 2`): si se omite, toma ese valor.
+- **`void`**: la función no devuelve nada útil.
+
+### Funciones tradicionales
+
+```ts
+function addNumbers(a: number, b: number): number {
+  return a + b
+}
+
+const result = addNumbers(5, 10)
+console.log({ result }) // { result: 15 }
+```
+
+**Parámetros sin tipo.** TypeScript no deduce el tipo de un parámetro a
+partir de cómo se llama la función, así que `function addNumbers(a, b) {}`
+deja `a` y `b` como `any` implícito. En este proyecto eso **es un error**, no
+sólo una mala práctica: `strict` incluye `noImplicitAny`.
+
+```text
+error TS7006: Parameter 'a' implicitly has an 'any' type.
+```
+
+**`void` no es `undefined`.** Una función sin `return`, como
+`function addNumbers(a, b) {}`, tiene retorno `void`. En runtime devuelve
+`undefined`, pero para el compilador `void` significa "no uses este
+resultado", y no se puede asignar a una variable de tipo `undefined`:
+
+```ts
+const noop = () => {}
+const r: undefined = noop() // error: Type 'void' is not assignable to type 'undefined'
+```
+
+**`console.log({ result })`.** No es TypeScript, es una abreviatura de
+JavaScript moderno (ES2015): `{ result }` equivale a `{ result: result }`. Se
+usa para que la consola muestre el nombre de la variable junto a su valor.
+
+### Funciones flecha
+
+```ts
+const addNumbersArrow = (a: number, b: number): number => a + b
+
+const addNumbersArrowToString = (a: number, b: number): string => {
+  return `The result is: ${a + b}`
+}
+```
+
+- Con una sola expresión, el `return` es implícito (`=> a + b`). Con llaves
+  hay que escribir `return`.
+- Las comillas invertidas son un *template literal*: `${a + b}` inserta el
+  resultado dentro del texto.
+- La diferencia importante con `function` es `this`: una función flecha no
+  tiene su propio `this`, usa el del lugar donde se escribió. Ver la pregunta 1.
+
+### Parámetros obligatorios, opcionales y por defecto
+
+Si una función declara tres parámetros, hay que pasar los tres:
+
+```ts
+function multiply(firstNumber: number, secondNumber: number, base: number): number {
+  return firstNumber * secondNumber * base
+}
+multiply(2) // error TS2554: Expected 3 arguments, but got 1.
+```
+
+La versión del repositorio hace opcional el segundo y le da un valor por
+defecto al tercero:
+
+```ts
+function multiply(firstNumber: number, secondNumber?: number, base: number = 2): number {
+  return firstNumber * (secondNumber ?? 1) * base
+}
+
+multiply(2) // 2 * 1 * 2 = 4
+```
+
+```text
+parámetro        si se omite          dentro de la función
+firstNumber      error                number
+secondNumber?    undefined            number | undefined  -> por eso el ?? 1
+base = 2         toma 2               number
+```
+
+- `??` (*nullish coalescing*) usa el valor de la derecha sólo si el de la
+  izquierda es `null` o `undefined`.
+- **Un parámetro opcional no puede ir antes de uno obligatorio**:
+  `function f(a?: number, b: number)` da
+  `error TS1016: A required parameter cannot follow an optional parameter.`
+- **Un parámetro por defecto sí puede ir antes de uno obligatorio**, pero
+  entonces deja de ser omitible: hay que pasar `undefined` a mano para usar el
+  valor por defecto (`f(undefined, 2)`). Por eso se ponen al final.
+
+### Detalle de este proyecto: `export { }`
+
+El archivo termina con `export { }` vacío. Esa línea convierte un archivo en
+módulo; en este proyecto no hace falta, porque `moduleDetection: "force"` ya
+trata cada archivo como módulo, pero no hace daño.
+
+### Comparación con Angular
+
+En Angular casi todo son métodos de clase y funciones flecha:
+
+- Los métodos de un componente usan `this` para leer su estado. Si pasas un
+  método como callback (`setTimeout(this.save, 0)`), pierde su `this`; con una
+  flecha (`setTimeout(() => this.save(), 0)`) lo conserva.
+- Los callbacks de RxJS y de signals (`map(x => x * 2)`, `computed(() => ...)`)
+  son funciones flecha, y TypeScript infiere sus parámetros por contexto.
+
+### Errores comunes
+
+- Usar `||` en lugar de `??` para valores por defecto: `secondNumber || 1`
+  convierte un `0` legítimo en `1`, y `multiply(2, 0)` daría `4` en lugar de
+  `0`.
+- Pensar que un parámetro opcional ya tiene valor. Dentro de la función es
+  `number | undefined` y hay que manejar el `undefined`.
+- Escribir una flecha con llaves y olvidar el `return`: `(a, b) => { a + b }`
+  devuelve `undefined`.
+
+### Resumen
+
+Tipa siempre los parámetros; el retorno se puede inferir, pero anotarlo
+documenta el contrato. Opcionales y por defecto van al final, y para valores
+por defecto se usa `??`.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Qué diferencias hay entre una función flecha y una función tradicional, además de la sintaxis?
+
+**Respuesta:**
+
+- **`this`**: la flecha toma el `this` del lugar donde se escribió (léxico); la
+  tradicional lo recibe según cómo se la llama. Por eso un método pasado como
+  callback pierde su `this` y una flecha no.
+- **`arguments`**: la flecha no tiene su propio objeto `arguments`; se usan
+  parámetros rest (`...args`).
+- **`new`**: una flecha no se puede usar como constructor y no tiene
+  `prototype`.
+- **Hoisting**: una declaración `function` se puede llamar antes de la línea
+  donde está escrita; una flecha asignada a `const` no.
+
+En una clase, un campo flecha (`save = () => {...}`) se crea por cada
+instancia, mientras que un método vive una sola vez en el prototipo. Es un
+costo menor, pero existe.
+
+#### 2. ¿Por qué `const cb: () => void = () => 42` compila si la función devuelve un número?
+
+**Respuesta:**
+
+Un tipo de función con retorno `void` significa "el que llama va a ignorar el
+resultado", no "la función no puede devolver nada". Gracias a esa regla
+funciona `[1, 2].forEach(n => nums.push(n))`: `push` devuelve un número, pero
+`forEach` espera un callback `void` y simplemente lo descarta. La regla es
+distinta cuando se declara una función con retorno `void` explícito
+(`function f(): void { return 42 }`), que sí da error.
+
+#### 3. `secondNumber?: number`, `secondNumber: number | undefined` y `secondNumber = 1`: ¿en qué se diferencian?
+
+**Respuesta:**
+
+- `secondNumber?: number`: el que llama puede omitirlo; dentro vale
+  `number | undefined`.
+- `secondNumber: number | undefined`: el que llama **debe** pasarlo, aunque sea
+  `undefined` explícito.
+- `secondNumber = 1`: el que llama puede omitirlo y dentro siempre es `number`.
+  Desde fuera la firma se ve igual que la opcional (`secondNumber?: number`).
+
+En la mayoría de los casos el valor por defecto es lo más limpio, porque elimina
+el `undefined` dentro de la función.
+
+#### 4. ¿Cuándo anotarías el tipo de retorno y cuándo dejarías que se infiera?
+
+**Respuesta:**
+
+La inferencia del retorno es confiable. Conviene anotarlo cuando:
+
+- La función es parte de una API pública (exportada, un servicio): el tipo
+  anotado es el contrato, y un cambio accidental en el cuerpo da error en la
+  función y no en todos los lugares que la usan.
+- La función es recursiva, porque TypeScript no puede inferirla.
+- El proyecto usa `isolatedDeclarations`, que exige retornos explícitos en lo
+  exportado para generar archivos `.d.ts` sin revisar todo el programa.
+
+En funciones internas cortas y callbacks, la inferencia basta.
+
+#### 5. ¿Qué son las sobrecargas de funciones y cuándo preferirías una unión?
+
+**Respuesta:**
+
+Las sobrecargas declaran varias firmas para una sola implementación, para que
+el tipo de retorno dependa del argumento:
+
+```ts
+function parse(value: string): number
+function parse(value: number): string
+function parse(value: string | number): string | number {
+  return typeof value === 'string' ? Number(value) : String(value)
+}
+```
+
+Sirven cuando la relación entre entrada y salida importa al que llama. Si el
+retorno es el mismo para todas las entradas, un parámetro de tipo unión
+(`value: string | number`) es más simple. La implementación no es visible desde
+fuera: sólo se pueden usar las firmas declaradas arriba. Por eso, si el
+argumento es `string | number`, la llamada falla con
+`No overload matches this call`, aunque la implementación lo acepte. Una alternativa
+moderna son los genéricos con tipos condicionales, que se verán más adelante.
+
+<!-- /study-guide:section:module-03-functions -->
 
 ---
 
