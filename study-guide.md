@@ -43,6 +43,7 @@ angular-ufh/
 | Etapa | Tema                                       | Resultado esperado                                     |
 | ----- | ------------------------------------------ | ------------------------------------------------------ |
 | 0     | Qué es TypeScript y cómo corre el proyecto | Saber qué hace `tsc` y qué hace Vite                   |
+| 0+    | `package.json`, lockfile y `tsconfig.json` | Leer la configuración e instalar de forma reproducible |
 | 1     | Tipos básicos, literales y uniones         | Leer y escribir anotaciones de tipo sin dudar          |
 | 2     | Arrays tipados e interfaces                | Describir la forma de un objeto y entender los errores |
 | 3     | Funciones y parámetros                     | Tipar parámetros y retornos, opcionales y por defecto  |
@@ -496,6 +497,325 @@ import sin mirar nada más. Este repositorio tiene activo
 `verbatimModuleSyntax`.
 
 <!-- /study-guide:section:typescript-fundamentals -->
+
+---
+
+<!-- study-guide:section:project-config -->
+## Configuración del proyecto: `package.json`, `package-lock.json` y `tsconfig.json`
+
+Tres archivos en la raíz de `01-typescript-intro/` deciden qué se instala,
+qué versión exacta se usa y cómo se revisa el código. Todo proyecto de
+JavaScript o TypeScript los tiene (o equivalentes), incluidos los de Angular.
+
+```text
+package.json          qué necesita el proyecto y qué comandos tiene      (lo editas tú)
+package-lock.json     qué versión EXACTA quedó instalada de cada paquete (lo escribe npm)
+tsconfig.json         cómo revisa TypeScript el código                   (lo editas tú)
+node_modules/         los paquetes instalados                            (no se sube a git)
+```
+
+### `package.json`: la ficha del proyecto
+
+```json
+{
+  "name": "typescript-intro",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  }
+}
+```
+
+| Campo             | Qué hace                                                                      |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `name`, `version` | Identifican el paquete. Sólo importan si se publica en npm                    |
+| `private: true`   | Impide publicarlo en npm por accidente (`npm publish` falla)                  |
+| `type: "module"`  | Los archivos `.js` del proyecto se tratan como módulos ES (`import`/`export`) |
+| `scripts`         | Comandos con nombre; se ejecutan con `npm run <nombre>`                       |
+| `devDependencies` | Paquetes que se usan para **desarrollar y compilar**, no dentro de la app     |
+
+**`scripts`.** `npm run dev` ejecuta `vite`, buscando el programa dentro de
+`node_modules/.bin` (por eso no hace falta instalar Vite en toda la
+computadora). En `build`, el `&&` significa "ejecuta lo segundo sólo si lo
+primero terminó bien": si `tsc` encuentra un error de tipos, `vite build` no
+se ejecuta y no se genera `dist/`.
+
+**`dependencies` y `devDependencies`.** Este proyecto sólo tiene
+`devDependencies`, porque TypeScript y Vite se usan para trabajar, pero no
+viajan dentro de la aplicación final. En un proyecto Angular, en cambio,
+`@angular/core` o `rxjs` van en `dependencies` porque forman parte de la app,
+y `@angular/cli` o `typescript` en `devDependencies`.
+
+**Rangos de versión.** El símbolo delante del número indica qué versiones
+acepta npm al instalar:
+
+| Escrito  | Acepta           | Traducción                                          |
+| -------- | ---------------- | --------------------------------------------------- |
+| `6.0.2`  | sólo `6.0.2`     | Versión fija                                        |
+| `~6.0.2` | `>=6.0.2 <6.1.0` | Sólo correcciones (el último número)                |
+| `^8.3.0` | `>=8.3.0 <9.0.0` | Correcciones y funciones nuevas, no cambios mayores |
+| `^0.2.3` | `>=0.2.3 <0.3.0` | Con versión `0.x`, `^` se comporta como `~`         |
+
+Las versiones siguen la idea de *semver* (`MAYOR.MENOR.PARCHE`): un cambio
+de MAYOR puede romper tu código, MENOR agrega cosas, PARCHE corrige errores.
+Por eso el `^` es el valor por defecto de npm. **TypeScript usa `~`** porque no
+sigue semver estrictamente: sus versiones "menores" (5.8, 5.9, 6.0…) suelen
+traer revisiones nuevas que pueden marcar errores en código que antes
+compilaba.
+
+En este proyecto, `~6.0.2` instaló `6.0.3`, y `^8.3.0` instaló `8.3.2`.
+¿Dónde quedó anotado? En el lockfile.
+
+### `package-lock.json`: la foto exacta de lo instalado
+
+`package.json` dice "acepto cualquier Vite 8"; `package-lock.json` dice
+"instalé **exactamente** Vite 8.3.2, descargado de esta dirección, con este
+hash". npm lo crea y lo actualiza solo.
+
+```json
+"node_modules/vite": {
+  "version": "8.3.2",
+  "resolved": "https://registry.npmjs.org/vite/-/vite-8.3.2.tgz",
+  "integrity": "sha512-...",
+  "dev": true
+}
+```
+
+- **`version`**: la versión exacta elegida dentro del rango.
+- **`resolved`**: de dónde se descargó.
+- **`integrity`**: un hash del archivo descargado. Si alguien altera el
+  paquete en el camino, el hash no coincide y npm se niega a instalarlo.
+- **Todo el árbol, no sólo lo directo.** El proyecto pide 2 paquetes, pero el
+  lockfile registra 41: también las dependencias de esas dependencias.
+- **Paquetes por plataforma.** Vite usa *rolldown*, que trae una versión
+  compilada para cada sistema. El lockfile anota 15 variantes (Windows, macOS,
+  Linux, Android…) marcadas como opcionales, pero en esta computadora sólo se
+  instaló `@rolldown/binding-win32-x64-msvc`.
+
+**Por qué se sube a git.** Sin lockfile, dos personas que instalan el mismo
+día de diferencia pueden obtener versiones distintas (dentro del rango), y
+aparece el clásico "en mi máquina funciona". Con lockfile, todos instalan lo
+mismo. `node_modules/`, en cambio, **no** se sube: se reconstruye a partir del
+lockfile.
+
+**`npm install` o `npm ci`:**
+
+| Comando       | Qué hace                                                                                            | Cuándo                                   |
+| ------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `npm install` | Instala respetando el lockfile; si `package.json` cambió, lo actualiza                              | Al trabajar en tu máquina                |
+| `npm ci`      | Borra `node_modules` e instala **exactamente** el lockfile; falla si no coincide con `package.json` | En CI, Docker o para reproducir un error |
+
+Reglas prácticas: no edites el lockfile a mano, y si tiene un conflicto de
+merge, resuelve `package.json` y vuelve a ejecutar `npm install` para que lo
+regenere.
+
+### `tsconfig.json`: las reglas del compilador
+
+```json
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext",
+    "lib": ["ES2023", "DOM"],
+    "types": ["vite/client"],
+    "allowArbitraryExtensions": true,
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src"]
+}
+```
+
+Acepta comentarios (`/* ... */`), aunque un JSON común no los permita.
+
+**Qué JavaScript se espera y en qué entorno corre:**
+
+| Opción    | Valor           | Qué significa                                                                                      |
+| --------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| `target`  | `es2023`        | Hasta qué versión de JavaScript traducir la sintaxis. Ver *Polyfills* en la Introducción           |
+| `module`  | `esnext`        | Usar `import`/`export` modernos en el resultado                                                    |
+| `lib`     | `ES2023`, `DOM` | Qué funciones da por existentes: las de JavaScript 2023 y las del navegador (`document`, `window`) |
+| `types`   | `vite/client`   | Agrega los tipos de Vite: `import.meta.env` y poder importar imágenes o CSS                        |
+| `include` | `src`           | Qué carpeta revisa `tsc`                                                                           |
+
+**Modo bundler** (el código lo procesa Vite, no `tsc`):
+
+| Opción                       | Qué significa                                                                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `moduleResolution: bundler`  | Resuelve imports como lo hace un empaquetador: permite rutas sin extensión (`from './06-function-destructuring'`) |
+| `allowImportingTsExtensions` | Permite también escribir la extensión (`from './a.ts'`). Exige `noEmit`                                           |
+| `verbatimModuleSyntax`       | Los imports de tipos deben llevar `type` (error TS1484). Ver Módulo 7                                             |
+| `moduleDetection: force`     | Todo archivo es un módulo, aunque no tenga `import`/`export`. Ver Módulo 1, el caso de `name`                     |
+| `noEmit`                     | `tsc` sólo revisa; no genera archivos `.js`                                                                       |
+| `allowArbitraryExtensions`   | Permite importar archivos de cualquier extensión si existe su archivo de tipos (`estilos.d.css.ts`)               |
+| `skipLibCheck`               | No revisa los archivos de tipos (`.d.ts`) de `node_modules`: compila más rápido                                   |
+
+**Revisiones extra** (*linting*):
+
+| Opción                       | Qué marca como error                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `noUnusedLocals`             | Variables declaradas y nunca usadas. Por eso las lecciones terminan con `export { ... }` |
+| `noUnusedParameters`         | Parámetros de función que no se usan                                                     |
+| `noFallthroughCasesInSwitch` | Un `case` con código que sigue al siguiente sin `break` ni `return` (TS7029)             |
+
+**Lo que no aparece, pero cuenta:**
+
+- **`strict`**: no está escrito, pero TypeScript 6.0 lo activa por defecto.
+  Incluye `noImplicitAny` y `strictNullChecks`.
+- **`erasableSyntaxOnly`**: el proyecto original lo traía activo y se quitó a
+  propósito para poder usar `enum`.
+
+### Comparación con Angular
+
+Un proyecto Angular tiene los mismos tres archivos, con algunas diferencias:
+
+- `package.json` tiene `dependencies` (los paquetes `@angular/*`, `rxjs`) y
+  scripts como `"start": "ng serve"` y `"build": "ng build"`.
+- La configuración de TypeScript se reparte: un `tsconfig.json` base y otros
+  que lo extienden (`tsconfig.app.json` para la aplicación,
+  `tsconfig.spec.json` para las pruebas).
+- `tsconfig.json` tiene además una sección `angularCompilerOptions`, que
+  configura el compilador de templates de Angular (por ejemplo,
+  `strictTemplates` para revisar tipos dentro del HTML).
+- `angular.json` es el equivalente a la configuración de Vite: dice cómo
+  compilar, servir y probar.
+
+### Errores comunes
+
+- Subir `node_modules/` a git, o **no** subir `package-lock.json`.
+- Editar `package-lock.json` a mano.
+- Usar `npm install` en CI: puede actualizar el lockfile en lugar de fallar.
+- Creer que `lib` agrega funciones al navegador. Sólo le dice a TypeScript que
+  existen.
+- Instalar con `npm install -g` herramientas que el proyecto ya declara: se
+  ejecutan con `npx` o con `npm run`.
+
+### Resumen
+
+`package.json` declara qué se necesita y en qué rango; `package-lock.json`
+registra la versión exacta instalada y se sube a git; `tsconfig.json` define
+cómo revisa TypeScript. En este proyecto `tsc` sólo revisa y Vite compila.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Qué diferencia práctica hay entre `dependencies` y `devDependencies` en una aplicación frontend?
+
+**Respuesta:**
+
+En una aplicación que se empaqueta (Angular, Vite), el bundle final incluye lo
+que el código **importa**, sin importar en qué sección esté el paquete; el
+empaquetador no lee esas secciones. La separación importa en otros lugares:
+
+- **Librerías publicadas en npm**: quien instala tu librería recibe tus
+  `dependencies`, pero no tus `devDependencies`.
+- **Servidores y Docker**: `npm ci --omit=dev` instala sólo `dependencies`,
+  para que la imagen sea más chica.
+- **Auditorías de seguridad y licencias**: las herramientas suelen separar lo
+  que llega a producción de lo que sólo se usa para construir.
+
+Por claridad, igual conviene clasificar bien: lo que usa la app en
+`dependencies`, las herramientas en `devDependencies`.
+
+#### 2. Si `package.json` dice `^8.3.0`, ¿qué garantiza el lockfile y qué no?
+
+**Respuesta:**
+
+`^8.3.0` acepta cualquier `8.x` desde `8.3.0`. El lockfile fija la versión
+elegida (`8.3.2`) y la de **todas** las dependencias transitivas, con su hash.
+Mientras se instale con `npm ci`, todas las máquinas y el CI usan exactamente
+el mismo árbol.
+
+No garantiza:
+
+- Que esa versión no tenga errores: sólo que es la misma para todos.
+- Nada a quien instale tu paquete como librería: npm **ignora** el
+  `package-lock.json` de las dependencias. Sólo respeta el del proyecto raíz
+  (o un `npm-shrinkwrap.json`).
+- Que `npm install` no lo cambie: si `package.json` se modificó, `npm install`
+  vuelve a resolver y reescribe el lockfile.
+
+#### 3. ¿Cuándo usarías `npm ci` en lugar de `npm install`?
+
+**Respuesta:**
+
+`npm ci` en todo entorno automático (CI, Docker, deploy) y para reproducir
+exactamente el estado de otra persona. Borra `node_modules`, instala tal cual
+el lockfile, nunca lo modifica, y **falla** si el lockfile no coincide con
+`package.json`. Ese fallo es útil: avisa que alguien cambió `package.json` y
+no subió el lockfile actualizado. `npm install` es para el día a día en tu
+máquina, cuando agregas o actualizas dependencias y quieres que el lockfile
+cambie.
+
+#### 4. `skipLibCheck: true`: ¿qué ganas y qué arriesgas?
+
+**Respuesta:**
+
+Ganas velocidad: `tsc` deja de revisar todos los archivos `.d.ts`, que en
+`node_modules` pueden ser miles. También evita errores que no puedes
+arreglar, como dos librerías con tipos incompatibles entre sí. Arriesgas no
+enterarte de errores dentro de esos archivos de tipos, incluidos los `.d.ts`
+propios del proyecto, y que aparezcan como comportamientos raros (un tipo que
+termina siendo `any`). Es el valor por defecto en las plantillas de Vite y
+Angular; la práctica común es dejarlo activo en aplicaciones y desactivarlo en
+librerías que publican sus propios `.d.ts`.
+
+#### 5. `moduleResolution: "bundler"` vs `"nodenext"`: ¿cuándo cada uno?
+
+**Respuesta:**
+
+Definen cómo TypeScript encuentra el archivo de un `import`, y deben imitar a
+quien realmente va a cargar el código:
+
+- **`bundler`**: para código que procesa un empaquetador (Vite, esbuild,
+  webpack, Angular CLI). Permite rutas relativas sin extensión
+  (`from './utils'`), porque el empaquetador las completa.
+- **`nodenext`** (o `node16`): para código que ejecuta Node.js directamente
+  como módulos ES, por ejemplo un servidor o una herramienta de línea de
+  comandos. Node exige la extensión en las rutas relativas, y por eso
+  TypeScript también la exige (`from './utils.js'`, aunque el archivo sea
+  `utils.ts`).
+
+Elegir mal produce código que compila pero no carga: con `bundler` en un
+proyecto de Node, los imports sin extensión fallan al ejecutar.
+
+#### 6. ¿Qué diferencia hay entre `target`, `lib` y `module`?
+
+**Respuesta:**
+
+- **`target`**: hasta qué versión de JavaScript se traduce la **sintaxis** del
+  resultado (`?.`, `class`, `async`). Si es viejo, `tsc` reescribe esas
+  construcciones.
+- **`lib`**: qué **funciones y objetos** asume TypeScript que existen
+  (`Array.prototype.at`, `document`). No agrega código: si el entorno no los
+  tiene, hace falta un polyfill.
+- **`module`**: en qué formato se escriben los **imports y exports** del
+  resultado (`esnext` para módulos ES, `commonjs` para el `require` antiguo de
+  Node).
+
+Un error común es subir `lib` para que compile algo como `array.at()` sin
+comprobar que los navegadores objetivo lo soportan: `tsc` deja de quejarse,
+pero el error aparece en runtime.
+
+<!-- /study-guide:section:project-config -->
 
 ---
 
