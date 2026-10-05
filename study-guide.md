@@ -28,11 +28,14 @@ curso.
 angular-ufh/
 └── 01-typescript-intro/        Parte 1: TypeScript sin framework
     └── src/topics/
-        ├── 01-basic-types.ts       Módulo 1: tipos básicos
-        ├── 02-object-interface.ts  Módulo 2: arrays e interfaces
-        ├── 03-functions.ts         Módulo 3: funciones
-        ├── 04-homework-types.ts    Módulo 4: tarea, interfaces anidadas
-        └── 05-basic-destructuring.ts  Módulo 5: desestructuración
+        ├── 01-basic-types.ts             Módulo 1: tipos básicos
+        ├── 02-object-interface.ts        Módulo 2: arrays e interfaces
+        ├── 03-functions.ts               Módulo 3: funciones
+        ├── 04-homework-types.ts          Módulo 4: tarea, interfaces anidadas
+        ├── 05-basic-destructuring.ts     Módulo 5: desestructuración
+        ├── 06-function-destructuring.ts  Módulo 6: parámetro objeto y tuplas
+        │                                 + Tipos de datos: primitivos, tuplas y enums
+        └── 07-import-export-modules.ts   Módulo 7: módulos, import y export
 ```
 
 ## Ruta recomendada
@@ -44,7 +47,10 @@ angular-ufh/
 | 2     | Arrays tipados e interfaces                | Describir la forma de un objeto y entender los errores |
 | 3     | Funciones y parámetros                     | Tipar parámetros y retornos, opcionales y por defecto  |
 | 4     | Tarea: interfaces anidadas                 | Componer interfaces y nombrar tipos según convención   |
-| 5     | Desestructuración de objetos               | Extraer, renombrar y anidar valores sin errores        |
+| 5     | Desestructuración de objetos y arrays      | Extraer, renombrar y anidar valores sin errores        |
+| 6     | Parámetro objeto y tuplas de retorno       | Diseñar funciones con muchas entradas o salidas        |
+| 6+    | Tipos de datos: primitivos, tuplas, enums  | Elegir entre array, tupla, enum, unión y diccionario   |
+| 7     | Módulos, `import` y `export`               | Repartir código en archivos sin efectos inesperados    |
 
 ---
 
@@ -1595,7 +1601,7 @@ linter (`@typescript-eslint/naming-convention`) puede exigirlo.
 ---
 
 <!-- study-guide:section:module-05-basic-destructuring -->
-## Módulo 5: Desestructuración de objetos
+## Módulo 5: Desestructuración de objetos y arrays
 
 Archivo: `01-typescript-intro/src/topics/05-basic-destructuring.ts`
 
@@ -1699,6 +1705,36 @@ const { author: songAuthor } = details
 Con objetos profundos, dos líneas simples se leen mejor que un patrón anidado
 de tres niveles.
 
+### Desestructuración de arrays
+
+Los arrays se desestructuran con corchetes y **por posición**, no por nombre.
+El nombre de cada variable lo eliges tú:
+
+```ts
+const dbz: string[] = ['Goku', 'Vegeta', 'Trunks']
+
+const [first, second, third] = dbz        // 'Goku', 'Vegeta', 'Trunks'
+
+const [ , vegeta] = dbz                   // salta la posición 0: 'Vegeta'
+
+const [ , , trunks = 'Not Found'] = ['Goku', 'Vegeta']
+// la posición 2 no existe, así que usa el valor por defecto: 'Not Found'
+```
+
+```text
+objeto   { a, b } = obj     busca por NOMBRE de propiedad   el orden no importa
+array    [a, b] = arr       toma por POSICIÓN               el nombre no importa
+```
+
+- Una coma sin nombre (`[ , vegeta]`) **salta** esa posición.
+- El valor por defecto (`= 'Not Found'`) funciona igual que en objetos: sólo
+  se usa si el valor es `undefined`, y una posición que no existe es
+  `undefined`.
+- Un detalle de tipos: como `dbz` es `string[]` (un array de largo
+  desconocido), TypeScript le da a `first`, `second` y `third` el tipo
+  `string`, aunque el array podría tener menos elementos. Con una **tupla**
+  (Módulo 6 y la sección de tipos de datos), TypeScript sí sabe cuántos hay.
+
 ### Lo que el archivo no muestra, pero conviene saber
 
 **Valores por defecto.** Se usan cuando la propiedad vale `undefined`:
@@ -1729,12 +1765,17 @@ function play({ songTitle, audioVolume = 50 }: AudioPlayer) {
 
 El tipo va **después del patrón completo** (`}: AudioPlayer`), no dentro.
 
-**Arrays.** También se desestructuran, por posición en lugar de por nombre:
+**Intercambiar dos variables** con desestructuración de arrays, sin una
+variable temporal:
 
 ```ts
-const [first, , third = 'z'] = ['a', 'b']  // first = 'a', se salta 'b', third = 'z'
-;[x, y] = [y, x]                           // intercambia dos variables
+let x = 1
+let y = 2
+;[x, y] = [y, x]  // x = 2, y = 1
 ```
+
+El `;` al principio evita que JavaScript lea la línea como continuación de la
+anterior, porque este repositorio no usa punto y coma.
 
 ### Comparación con Angular
 
@@ -1762,7 +1803,8 @@ tiene que estar dentro de un `computed()` o en el template.
 
 `{ a }` extrae, `{ a: b }` renombra, `{ a: { b } }` entra en `a` y extrae `b`.
 Los dos puntos dentro del patrón nunca son un tipo: el tipo va después del
-patrón completo, y casi siempre se infiere solo.
+patrón completo, y casi siempre se infiere solo. Los arrays se desestructuran
+por posición (`[a, , c]`), y una coma vacía salta un elemento.
 
 ### Preguntas de entrevista (senior)
 
@@ -1855,6 +1897,695 @@ dentro del `map(({ name }) => ...)`, para que se ejecute con cada valor nuevo,
 no una vez fuera del flujo.
 
 <!-- /study-guide:section:module-05-basic-destructuring -->
+
+---
+
+<!-- study-guide:section:module-06-function-destructuring -->
+## Módulo 6: Parámetro objeto y tuplas de retorno
+
+Archivo: `01-typescript-intro/src/topics/06-function-destructuring.ts`
+
+### El problema que resuelve
+
+Dos problemas comunes al diseñar funciones:
+
+1. **Muchos parámetros.** `taxCalculation(products, 0.15, true, 'USD')` no se
+   entiende sin abrir la función: ¿qué es `true`? ¿y si cambio el orden?
+2. **Devolver más de un valor.** Una función de JavaScript devuelve un solo
+   valor. Si necesitas el total **y** el impuesto, hay que agruparlos.
+
+### Definición simple
+
+- **Parámetro objeto** (*options object*): la función recibe un solo objeto y
+  cada dato va con su nombre.
+- **Tupla**: un array de largo fijo donde cada posición tiene un tipo
+  conocido. `[number, number]` es "exactamente dos números".
+
+### El código del repositorio
+
+```ts
+export interface Product {
+  description: string
+  price: number
+}
+
+interface TaxCalculationOptions {
+  tax: number
+  products: Product[]
+}
+
+export function taxCalculation(options: TaxCalculationOptions): [number, number] {
+  const { products, tax } = options
+  let total = 0
+  products.forEach(({ price }) => {
+    total += price
+  })
+  return [total, total * tax]
+}
+
+const shoppingCart = [phone, tablet]
+const tax = 0.15
+
+const results = taxCalculation({ products: shoppingCart, tax })
+const [total, taxAmount] = results
+
+console.log(`Total: ${total}, Tax: ${taxAmount}`) // Total: 400, Tax: 60
+```
+
+```text
+entrada (un objeto con nombres)          salida (una tupla por posición)
+{ products: [...], tax: 0.15 }   ──>     [ 400 , 60 ]
+                                            │     └── índice 1: impuesto
+                                            └──────── índice 0: total
+```
+
+### Cómo funciona por dentro
+
+**1. Parámetro objeto.** Una regla práctica muy difundida (no es una regla de
+TypeScript) es no pasar de tres parámetros. Con un objeto:
+
+- Cada valor va **con su nombre** en la llamada: `{ products, tax }` se lee
+  solo.
+- El **orden deja de importar**.
+- Agregar una opción nueva opcional (`currency?: string`) **no rompe** las
+  llamadas existentes.
+
+La función desestructura el objeto en la primera línea. También se puede hacer
+directamente en la firma, como en el Módulo 5:
+
+```ts
+export function taxCalculation({ products, tax }: TaxCalculationOptions): [number, number] {
+```
+
+**2. Abreviatura de propiedades al llamar.** `{ products: shoppingCart, tax }`
+**no es desestructuración**: está **creando** un objeto. `tax` es la forma
+corta de `tax: tax`, porque la variable y la propiedad se llaman igual.
+`products` necesita la forma larga porque la variable se llama
+`shoppingCart`. Se distingue por el lado del `=`:
+
+```text
+const { tax } = options        a la IZQUIERDA del =  -> desestructura (saca)
+fn({ tax })                    como VALOR            -> crea un objeto (mete)
+```
+
+**3. Desestructurar en el callback.** `forEach(({ price }) => ...)` saca
+`price` de cada producto. Los paréntesis son obligatorios: sin ellos, `{` se
+leería como el cuerpo de la función.
+
+**4. Tupla de retorno.** `: [number, number]` promete exactamente dos números
+en ese orden. Ventajas sobre `number[]`:
+
+```ts
+const results = taxCalculation(...)
+results[2]   // error TS2493: Tuple type '[number, number]' of length '2' has no element at index '2'.
+```
+
+Y al desestructurar, cada variable tiene su tipo exacto. Las posiciones se
+pueden nombrar para que el editor las muestre:
+`[total: number, tax: number]`. Los detalles de las tuplas están en la sección
+**Tipos de datos** que sigue a este módulo.
+
+### Comparación con Angular
+
+- Muchas APIs de Angular usan parámetro objeto: `inject(Service, { optional: true })`,
+  `signal(0, { equal: ... })`, `http.get(url, { params, headers })`. Son
+  ejemplos de opciones con nombre, todas opcionales.
+- Los inputs de un componente cumplen el mismo papel que un parámetro objeto:
+  `<app-cart [products]="cart" [tax]="0.15" />` pasa cada dato con su nombre.
+
+### Errores comunes
+
+- Confundir `fn({ tax })` (crear un objeto) con `const { tax } = obj`
+  (desestructurar).
+- Olvidar los paréntesis en `forEach({ price } => ...)`: es un error de
+  sintaxis.
+- Devolver tuplas largas (`[number, number, string, boolean]`). Con más de dos
+  o tres posiciones, un objeto con nombres es más claro.
+- Hacer cálculos de dinero con decimales sin cuidado: ver la pregunta 3.
+
+### Resumen
+
+Muchos datos de entrada: un objeto con nombres. Pocos datos de salida en un
+orden fijo: una tupla. `{ tax }` como valor crea un objeto; a la izquierda de
+un `=`, desestructura.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Cuándo usarías un parámetro objeto y cuándo parámetros posicionales?
+
+**Respuesta:**
+
+Posicionales cuando son pocos (uno o dos), obligatorios y con un orden
+evidente: `add(a, b)`, `clamp(value, min, max)`. Parámetro objeto cuando hay
+muchos, cuando varios son opcionales, cuando hay booleanos (`true` en una
+llamada no dice nada) o cuando se espera que crezcan. El costo del objeto es
+un poco más de escritura y una creación de objeto por llamada, irrelevante
+salvo en código muy caliente. Un diseño intermedio común: los obligatorios
+como posicionales y un último parámetro `options` opcional, como hace
+`http.get(url, options)`.
+
+#### 2. ¿Tupla u objeto para devolver varios valores?
+
+**Respuesta:**
+
+La tupla conviene cuando son dos valores, el orden es evidente y quien llama
+querrá **ponerles su propio nombre** al desestructurar. El ejemplo clásico es
+`const [count, setCount] = useState(0)` de React: cada componente nombra sus
+variables. El objeto conviene cuando hay más valores, cuando el significado
+no es evidente por la posición, o cuando quien llama sólo necesita algunos
+(`const { tax } = calc()`). Con una tupla `[number, number]` es fácil
+intercambiar total e impuesto sin que `tsc` lo note, porque ambos son
+`number`; con `{ total, tax }` el nombre lo impide. Las tuplas con etiquetas
+(`[total: number, tax: number]`) mejoran el editor, pero no protegen de ese
+intercambio.
+
+#### 3. ¿Qué problema tiene calcular precios e impuestos con `number`?
+
+**Respuesta:**
+
+`number` es punto flotante binario: muchos decimales no se representan
+exactos (`0.1 + 0.2` da `0.30000000000000004`). En este ejemplo
+`400 * 0.15` da justo `60`, pero con otros precios aparecen errores de
+redondeo que se acumulan al sumar. Prácticas habituales:
+
+- Guardar y calcular en **centavos** como enteros (`15000` en lugar de
+  `150.0`), y dividir sólo al mostrar.
+- Redondear en un único lugar definido (por ejemplo, al calcular el
+  impuesto de cada línea) según la regla del negocio.
+- Formatear para mostrar con `Intl.NumberFormat` (o el pipe `currency` de
+  Angular), no con `toFixed` dentro del cálculo.
+- Para importes muy grandes o cálculos financieros exigentes, una librería
+  decimal.
+
+#### 4. `forEach`, `reduce` o `for...of` para sumar los precios: ¿cuál elegirías?
+
+**Respuesta:**
+
+Los tres funcionan. `reduce` expresa "convertir la lista en un valor" sin
+variable mutable externa:
+
+```ts
+const total = products.reduce((sum, { price }) => sum + price, 0)
+```
+
+`for...of` es el más flexible: permite `break`, `continue`, `return` y
+`await`. `forEach` no permite cortar el recorrido y **no espera promesas**:
+`forEach(async p => await save(p))` lanza todas las llamadas y sigue sin
+esperarlas, un error frecuente. Para sumar, `reduce` es lo idiomático; para
+lógica con salidas tempranas o asincronía, `for...of`.
+
+#### 5. ¿Por qué `const pair = [1, 2]` no es una tupla, y cómo obtienes una?
+
+**Respuesta:**
+
+Porque TypeScript infiere el tipo más general útil para un array literal:
+`number[]`, ya que un array suele crecer. Asignarlo después a
+`[number, number]` falla
+(`Type 'number[]' is not assignable to type '[number, number]'`). Para tener
+una tupla:
+
+- Anotar: `const pair: [number, number] = [1, 2]`.
+- Anotar el retorno de la función, como en `taxCalculation`.
+- `as const`: `const pair = [1, 2] as const` da `readonly [1, 2]` (tupla de
+  sólo lectura con tipos literales).
+- `satisfies`: `const pair = [1, 2] satisfies [number, number]` revisa la
+  forma y conserva la inferencia.
+
+<!-- /study-guide:section:module-06-function-destructuring -->
+
+---
+
+<!-- study-guide:section:complex-data-types -->
+## Tipos de datos: de los primitivos a tuplas y enums
+
+Sección de referencia que complementa el Módulo 6. Repasa rápido los tipos
+primitivos y se detiene en los tipos compuestos que más aparecen en
+entrevistas y en código Angular: **tuplas** y **enums**.
+
+### Primitivos, en una tabla
+
+Un primitivo es un valor simple, que no es un objeto y no se puede modificar
+(se reemplaza por otro).
+
+| Tipo        | Ejemplo        | `typeof`      | Nota                                          |
+| ----------- | -------------- | ------------- | --------------------------------------------- |
+| `string`    | `'Goku'`       | `'string'`    | Texto                                         |
+| `number`    | `150.5`        | `'number'`    | Enteros y decimales, en punto flotante        |
+| `bigint`    | `10n`          | `'bigint'`    | Enteros mayores que `Number.MAX_SAFE_INTEGER` |
+| `boolean`   | `true`         | `'boolean'`   | `true` o `false`                              |
+| `symbol`    | `Symbol('id')` | `'symbol'`    | Valor único; sirve como clave que no choca    |
+| `undefined` | `undefined`    | `'undefined'` | "Todavía no tiene valor"                      |
+| `null`      | `null`         | `'object'`    | "Sin valor, a propósito" (ver nota)           |
+
+Nota: que `typeof null` devuelva `'object'` es un error histórico de
+JavaScript que nunca se corrigió. Para saber si algo es `null`, compara con
+`=== null`.
+
+Los tipos se escriben **en minúscula**. `String`, `Number` y `Boolean` (con
+mayúscula) son los objetos envoltorio de JavaScript y casi nunca se usan como
+tipo: `const s: string = new String('a')` da error.
+
+Los tipos especiales (`any`, `unknown`, `never`, `void`) están en los Módulos
+1 y 3.
+
+### De lo simple a lo compuesto
+
+```text
+primitivos       string  number  boolean  bigint  symbol  null  undefined
+literales        'FULL'  42  true                      (Módulo 1)
+uniones          'FULL' | 'DEAD'      number | string  (Módulo 1)
+objetos          interface / type { ... }              (Módulos 2 y 4)
+arrays           string[]   Array<string>   readonly string[]
+tuplas           [number, number]   [name: string, age?: number]
+enums            enum Direction { Up, Down }
+diccionarios     Record<string, number>   Map<K, V>   Set<T>
+```
+
+### Arrays
+
+```ts
+const names: string[] = ['Goku', 'Vegeta']        // forma corta
+const ages: Array<number> = [30, 35]              // forma genérica, equivalente
+const fixed: readonly string[] = ['a', 'b']       // sin push, pop ni asignar posiciones
+```
+
+Un array tiene **largo variable** y **todos los elementos del mismo tipo**
+(o de la misma unión).
+
+### Tuplas
+
+Una tupla es un array con **largo fijo** y **un tipo por posición**:
+
+```ts
+type Coordinate = [number, number]
+type Entry = [string, number]
+
+const point: Coordinate = [10, 20]
+const entry: Entry = ['Goku', 9001]
+```
+
+**Variantes:**
+
+```ts
+type Labeled  = [total: number, tax: number]     // posiciones con nombre (sólo para leer mejor)
+type Optional = [string, number?]                // la segunda posición puede faltar
+type Rest     = [string, ...number[]]            // un string y después cualquier cantidad de números
+type Frozen   = readonly [number, number]        // no se puede modificar
+```
+
+**Dónde aparecen sin que las declares:**
+
+- `Object.entries({ a: 1 })` devuelve `[string, number][]`: un array de
+  tuplas clave/valor.
+- `new Map([['a', 1], ['b', 2]])` recibe tuplas `[clave, valor]`.
+- Los hooks de React (`useState`) devuelven una tupla.
+
+**Trampa 1: un array literal no es una tupla.** `const p = [1, 2]` se infiere
+como `number[]`. Hay que anotarlo o usar `as const` (Módulo 6, pregunta 5).
+
+**Trampa 2: una tupla normal acepta `push`.**
+
+```ts
+const t: [number, number] = [1, 2]
+t.push(3)       // compila: push existe en los arrays
+t[2]            // error: la tupla no tiene índice 2
+```
+
+TypeScript no bloquea los métodos que cambian el largo. Para impedirlo, usa
+`readonly [number, number]`: ahí `push` da error
+(`Property 'push' does not exist on type 'readonly [number, number]'`).
+
+### Enums
+
+Un `enum` es un conjunto de constantes con nombre. A diferencia de casi todo
+TypeScript, **genera código JavaScript real**.
+
+**Enum numérico.** Si no asignas valores, empiezan en 0 y suben de a uno:
+
+```ts
+enum Direction { Up, Down }   // Up = 0, Down = 1
+```
+
+Se compila a esto (salida real de `tsc`):
+
+```js
+var Direction;
+(function (Direction) {
+    Direction[Direction["Up"] = 0] = "Up";
+    Direction[Direction["Down"] = 1] = "Down";
+})(Direction || (Direction = {}));
+```
+
+Ese objeto tiene **mapeo inverso**: `Direction.Up` es `0` y `Direction[0]` es
+`'Up'`. Por eso tiene cuatro claves, no dos:
+
+```ts
+Object.values(Direction)   // ['Up', 'Down', 0, 1]
+```
+
+**Enum de textos.** Cada miembro tiene un texto explícito, y no hay mapeo
+inverso:
+
+```ts
+enum LifeStatusEnum { Full = 'FULL', Dead = 'DEAD' }
+```
+
+Es el más legible en logs y en JSON. Pero acepta **sólo sus miembros**:
+`const s: LifeStatusEnum = 'FULL'` da error aunque el texto sea igual
+(Módulo 1).
+
+**`const enum`.** En teoría, el compilador reemplaza cada uso por su valor y
+no genera el objeto. En la práctica, con herramientas que compilan archivo por
+archivo (Vite, esbuild) y con `verbatimModuleSyntax` activo, como en este
+proyecto, se compila **igual que un `enum` normal**, y los `declare const enum`
+directamente dan error
+(`Cannot access ambient const enums when 'verbatimModuleSyntax' is enabled`).
+Muchos equipos lo evitan.
+
+**¿Enum, unión o `as const`?** La comparación completa está en el Módulo 1,
+pregunta 4. Resumen: en código nuevo suele preferirse una unión de literales
+o un objeto `as const`; el `enum` sigue siendo común en proyectos Angular
+existentes, y en este repositorio está permitido.
+
+### Diccionarios: `Record`, `Map` y `Set`
+
+```ts
+const stock: Record<string, number> = { phone: 10, tablet: 3 }  // objeto con claves de texto
+const prices = new Map<string, number>([['phone', 150]])          // claves de cualquier tipo, orden garantizado
+const tags = new Set<string>(['new', 'sale'])                     // valores sin repetir
+```
+
+`Record` es un objeto común con tipo; `Map` y `Set` son clases de JavaScript.
+Ver la pregunta 5 sobre una trampa de `Record`.
+
+### Errores comunes
+
+- Usar `String` o `Number` (mayúscula) como tipos.
+- Esperar que `const p = [1, 2]` sea una tupla.
+- Confiar en que `[number, number]` impide `push`: hace falta `readonly`.
+- Recorrer un enum numérico con `Object.keys` o `Object.values` y obtener el
+  doble de elementos.
+
+### Resumen
+
+Los primitivos son siete. Una tupla es un array de largo fijo con un tipo por
+posición; márcala `readonly` si no debe cambiar. Un `enum` genera código real,
+con mapeo inverso si es numérico; para conjuntos de textos, una unión de
+literales suele ser más simple.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Qué es el mapeo inverso de un enum numérico y qué problema causa?
+
+**Respuesta:**
+
+En un `enum` numérico, el objeto generado guarda las dos direcciones:
+`Direction.Up === 0` y `Direction[0] === 'Up'`. Sirve para obtener el nombre
+a partir del valor (por ejemplo, para mostrarlo en un log). El problema
+aparece al recorrerlo: `Object.values(Direction)` devuelve
+`['Up', 'Down', 0, 1]`, y `Object.keys` también devuelve cuatro claves. Para
+quedarse sólo con los valores hay que filtrar
+(`Object.values(Direction).filter(v => typeof v === 'number')`). Los `enum`
+de textos no tienen mapeo inverso, así que no tienen este problema.
+
+#### 2. ¿Por qué `t.push(3)` compila si `t` es `[number, number]`?
+
+**Respuesta:**
+
+Porque una tupla es, en tiempo de ejecución, un array común, y su tipo hereda
+los métodos de `Array`, incluido `push`. TypeScript controla los accesos por
+índice (`t[2]` da error) pero no modela que `push` cambia el largo. Después de
+`push`, el tipo sigue diciendo "dos elementos" aunque haya tres: el tipo
+miente. La solución es `readonly [number, number]` (o `as const`), que quita
+los métodos que modifican. En general, las tuplas deberían ser de sólo
+lectura: representan un valor compuesto, no una lista que crece.
+
+#### 3. ¿Qué es un `const enum` y por qué muchos equipos lo evitan?
+
+**Respuesta:**
+
+Un `const enum` le pide al compilador que reemplace cada uso por su valor
+literal (`Fast.A` pasa a ser `1`) y que no genere el objeto del enum. Para eso
+el compilador necesita ver la declaración, aunque esté en otro archivo. Las
+herramientas que compilan **un archivo a la vez** (esbuild, SWC, Vite y Babel)
+no pueden hacerlo, y TypeScript con `isolatedModules` o `verbatimModuleSyntax`
+lo refleja: prohíbe usar `declare const enum` y deja de reemplazar los
+valores. Además, si una librería publica un `const enum` y cambia sus valores,
+el código que ya lo había reemplazado queda con los valores viejos. Por eso la
+recomendación habitual es usar `enum` normal, una unión o un objeto
+`as const`.
+
+#### 4. Tupla con etiquetas `[total: number, tax: number]` vs objeto `{ total: number; tax: number }`: ¿son equivalentes?
+
+**Respuesta:**
+
+No. Las etiquetas de la tupla **sólo documentan**: aparecen en el editor y en
+los mensajes de error, pero no se pueden usar para acceder (`result.total` no
+existe; sigue siendo `result[0]`) y no impiden desestructurar en otro orden
+(`const [tax, total] = result` compila). El objeto sí accede por nombre y
+protege contra el intercambio. La tupla etiquetada es útil cuando por diseño
+se quiere una tupla (para que quien llama elija los nombres), pero con mejor
+ayuda en el editor.
+
+#### 5. Con `Record<string, number>`, ¿qué tipo tiene `stock['laptop']` si esa clave no existe?
+
+**Respuesta:**
+
+`number`, aunque en runtime sea `undefined`. `Record<string, number>` dice
+"cualquier clave de texto tiene un número", y TypeScript le cree. Así,
+`stock['laptop'].toFixed(2)` compila y falla al ejecutarse. Soluciones:
+
+- Activar `noUncheckedIndexedAccess`: todo acceso por índice pasa a ser
+  `number | undefined` y obliga a revisarlo. También afecta a los arrays
+  (`arr[0]` pasa a `T | undefined`), por eso no está incluido en `strict`.
+- Usar un `Map` y `map.get('laptop')`, que ya devuelve `number | undefined`.
+- Si las claves son conocidas, usar una unión:
+  `Record<'phone' | 'tablet', number>`.
+
+<!-- /study-guide:section:complex-data-types -->
+
+---
+
+<!-- study-guide:section:module-07-import-export-modules -->
+## Módulo 7: Módulos, `import` y `export`
+
+Archivo: `01-typescript-intro/src/topics/07-import-export-modules.ts`
+
+### El problema que resuelve
+
+Si todo el código vive en un archivo, crece sin control y no se puede
+reutilizar. Los **módulos** permiten repartirlo en archivos y decidir qué
+comparte cada uno con los demás. En este ejemplo, `07` reutiliza la función
+`taxCalculation` y la interfaz `Product` que se escribieron en `06`.
+
+### Definición simple
+
+- **Módulo**: un archivo con al menos un `import` o `export` en el nivel
+  superior. Todo lo que declara es privado salvo lo que exporta.
+- **`export`**: marca qué puede usar otro archivo.
+- **`import`**: trae lo que otro archivo exportó.
+
+### El código del repositorio
+
+En `06-function-destructuring.ts`:
+
+```ts
+export interface Product { description: string; price: number }
+export function taxCalculation(options: TaxCalculationOptions): [number, number] { ... }
+// TaxCalculationOptions NO se exporta: es privada de 06
+```
+
+En `07-import-export-modules.ts`:
+
+```ts
+import { taxCalculation, type Product } from './06-function-destructuring'
+
+const shoppingCart: Product[] = [
+  { description: 'Nokia A1', price: 150.0 },
+  { description: 'iPad Air', price: 255.0 }
+]
+
+const [total, tax] = taxCalculation({ products: shoppingCart, tax: 0.15 })
+console.log(`Total: ${total}, Tax: ${tax}`) // Total: 405, Tax: 60.75
+```
+
+- La ruta empieza con `./`: es un archivo propio, relativo a este. Sin `./`
+  (`from 'rxjs'`) se busca un paquete en `node_modules`.
+- La ruta va **sin extensión**. Funciona porque el proyecto usa
+  `moduleResolution: "bundler"`: Vite busca el `.ts` correspondiente.
+
+### Cómo funciona por dentro
+
+**1. Importar ejecuta el otro archivo.** Al importar `06`, su código del nivel
+superior **se ejecuta**, incluidos sus `console.log`. Por eso, con `07` activo
+en `main.ts`, la consola muestra primero lo de `06`:
+
+```text
+Total: 400, Tax: 60      <- console.log de 06 (efecto secundario del import)
+Total: 400, Tax: 60      <- console.log de 06
+Total: 405, Tax: 60.75   <- console.log de 07
+```
+
+Un módulo pensado para importarse debería sólo **declarar y exportar**, sin
+efectos secundarios. Cada módulo se ejecuta **una sola vez**: si diez
+archivos importan `06`, sus `console.log` aparecen una vez.
+
+**2. `type` en el import.** `type Product` marca que `Product` es sólo un
+tipo. No reduce el tamaño del resultado (los tipos nunca llegan al
+JavaScript, con o sin `type`), pero en este proyecto **es obligatorio**,
+porque `verbatimModuleSyntax` está activo:
+
+```ts
+import { taxCalculation, Product } from './06-function-destructuring'
+// error TS1484: 'Product' is a type and must be imported using a type-only import
+// when 'verbatimModuleSyntax' is enabled.
+```
+
+La razón: Vite compila un archivo a la vez y no puede abrir `06` para saber si
+`Product` es un valor o un tipo. El `type` se lo dice, y así sabe que puede
+borrarlo.
+
+**3. Dos formas de importar tipos, con una diferencia real.** Salida real de
+`tsc`:
+
+```ts
+import { type Product } from './dep'   // ->  import {} from './dep'   (el import queda: dep se ejecuta)
+import type { Product } from './dep'   // ->  (desaparece por completo)
+```
+
+Si **todo** lo que importas son tipos, usa `import type { ... }`, así el
+archivo no se ejecuta sólo por importar un tipo. Si mezclas valores y tipos,
+como en `07`, `{ taxCalculation, type Product }` es lo correcto.
+
+**4. El `export {}` vacío.** En `07` está comentado y no hace falta: el archivo
+ya es un módulo porque tiene un `import`. Además, en este proyecto
+`moduleDetection: "force"` trata todos los archivos como módulos.
+
+### Tipos de export
+
+```ts
+export const tax = 0.15               // export con nombre (named)
+export function calc() {}             // export con nombre
+export default class Cart {}          // export por defecto: uno por archivo
+
+import { tax, calc } from './a'       // los nombres deben coincidir
+import MyCart from './a'              // el default se nombra como quieras
+import { tax as vat } from './a'      // renombrar al importar
+export * from './a'                   // reexportar todo (archivos "barril", index.ts)
+```
+
+### Comparación con Angular
+
+- Cada componente, servicio y pipe es una clase exportada desde su archivo, y
+  se importa con un `import` normal de TypeScript.
+- En un componente *standalone*, el `import` de TypeScript no alcanza: además
+  hay que agregar el componente al arreglo `imports: [...]` del decorador para
+  que el template lo pueda usar. Son dos sistemas distintos: uno de
+  TypeScript (archivos) y otro de Angular (templates).
+- La carga diferida (*lazy loading*) usa `import()` dinámico:
+  `loadComponent: () => import('./cart').then(m => m.Cart)`. Ese archivo se
+  descarga recién cuando se navega a la ruta.
+- El código que genera Angular CLI usa **exports con nombre**
+  (`export class Cart`), no `export default`.
+
+### Errores comunes
+
+- Dejar `console.log` u otro código suelto en un archivo que se importa.
+- Olvidar el `type` al importar una interfaz (error TS1484 en este proyecto).
+- Usar `import { type X }` cuando sólo importas tipos: el archivo importado se
+  ejecuta igual.
+- Crear dependencias circulares: `a` importa `b` y `b` importa `a` (ver la
+  pregunta 3).
+
+### Resumen
+
+Un archivo con `import` o `export` es un módulo; lo que no exporta es privado.
+Importar ejecuta el otro módulo una vez. Los tipos se importan con `type`, y si
+sólo importas tipos, con `import type { ... }`.
+
+### Preguntas de entrevista (senior)
+
+#### 1. Exports con nombre o `export default`: ¿qué prefieres y por qué?
+
+**Respuesta:**
+
+Muchas guías de estilo prefieren **exports con nombre**, y es lo que genera
+Angular CLI:
+
+- El nombre es el mismo en todo el proyecto. Con `default`, cada archivo que
+  importa puede llamarlo distinto (`import Cart`, `import ShoppingCart`), y
+  buscar o renombrar se vuelve difícil.
+- El editor puede sugerir y agregar el import automáticamente.
+- Un archivo puede exportar varias cosas con el mismo estilo.
+
+`default` tiene sentido cuando una herramienta lo exige (algunas
+configuraciones, o el `import()` dinámico de ciertos frameworks), o en
+archivos que representan una sola cosa por convención.
+
+#### 2. Si diez archivos importan el mismo módulo, ¿cuántas veces se ejecuta? ¿Qué implica?
+
+**Respuesta:**
+
+Una sola vez. La primera importación ejecuta el módulo y el resultado queda en
+caché; las siguientes reciben las mismas exportaciones. Implicaciones:
+
+- Una variable exportada (`export const cache = new Map()`) es, en la
+  práctica, un **singleton** compartido por toda la aplicación.
+- Los efectos secundarios del nivel superior (logs, suscripciones, registrar
+  algo) ocurren una vez, al cargar, y en un orden que depende del grafo de
+  imports. Eso los hace difíciles de controlar y de probar.
+- En Angular, el estado compartido se maneja con servicios inyectables
+  (`providedIn: 'root'`) en lugar de variables de módulo: el inyector controla
+  cuándo se crean, se pueden reemplazar en pruebas y pueden tener un alcance
+  menor que toda la aplicación.
+
+#### 3. ¿Qué pasa con una dependencia circular entre módulos?
+
+**Respuesta:**
+
+Si `a.ts` importa `b.ts` y `b.ts` importa `a.ts`, uno de los dos se ejecuta
+antes de que el otro haya terminado. Cuando `b` intenta usar algo de `a` que
+todavía no se inicializó, en módulos ES da un error en runtime:
+
+```text
+ReferenceError: Cannot access 'a' before initialization
+```
+
+El código compila: `tsc` no detecta ciclos. Aparecen con frecuencia a través
+de archivos barril (`index.ts` que reexportan todo). Se detectan con
+herramientas como `madge` o la regla `import/no-cycle` de ESLint, y se
+resuelven moviendo lo compartido a un tercer módulo del que dependan ambos,
+o importando sólo tipos (`import type`), que desaparecen al compilar.
+
+#### 4. ¿Qué diferencia hay entre `import { type X }` e `import type { X }`?
+
+**Respuesta:**
+
+Con `verbatimModuleSyntax`, TypeScript borra sólo lo marcado como tipo y deja
+el resto del import tal cual:
+
+- `import type { X } from './x'` se borra entero: `./x` no se carga.
+- `import { type X } from './x'` borra `X`, pero deja `import {} from './x'`:
+  `./x` **se carga y se ejecuta**.
+
+Si `./x` tiene efectos secundarios, o crea un ciclo, la diferencia importa.
+Regla: si todo son tipos, `import type { ... }`; si mezclas valores y tipos,
+`import { valor, type Tipo }`.
+
+#### 5. ¿Cómo afectan los archivos barril (`index.ts`) al tamaño del bundle y a los ciclos?
+
+**Respuesta:**
+
+Un barril (`export * from './cart'`, `export * from './user'`) simplifica los
+imports, pero importar una sola cosa de él obliga a cargar y evaluar todos los
+archivos que reexporta. El *tree shaking* (eliminar código no usado) puede
+quitar lo que no se usa, pero sólo si esos módulos no tienen efectos
+secundarios; si los tienen, o si el bundler no puede garantizarlo, el código
+se queda. Además, los barriles facilitan los ciclos: un archivo de `cart`
+importa de `../index`, que reexporta `cart`. Por eso muchos equipos los usan
+sólo en el límite público de una librería, no dentro de la aplicación.
+
+<!-- /study-guide:section:module-07-import-export-modules -->
 
 ---
 
