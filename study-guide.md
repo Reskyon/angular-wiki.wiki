@@ -35,7 +35,8 @@ angular-ufh/
         ├── 05-basic-destructuring.ts     Módulo 5: desestructuración
         ├── 06-function-destructuring.ts  Módulo 6: parámetro objeto y tuplas
         │                                 + Tipos de datos: primitivos, tuplas y enums
-        └── 07-import-export-modules.ts   Módulo 7: módulos, import y export
+        ├── 07-import-export-modules.ts   Módulo 7: módulos, import y export
+        └── 08-classes.ts                 Módulo 8: clases
 ```
 
 ## Ruta recomendada
@@ -52,6 +53,7 @@ angular-ufh/
 | 6     | Parámetro objeto y tuplas de retorno       | Diseñar funciones con muchas entradas o salidas        |
 | 6+    | Tipos de datos: primitivos, tuplas, enums  | Elegir entre array, tupla, enum, unión y diccionario   |
 | 7     | Módulos, `import` y `export`               | Repartir código en archivos sin efectos inesperados    |
+| 8     | Clases, `public` y `private`               | Crear objetos desde una clase y proteger su estado     |
 
 ---
 
@@ -2906,6 +2908,328 @@ importa de `../index`, que reexporta `cart`. Por eso muchos equipos los usan
 sólo en el límite público de una librería, no dentro de la aplicación.
 
 <!-- /study-guide:section:module-07-import-export-modules -->
+
+---
+
+<!-- study-guide:section:module-08-classes -->
+## Módulo 8: Clases, `public` y `private`
+
+Archivo: `01-typescript-intro/src/topics/08-classes.ts`
+
+### El problema que resuelve
+
+Hasta ahora cada objeto se escribía a mano (`const geralt = { ... }`). Si
+necesitas muchos objetos con la misma forma y el mismo comportamiento, o
+quieres que cierta información **no se pueda tocar desde afuera**, hace falta
+un molde: una clase.
+
+### Definición simple
+
+- **Clase**: un molde para crear objetos con las mismas propiedades y
+  métodos.
+- **Instancia**: cada objeto creado con el molde, usando `new`.
+- **Constructor**: la función que se ejecuta al hacer `new` y prepara el
+  objeto.
+- **`public` / `private`**: quién puede leer o modificar una propiedad.
+
+El archivo usa la imagen de un **cortador de galletas**: la clase es el
+cortador, cada galleta es una instancia. Todas tienen la misma forma; cada una
+tiene su propia decoración (los **valores** de sus propiedades); y todas
+"saben hacer" lo mismo (los **métodos**, que se definen una vez en la clase).
+
+### El código del repositorio
+
+```ts
+export class Person {
+  public name: string | undefined
+  public age?: number
+  private address: string
+
+  constructor() {
+    this.name = 'Geralt of Rivia'
+    this.address = 'Kaer Morhen'
+  }
+
+  showAddress() {
+    console.log(this.address)
+  }
+}
+
+const hero = new Person()
+console.log(hero)
+//console.log(hero.address)   // error TS2341
+hero.showAddress()            // Kaer Morhen
+```
+
+Salida real:
+
+```text
+Person {
+  name: 'Geralt of Rivia',
+  age: undefined,
+  address: 'Kaer Morhen'
+}
+Kaer Morhen
+```
+
+### Cómo funciona por dentro
+
+**1. `new` crea un objeto y ejecuta el constructor.**
+
+```text
+new Person()
+   │
+   ├─ 1. crea un objeto vacío, conectado a Person.prototype
+   ├─ 2. crea los campos declarados: name, age, address (valen undefined)
+   ├─ 3. ejecuta el constructor: name = 'Geralt of Rivia', address = 'Kaer Morhen'
+   └─ 4. devuelve el objeto -> hero
+```
+
+**2. Las propiedades viven en cada objeto; los métodos, en la clase.** Cada
+instancia guarda sus propios valores, pero `showAddress` existe **una sola
+vez**, en `Person.prototype`, y todas las instancias lo comparten:
+
+```ts
+Object.keys(hero)                        // ['name', 'age', 'address']
+Object.getOwnPropertyNames(Person.prototype)  // ['constructor', 'showAddress']
+```
+
+**3. Inicializar las propiedades es obligatorio (en modo estricto).**
+TypeScript exige que cada propiedad tenga valor al terminar el constructor:
+
+| Declaración                 | ¿Hay que inicializarla? | Por qué                                          |
+| --------------------------- | ----------------------- | ------------------------------------------------ |
+| `address: string`           | Sí                      | Sin valor sería `undefined`, y no es un `string` |
+| `name: string \| undefined` | No                      | `undefined` ya es un valor permitido             |
+| `age?: number`              | No                      | Opcional: puede faltar                           |
+| `value!: string`            | No (tú lo garantizas)   | El `!` le dice a TypeScript "confía en mí"       |
+
+Si `address` no se asignara en el constructor:
+`error TS2564: Property 'address' has no initializer and is not definitely assigned in the constructor.`
+
+**4. Por qué aparece `age: undefined` si nunca se asignó.** Con un `target`
+moderno (ES2022 o posterior, aquí `es2023`), cada propiedad declarada en la
+clase se convierte en un **campo real** del objeto, y empieza valiendo
+`undefined`. Por eso `console.log(hero)` muestra `age` aunque nadie le dio
+valor.
+
+### `public`, `private`, `protected` y `readonly`
+
+| Modificador | Desde la clase | Desde una subclase | Desde afuera |
+| ----------- | -------------- | ------------------ | ------------ |
+| `public`    | Sí             | Sí                 | Sí           |
+| `protected` | Sí             | Sí                 | No           |
+| `private`   | Sí             | No                 | No           |
+
+- `readonly` se combina con cualquiera de los tres (`private readonly`): la
+  propiedad sólo se puede asignar al declararla o en el constructor. Después,
+  `hero.id = 2` da `error TS2540: Cannot assign to 'id' because it is a read-only property.`
+- `public` es el valor por defecto: escribirlo es opcional. El archivo lo usa
+  para que la intención quede explícita.
+- `showAddress` es la forma correcta de "dejar ver" un dato privado: un
+  método público que controla qué se muestra.
+
+### La trampa de `private`: sólo existe al compilar
+
+`private` es una palabra de **TypeScript**. Al convertir a JavaScript se
+borra, como todos los tipos (ver la Introducción):
+
+```text
+TypeScript                    JavaScript que llega al navegador
+private address: string   ->  address          (un campo común y corriente)
+```
+
+Por eso:
+
+- `console.log(hero)` **ya muestra** `address: 'Kaer Morhen'`.
+- `hero.address` da error en `tsc`, pero `(hero as any).address` compila y
+  devuelve el valor.
+- `JSON.stringify(hero)` incluye `address`.
+
+**Qué pasa con el error según el comando** (comprobado en este proyecto):
+
+| Comando         | ¿Revisa tipos?     | Resultado si descomentas `hero.address`          |
+| --------------- | ------------------ | ------------------------------------------------ |
+| `npm run dev`   | No                 | La página carga y muestra la dirección           |
+| `npx tsc`       | Sí                 | `error TS2341: Property 'address' is private...` |
+| `npm run build` | Sí (`tsc` primero) | Falla y no genera `dist/`                        |
+
+**Privado de verdad: `#`.** JavaScript tiene sus propios campos privados, que
+se respetan también en runtime:
+
+```ts
+class Person {
+  #address = 'Kaer Morhen'
+}
+// Desde afuera, hero.#address es un error de sintaxis de JavaScript:
+// SyntaxError: Private field '#address' must be declared in an enclosing class
+```
+
+Un campo `#` no aparece en `Object.keys` ni en `JSON.stringify`.
+
+### Clases y tipos
+
+Una clase es **dos cosas a la vez**: un valor (la función que usas con `new`)
+y un tipo (la forma de sus instancias). `const hero: Person` usa el tipo;
+`new Person()` usa el valor.
+
+El tipado estructural (Módulo 2) también aplica a las clases, **salvo que
+tengan miembros `private`**:
+
+```ts
+class Pub { name = 'a' }
+const a: Pub = { name: 'x' }      // compila: tiene la misma forma
+
+class Priv { name = 'a'; private address = 'b' }
+const b: Priv = { name: 'x', address: 'y' }
+// error: Property 'address' is private in type 'Priv' but not in type '{ ... }'.
+```
+
+Un miembro `private` hace que sólo las instancias creadas por esa clase (o sus
+subclases) cuenten como ese tipo.
+
+### Comparación con Angular
+
+En Angular, componentes, servicios, pipes y directivas son clases:
+
+```ts
+@Component({ selector: 'app-hero', template: '...' })
+export class HeroComponent {
+  private readonly heroService = inject(HeroService)  // dependencia privada
+  protected readonly hero = signal<Hero | null>(null) // usable desde el template
+}
+```
+
+- **`private`** para lo que sólo usa el código de la clase (servicios
+  inyectados, detalles internos).
+- **`protected`** para lo que el template necesita leer pero otras clases no
+  deberían tocar. Desde Angular 14, los templates pueden usar miembros
+  `protected`.
+- **`readonly`** para dependencias y signals que no se reasignan (el signal
+  cambia su valor con `set`/`update`, pero la propiedad sigue apuntando al
+  mismo signal).
+
+### Errores comunes
+
+- Creer que `private` oculta datos en runtime. Para eso, `#campo`.
+- Usar el `!` (`value!: string`) para callar el error TS2564 sin garantizar el
+  valor: el error vuelve en runtime como
+  `TypeError: Cannot read properties of undefined`.
+- Poner valores fijos en el constructor (todas las `Person` son Geralt). Lo
+  habitual es recibirlos como parámetros (pregunta 4).
+- Esperar que una clase con métodos sobreviva a `JSON.parse`: lo que llega es
+  un objeto común, sin métodos (Módulo 4, pregunta 4).
+
+### Resumen
+
+Una clase es un molde: `new` crea instancias, el constructor las prepara, los
+valores viven en cada instancia y los métodos se comparten. `private` es una
+regla del compilador, no del navegador; `#` sí protege en runtime.
+
+### Preguntas de entrevista (senior)
+
+#### 1. `private` de TypeScript vs `#private` de JavaScript: ¿cuál usas y por qué?
+
+**Respuesta:**
+
+| Aspecto                                 | `private` (TypeScript) | `#campo` (JavaScript) |
+| --------------------------------------- | ---------------------- | --------------------- |
+| Cuándo se aplica                        | Sólo al compilar       | También en runtime    |
+| `(obj as any).campo`                    | Funciona               | Imposible             |
+| `JSON.stringify` / `Object.keys`        | Lo incluyen            | No lo incluyen        |
+| Se puede usar en un template de Angular | No                     | No                    |
+| Pruebas unitarias                       | Accesible con `as any` | Inaccesible           |
+
+`#` da privacidad real: útil en librerías, donde no quieres que nadie dependa
+de tus detalles internos, o con datos sensibles. `private` es más común en
+aplicaciones Angular: es suficiente para guiar al equipo, convive con
+decoradores e inyección, y en pruebas se puede inspeccionar si hace falta. Lo
+importante es entender que `private` es documentación verificada por el
+compilador, no un mecanismo de seguridad.
+
+#### 2. ¿Qué es `strictPropertyInitialization` y cuándo está justificado usar `!`?
+
+**Respuesta:**
+
+Es la parte de `strict` que exige que cada propiedad tenga valor al terminar
+el constructor (error TS2564). Evita el clásico `undefined` inesperado. El `!`
+(*definite assignment assertion*) le dice al compilador "esta propiedad tendrá
+valor aunque no lo veas". Se justifica cuando otra cosa la asigna después del
+constructor y antes de usarla: por ejemplo, en Angular antiguo,
+`@ViewChild('ref') ref!: ElementRef` o `@Input() hero!: Hero`. Es una promesa
+sin verificación: si no se cumple, el error aparece en runtime. Hoy hay
+alternativas que evitan el `!`: `input.required<Hero>()` y `viewChild()`
+devuelven signals con el tipo correcto, o se puede declarar el tipo con
+`| undefined` y manejar ese caso.
+
+#### 3. ¿Clase o interfaz para modelar los datos que llegan de una API?
+
+**Respuesta:**
+
+Normalmente una **interfaz** (o un `type`). Lo que llega de una API es JSON:
+un objeto común, sin métodos ni prototipo. Declararlo como clase
+(`http.get<Hero>()` con `class Hero`) engaña al compilador: `hero instanceof
+Hero` da `false` y los métodos no existen. La interfaz describe la forma sin
+prometer nada más, y no genera código. Una clase tiene sentido si de verdad
+construyes la instancia (`new Hero(dto)`) después de validar los datos, porque
+necesitas comportamiento o invariantes (por ejemplo, un `Money` que nunca es
+negativo).
+
+#### 4. ¿Qué son las *parameter properties* (`constructor(private http: HttpClient)`)?
+
+**Respuesta:**
+
+Una abreviatura de TypeScript que declara y asigna una propiedad en el mismo
+parámetro:
+
+```ts
+class Person {
+  constructor(public name: string, private address: string) {}
+}
+// equivale a declarar name y address y asignarlos en el constructor
+```
+
+Ahorra código, pero no es JavaScript estándar: TypeScript tiene que
+**generar** las asignaciones, no sólo borrar tipos. Por eso opciones como
+`erasableSyntaxOnly`, o el modo de Node que sólo quita tipos, las prohíben.
+En este repositorio están permitidas porque `erasableSyntaxOnly` se quitó a
+propósito. En Angular fue la forma clásica de inyectar dependencias; hoy se
+prefiere `private readonly http = inject(HttpClient)`, que es JavaScript
+estándar y funciona fuera del constructor.
+
+#### 5. ¿Método de clase o función flecha como propiedad? ¿Qué cambia en memoria y en `this`?
+
+**Respuesta:**
+
+```ts
+class Person {
+  showAddress() { ... }              // método: uno solo, en Person.prototype
+  showArrow = () => { ... }          // propiedad: una función nueva por instancia
+}
+```
+
+Con mil instancias hay un `showAddress` compartido y mil `showArrow`. A
+cambio, la flecha conserva `this` aunque se pase como callback
+(`setTimeout(hero.showArrow)`), mientras que el método lo pierde
+(Módulo 3, pregunta 1). Regla práctica: métodos normales por defecto; flecha
+sólo cuando el método se va a pasar como callback y no quieres usar
+`.bind(this)` o una flecha en el lugar de la llamada.
+
+#### 6. ¿Por qué un objeto literal no puede ser de tipo `Priv` si tiene las mismas propiedades?
+
+**Respuesta:**
+
+Porque TypeScript compara las clases por estructura **excepto** sus miembros
+`private` y `protected`: para esos exige que vengan de la misma declaración.
+Un objeto literal con un `address` público no es compatible con una clase con
+`address` privado
+(`Property 'address' is private in type 'Priv' but not in type ...`). Efecto
+práctico: agregar un miembro `private` vuelve "nominal" a una clase, y sólo
+sus instancias (o las de sus subclases) cuentan como ese tipo. A veces se usa
+a propósito para que no se pueda fabricar un objeto "a mano" que se haga
+pasar por una instancia, una alternativa a los *branded types* del Módulo 2.
+
+<!-- /study-guide:section:module-08-classes -->
 
 ---
 
