@@ -3187,18 +3187,17 @@ soportan.
 
 ### Composición: una clase que tiene otra
 
-El archivo termina con una clase `Hero` que **no** extiende `Person`: guarda
-una `Person` dentro de una propiedad.
+El archivo termina con una clase `Hero` que **no** extiende `Person`: recibe
+una `Person` ya creada y la guarda en una propiedad.
 
 ```ts
 export class Hero {
-  public person: Person
-  constructor(public alterEgo: string, public age: number, public realName: string, public occupation?: string) {
-    this.person = new Person(realName, age, 'Chthonia')
-  }
+  constructor(public alterEgo: string, public age: number, public realName: string, public occupation: string, public person: Person) {}
 }
 
-const horus = new Hero('The Warmaster', 1000, 'Horus Lupercal', 'Primarch of the Luna Wolves')
+const horusPerson = new Person('Horus Lupercal', 1000, 'Chthonia')
+
+const horus = new Hero('The Warmaster', horusPerson.age, horusPerson.name, 'Primarch of the Luna Wolves', horusPerson)
 console.log(horus)
 ```
 
@@ -3222,8 +3221,193 @@ Hero { person: Person }       "tiene una persona"  la Person queda en un objeto 
 ```
 
 Por eso en `sanguinius` la dirección aparece al mismo nivel que `alterEgo`, y
-en `horus` aparece **anidada**, dentro de `person`. La pregunta 8 explica
-cuándo conviene cada forma.
+en `horus` aparece **anidada**, dentro de `person`.
+
+**Crear la pieza adentro o recibirla de afuera.** Una versión anterior del
+archivo creaba la `Person` **dentro** de `Hero`
+(`this.person = new Person(realName, age, 'Chthonia')`). La versión actual la
+**recibe** ya creada. Las dos son composición, pero recibirla tiene ventajas:
+
+- `Hero` no necesita saber **cómo** se crea una `Person`; sólo la usa.
+- Se puede pasar cualquier `Person`: una real, una de prueba, una compartida
+  con otro objeto.
+- Si mañana `Person` cambia su constructor, `Hero` no se entera.
+
+Esta idea, "no crees lo que necesitas, recíbelo", es la **inyección de
+dependencias**, y es exactamente lo que hace Angular (ver más abajo).
+
+**Un detalle del ejemplo: datos repetidos.** `Hero` guarda `age` y
+`realName`, que ya están dentro de `person` (`horus.age` y `horus.person.age`
+valen lo mismo). Si alguien cambia uno, el otro queda desactualizado. Con
+composición conviene guardar cada dato **en un solo lugar** y leerlo desde la
+pieza: `horus.person.age`, `horus.person.name`.
+
+### Herencia o composición: cómo elegir
+
+Las dos formas reutilizan código, pero dicen cosas distintas:
+
+```text
+HERENCIA      SuperHero extends Person      "un SuperHero ES una Person"
+COMPOSICIÓN   Hero { person: Person }       "un Hero TIENE una Person"
+```
+
+Una imagen útil: la herencia es como **heredar la casa de tus padres**: te
+llega completa, con todo lo bueno y lo malo, y si tus padres la cambian, te
+afecta. La composición es como **armar un mueble con piezas**: eliges cada
+pieza, puedes cambiar una sin tocar las demás, y puedes usar la misma pieza
+en otro mueble.
+
+| Pregunta                                | Herencia (`extends`)               | Composición (tiene una)            |
+| --------------------------------------- | ---------------------------------- | ---------------------------------- |
+| ¿Qué relación expresa?                  | "Es un"                            | "Tiene un" o "usa un"              |
+| ¿Cuántas piezas puede reutilizar?       | Un solo padre                      | Todas las que quieras              |
+| Si la otra clase cambia, ¿te afecta?    | Mucho: heredas todo                | Poco: sólo usas lo que necesitas   |
+| ¿Se puede cambiar la pieza al ejecutar? | No: el padre es fijo               | Sí: pasas otra pieza               |
+| ¿Es fácil de probar?                    | Hay que probar padre e hijo juntos | Se puede pasar una pieza de prueba |
+
+**La regla habitual: preferir composición.** La herencia no es mala, pero
+ata mucho. Úsala sólo cuando se cumplan las dos condiciones:
+
+1. La relación "es un" es real y no va a cambiar: un `SuperHero` siempre será
+   una `Person`.
+2. La subclase puede usarse en **cualquier** lugar donde se espera al padre,
+   sin sorpresas. Si una función recibe una `Person`, tiene que funcionar
+   igual con un `SuperHero`.
+
+Una señal de alerta: si la subclase **anula** métodos del padre para que no
+hagan nada, o si la cadena crece (`Person` → `SuperHero` → `FlyingSuperHero`
+→ …), probablemente composición era mejor.
+
+**El mismo caso resuelto de las dos formas.** Supongamos que algunos
+personajes pueden volar y otros pueden curar:
+
+```ts
+// Con herencia: cada combinación necesita su propia clase
+class FlyingHero extends Person {}
+class HealingHero extends Person {}
+// class FlyingHealingHero extends FlyingHero, HealingHero {}   <- no se puede: sólo se extiende UNA clase
+
+// Con composición: cada habilidad es una pieza y se combinan libremente
+class Flight  { fly()  { return 'flying' } }
+class Healing { heal() { return 'healing' } }
+
+class Character {
+  constructor(public person: Person, public skills: { flight?: Flight; healing?: Healing }) {}
+}
+
+const sanguinius = new Character(new Person('Sanguinius', 1000, 'Baal'), { flight: new Flight() })
+const both = new Character(new Person('Horus Lupercal', 1000, 'Chthonia'), { flight: new Flight(), healing: new Healing() })
+```
+
+Con herencia, cada mezcla de habilidades obliga a crear otra clase. Con
+composición, se arma el personaje con las piezas que necesita.
+
+### Herencia y composición en Angular
+
+Angular está construido sobre la composición. La usas todo el tiempo, aunque
+no la llames así.
+
+**1. Inyección de dependencias: composición con servicios.** Un componente no
+crea lo que necesita: lo **pide**, y Angular se lo entrega. Es la misma idea
+que `Hero` recibiendo una `Person`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class AddressService {
+  format(person: Person): string {
+    return `${person.name} vive en ${person.showAddress()}`
+  }
+}
+
+@Component({
+  selector: 'app-hero-card',
+  template: `<p>{{ description() }}</p>`,
+})
+export class HeroCardComponent {
+  private readonly addressService = inject(AddressService)   // TIENE un servicio
+  readonly person = input.required<Person>()                 // RECIBE una persona
+
+  protected readonly description = computed(() => this.addressService.format(this.person()))
+}
+```
+
+`HeroCardComponent` no hereda nada: **tiene** un `AddressService` y **recibe**
+una `Person`. En una prueba se puede reemplazar el servicio por uno falso sin
+tocar el componente.
+
+**2. Componentes dentro de componentes: composición en el template.** Una
+pantalla se arma juntando componentes pequeños, como piezas:
+
+```html
+<!-- hero-list.component.html -->
+<app-search-box (search)="filter($event)" />
+@for (person of people(); track person.name) {
+  <app-hero-card [person]="person" />
+}
+```
+
+`HeroListComponent` **tiene** una caja de búsqueda y varias tarjetas. Cada
+pieza se puede reutilizar en otra pantalla.
+
+**3. Herencia entre componentes: posible, pero poco común.** A veces se ve
+algo así para compartir lógica:
+
+```ts
+export abstract class BaseListComponent {
+  protected readonly loading = signal(false)
+
+  ngOnInit() {
+    this.loading.set(true)
+  }
+}
+
+@Component({ selector: 'app-hero-list', template: '...' })
+export class HeroListComponent extends BaseListComponent {
+  override ngOnInit() {
+    super.ngOnInit()   // si te olvidas de esta línea, la lógica del padre no corre
+    // lógica propia de la lista de héroes
+  }
+}
+```
+
+Funciona, pero trae los problemas de la tabla:
+
+- Si el padre cambia, todas las listas cambian.
+- Hay que recordar llamar a `super.ngOnInit()` en cada hijo.
+- Un componente sólo puede extender **una** clase base: si necesita
+  "cargando" y "paginación", no puede heredar de dos.
+
+**4. La alternativa con composición.** La misma lógica de "cargando" se puede
+poner en un servicio (o en una función que use `inject()`) y cada componente
+la usa sin heredar:
+
+```ts
+@Injectable()
+export class LoadingState {
+  readonly loading = signal(false)
+  start() { this.loading.set(true) }
+  stop()  { this.loading.set(false) }
+}
+
+@Component({
+  selector: 'app-hero-list',
+  template: '...',
+  providers: [LoadingState],   // cada lista tiene su propio estado de carga
+})
+export class HeroListComponent {
+  protected readonly loadingState = inject(LoadingState)   // TIENE un estado de carga
+}
+```
+
+Ahora `HeroListComponent` puede sumar otras piezas (paginación, filtros) sin
+límite, y cada pieza se prueba por separado. Angular también permite componer
+**directivas** sobre un componente con `hostDirectives`, para reutilizar
+comportamiento del template sin herencia.
+
+**Cuándo sí se usa herencia en Angular:** en casos acotados, como una clase
+base con lógica muy estable que comparten muchos componentes casi iguales, o
+al extender clases de librerías que están pensadas para eso. Aun así, la
+primera opción suele ser un servicio.
 
 ### `public`, `private`, `protected` y `readonly`
 
@@ -3501,9 +3685,12 @@ constructor.
 
 **Respuesta:**
 
+(La explicación completa, con ejemplos en Angular, está en las secciones
+*Herencia o composición: cómo elegir* y *Herencia y composición en Angular*.)
+
 La herencia expresa "es un": un `SuperHero` **es una** `Person`. La composición
-expresa "tiene un": un `SuperHero` **tiene** un `Profile` o un `Address`. La regla
-habitual es preferir composición:
+expresa "tiene un": un `Hero` **tiene** una `Person`, un `Profile` o un
+`Address`. La regla habitual es preferir composición:
 
 - La herencia acopla fuerte: un cambio en `Person` (un parámetro nuevo en el
   constructor, un método que cambia) afecta a todas las subclases.
