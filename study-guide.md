@@ -2945,7 +2945,7 @@ export class Person {
   public age?: number
   private address: string
 
-  constructor(name: string, age: number, address: string) {
+  constructor(name: string = 'John Connor', age: number = 13, address: string = 'Los Angeles') {
     this.name = name
     this.age = age
     this.address = address
@@ -2958,18 +2958,25 @@ export class Person {
 
 const hero = new Person('Geralt of Rivia', 100, 'Kaer Morhen')
 console.log(hero)
+
+const defaultHero = new Person()
+console.log(defaultHero)
+
 //console.log(hero.address)   // error TS2341
 hero.showAddress()            // Kaer Morhen
 ```
 
-Salida real:
+Salida real (de `Person`; la subclase `Hero` del mismo archivo está en la
+sección *Herencia*):
 
 ```text
 Person { name: 'Geralt of Rivia', age: 100, address: 'Kaer Morhen' }
+Person { name: 'John Connor', age: 13, address: 'Los Angeles' }
 Kaer Morhen
 ```
 
-Los tres parámetros son obligatorios: `new Person()` sin argumentos da
+Como los tres parámetros tienen valor por defecto, `new Person()` es válido y
+crea a John Connor. Sin esos valores por defecto, daría
 `error TS2554: Expected 3 arguments, but got 0.`
 
 ### Cómo funciona por dentro
@@ -3014,8 +3021,9 @@ clase se convierte en un **campo real** del objeto, y empieza valiendo
 `console.log(hero)` igual mostraría `age: undefined`. La primera versión del
 archivo, que no asignaba `age`, lo mostraba así.
 
-**5. Un detalle de los tipos de este ejemplo.** Ahora el constructor exige los
-tres valores, así que `name` y `age` siempre se asignan. Sus declaraciones
+**5. Un detalle de los tipos de este ejemplo.** El constructor siempre asigna
+los tres valores (los recibidos o los por defecto), así que `name` y `age`
+nunca quedan en `undefined`. Sus declaraciones
 (`string | undefined` y `age?`) son más permisivas de lo necesario: podrían ser
 `name: string` y `age: number`. Con tipos más estrictos, TypeScript no te
 obliga a revisar `undefined` cada vez que usas `hero.name`.
@@ -3054,8 +3062,26 @@ new Person(undefined, 'Vengerberg')   // Geralt, Vengerberg (undefined usa el va
 ```
 
 Quien crea el objeto **puede** personalizarlo, y lo común sigue funcionando
-sin pasar nada. La versión actual del archivo es este caso sin valores por
-defecto: los tres parámetros son obligatorios.
+sin pasar nada. La versión actual del archivo usa esta forma, con John Connor,
+13 y Los Angeles como valores por defecto.
+
+**Cuidado: valor por defecto no es lo mismo que asignar en el cuerpo.** El
+archivo deja comentadas estas líneas dentro del constructor:
+
+```ts
+constructor(name: string = 'John Connor', age: number = 13, address: string = 'Los Angeles') {
+  this.name = name
+  // ...
+  /* this.name = 'John Connor'
+  this.age = 13
+  this.address = 'Los Angeles' */
+}
+```
+
+Si estuvieran activas, se ejecutarían **después** de recibir los argumentos y
+los pisarían: `new Person('Geralt of Rivia', 100, 'Kaer Morhen')` crearía
+igual a John Connor. El valor por defecto de un parámetro sólo se usa cuando
+falta el argumento; un valor pasado explícitamente siempre gana.
 
 **3. En la declaración de la propiedad:**
 
@@ -3080,6 +3106,89 @@ conviene ponerlos **al final**. Si uno con valor por defecto va antes de uno
 obligatorio, deja de poder omitirse: con
 `constructor(name = 'Geralt', age: number)`, la llamada `new R(5)` da
 `error TS2554: Expected 2 arguments, but got 1.`
+
+### Herencia: `extends` y `super`
+
+Una clase puede **extender** otra: hereda sus propiedades y métodos, y agrega
+los suyos. En el archivo, `Hero` extiende `Person`:
+
+```ts
+export class Hero extends Person {
+  constructor(public alterEgo: string, public age: number, public realName: string, public occupation?: string) {
+    super(realName, age, 'Baal')
+    this.showAddress()
+  }
+}
+
+const sanguinius = new Hero('The Angel', 1000, 'Sanguinius', 'Loyal Primarch of the Blood Angels')
+console.log(sanguinius)
+```
+
+Salida real:
+
+```text
+Baal
+Hero {
+  name: 'Sanguinius',
+  age: 1000,
+  address: 'Baal',
+  alterEgo: 'The Angel',
+  realName: 'Sanguinius',
+  occupation: 'Loyal Primarch of the Blood Angels'
+}
+```
+
+```text
+Person                          Hero extends Person
+├── name                        ├── (hereda name, age, address, showAddress)
+├── age?                        ├── age: number      (redeclarada, más estricta)
+├── address  (private)          ├── alterEgo
+└── showAddress()               ├── realName
+                                └── occupation?
+```
+
+**1. `super(...)` llama al constructor del padre.** `Hero` le pasa
+`realName` como nombre, `age` y `'Baal'` como dirección, y `Person` asigna
+esas propiedades. En una subclase, **`super()` es obligatorio y tiene que ir
+antes de usar `this`**:
+
+```text
+sin super()            error TS2377: Constructors for derived classes must contain a 'super' call.
+this antes de super()  error TS17009: 'super' must be called before accessing 'this' ...
+                       en runtime: ReferenceError: Must call super constructor in derived class
+                       before accessing 'this' or returning from derived constructor
+```
+
+**2. Los métodos se heredan.** `this.showAddress()` funciona en `Hero` aunque
+se definió en `Person`, e imprime `Baal`.
+
+**3. `private` no se hereda para acceder.** El archivo deja comentado
+`this.address = address`. No compilaría: `address` es `private` en `Person`,
+así que ni siquiera una subclase puede usarla
+(`error TS2341: Property 'address' is private and only accessible within class 'Person'.`).
+Si las subclases necesitan acceder, se declara `protected`.
+
+**4. *Parameter properties*.** `public alterEgo: string` en el constructor
+declara la propiedad y le asigna el argumento en un solo paso, sin escribir
+`this.alterEgo = alterEgo`. Ver la pregunta 4. Se asignan **después** de que
+`super()` termina, por eso en la salida aparecen detrás de las de `Person`.
+
+**5. Redeclarar una propiedad heredada.** `public age: number` vuelve a
+declarar `age`, que en `Person` era `age?: number`. Una subclase puede hacer
+más estricto el tipo: en un `Hero`, `age` siempre es un número.
+
+**Cómo se ejecuta este archivo.** Las *parameter properties* son sintaxis de
+TypeScript que **genera código**. Vite las convierte sin problema, pero Node
+en su modo de "sólo quitar tipos" las rechaza:
+
+```text
+node src/topics/08-classes.ts
+SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript parameter property is not supported in strip-only mode
+```
+
+Con `node --experimental-transform-types src/topics/08-classes.ts` sí se
+ejecuta. Es la misma razón por la que existe `erasableSyntaxOnly`, que en este
+proyecto está desactivado a propósito.
 
 ### `public`, `private`, `protected` y `readonly`
 
@@ -3188,14 +3297,22 @@ export class HeroComponent {
   *Tres formas de dar el valor inicial*).
 - Agregar parámetros al constructor sin ajustar los tipos de las propiedades:
   si el constructor siempre las asigna, `string | undefined` o `?` sobran.
+- Asignar valores fijos en el cuerpo del constructor después de recibir
+  parámetros: pisan lo que se pasó en `new`.
+- Usar `this` antes de `super()` en una subclase.
+- Esperar que una subclase acceda a una propiedad `private` del padre: hace
+  falta `protected`.
 - Esperar que una clase con métodos sobreviva a `JSON.parse`: lo que llega es
   un objeto común, sin métodos (Módulo 4, pregunta 4).
 
 ### Resumen
 
 Una clase es un molde: `new` crea instancias, el constructor las prepara, los
-valores viven en cada instancia y los métodos se comparten. `private` es una
-regla del compilador, no del navegador; `#` sí protege en runtime.
+valores viven en cada instancia y los métodos se comparten. Los parámetros con
+valor por defecto dejan personalizar sin obligar. Una subclase (`extends`)
+hereda todo, llama a `super()` antes de usar `this` y no puede tocar lo
+`private` del padre. `private` es una regla del compilador, no del navegador;
+`#` sí protege en runtime.
 
 ### Preguntas de entrevista (senior)
 
@@ -3324,6 +3441,62 @@ constructor a veces indican que habría que separarla en dos. En Angular el
 problema casi no aparece en componentes y servicios, porque las dependencias
 llegan con `inject()` y los datos de entrada con `input()`, no por el
 constructor.
+
+#### 8. ¿Herencia o composición? ¿Cuándo usarías `extends`?
+
+**Respuesta:**
+
+La herencia expresa "es un": un `Hero` **es una** `Person`. La composición
+expresa "tiene un": un `Hero` **tiene** un `Profile` o un `Address`. La regla
+habitual es preferir composición:
+
+- La herencia acopla fuerte: un cambio en `Person` (un parámetro nuevo en el
+  constructor, un método que cambia) afecta a todas las subclases.
+- JavaScript sólo permite **un** padre (`extends` admite una sola clase). Si
+  `Hero` necesita comportamiento de dos fuentes, la herencia no alcanza.
+- Las jerarquías profundas (`Person` → `Hero` → `FlyingHero` → …) se vuelven
+  difíciles de seguir.
+
+`extends` tiene sentido cuando la relación "es un" es real y estable, y la
+subclase puede usarse en cualquier lugar donde se espera el padre sin
+sorpresas (principio de sustitución de Liskov). En Angular la herencia entre
+componentes es poco común; para compartir lógica se usan servicios
+inyectados, funciones (`inject()` dentro de funciones reutilizables) o
+directivas.
+
+#### 9. ¿Qué pasa si el constructor del padre llama a un método que la subclase sobrescribe?
+
+**Respuesta:**
+
+El método de la subclase se ejecuta **antes** de que los campos de la
+subclase estén inicializados, porque éstos se asignan recién cuando `super()`
+termina:
+
+```ts
+class Base {
+  constructor() { this.describe() }
+  describe() { console.log('base') }
+}
+
+class Sub extends Base {
+  title = 'Hero'
+  constructor() {
+    super()
+    console.log('after super, title =', this.title)
+  }
+  describe() { console.log('describe sees title =', this.title) }
+}
+
+new Sub()
+// describe sees title = undefined
+// after super, title = Hero
+```
+
+TypeScript no lo detecta: el tipo de `title` dice `string`, pero en ese
+momento vale `undefined`. Lo mismo pasa con las *parameter properties*. Por
+eso un constructor no debería llamar a métodos que una subclase pueda
+sobrescribir; si hace falta un paso de inicialización, se hace en un método
+separado que se llama después de crear el objeto (en Angular, `ngOnInit`).
 
 <!-- /study-guide:section:module-08-classes -->
 
