@@ -38,7 +38,8 @@ angular-ufh/
         ├── 07-import-export-modules.ts   Módulo 7: módulos, import y export
         ├── 08-classes.ts                 Módulo 8: clases
         ├── 09-generics.ts                Módulo 9: genéricos
-        └── 10-decorators.ts              Módulo 10: decoradores
+        ├── 10-decorators.ts              Módulo 10: decoradores
+        └── 11-optional-chaining.ts       Módulo 11: encadenamiento opcional y !
 ```
 
 ## Ruta recomendada
@@ -58,6 +59,7 @@ angular-ufh/
 | 8     | Clases, `public` y `private`               | Crear objetos desde una clase y proteger su estado     |
 | 9     | Genéricos                                  | Escribir código reutilizable sin perder los tipos      |
 | 10    | Decoradores                                | Entender qué hace un `@` en una clase y en Angular     |
+| 11    | Encadenamiento opcional y `!`              | Leer datos que pueden faltar sin que el programa falle |
 
 ---
 
@@ -4370,6 +4372,263 @@ las razones por las que Angular empuja `inject()`. En un proyecto se usa una
 sola: el código de una no funciona con la otra.
 
 <!-- /study-guide:section:module-10-decorators -->
+
+---
+
+<!-- study-guide:section:module-11-optional-chaining -->
+## Módulo 11: Encadenamiento opcional y `!`
+
+Archivo: `01-typescript-intro/src/topics/11-optional-chaining.ts`
+
+### El problema que resuelve
+
+Muchos datos pueden faltar: un pasajero puede no tener hijos, un usuario puede
+no tener dirección. Si intentas leer algo de un dato que no existe
+(`passenger.children.length` cuando no hay `children`), el programa falla.
+Antes había que preguntar a mano en cada paso
+(`if (passenger.children) { ... }`). El **encadenamiento opcional** (`?.`) lo
+resuelve en una sola expresión.
+
+### Definición simple
+
+| Símbolo             | Nombre                                        | Qué hace                                                                  |
+| ------------------- | --------------------------------------------- | ------------------------------------------------------------------------- |
+| `?` en una interfaz | Propiedad opcional                            | La propiedad puede estar o no                                             |
+| `?.`                | Encadenamiento opcional (*optional chaining*) | Si lo de la izquierda no existe, se detiene y devuelve `undefined`        |
+| `??`                | Fusión nula (*nullish coalescing*)            | Si lo de la izquierda es `null` o `undefined`, usa el valor de la derecha |
+| `!`                 | Aserción de no nulo (*non-null assertion*)    | Le dice a TypeScript "confía en mí, esto existe" y deja de revisar        |
+
+Una comparación: `?.` es como tocar el timbre antes de entrar. Si no hay nadie,
+te vas sin romper nada. `!` es entrar sin tocar porque estás seguro de que hay
+alguien: si te equivocas, chocas contra la puerta.
+
+### El código del repositorio
+
+```ts
+export interface Passenger {
+  name: string
+  children?: string[]
+}
+
+const passenger1: Passenger = { name: 'Geralt' }
+const passenger2: Passenger = { name: 'Emhyr', children: ['Ciri'] }
+const passenger3: Passenger = { name: 'Philip Strenger', children: ['Tamara', 'Dea'] }
+
+const printChildren = (passenger: Passenger) => {
+  const howManyChildren = passenger.children?.length || 0
+  console.log(`Passenger ${passenger.name} has ${howManyChildren} children.`)
+}
+
+printChildren(passenger1)
+printChildren(passenger2)
+
+const returnChildrenNumber = (passenger: Passenger): number => {
+  const howManyChildren = passenger.children!.length
+  return howManyChildren
+}
+
+console.log(`Passenger ${passenger3.name} has ${returnChildrenNumber(passenger3)} children.`)
+```
+
+Salida real:
+
+```text
+Passenger Geralt has 0 children.
+Passenger Emhyr has 1 children.
+Passenger Philip Strenger has 2 children.
+```
+
+- `children?: string[]`: el `?` hace que la propiedad sea opcional. Por eso
+  `passenger1` es válido sin `children`. Su tipo es `string[] | undefined`, y
+  TypeScript no te deja usarla como array hasta comprobar que existe.
+- `passenger.children?.length`: si `children` no existe, devuelve `undefined`
+  en vez de fallar. Si existe, lee `length` como siempre. El resultado es
+  `number | undefined`.
+- `|| 0`: reemplaza ese `undefined` por `0`, así `howManyChildren` siempre es
+  un número y el mensaje nunca dice "undefined children".
+- `passenger.children!.length`: el `!` le dice a TypeScript que `children`
+  existe. Con `passenger3` es cierto y funciona.
+
+### Cómo funciona por dentro
+
+**1. `?.` corta la cadena completa.**
+
+Si lo de la izquierda es `null` o `undefined`, no se evalúa nada de lo que
+sigue: toda la expresión vale `undefined`.
+
+```ts
+passenger1.children?.length   // undefined: no se lee length
+passenger2.children?.length   // 1
+```
+
+**2. `?.` también sirve con índices y funciones.**
+
+```ts
+const firstChild = passenger.children?.[0]  // el primer hijo, o undefined
+const result = callback?.()                 // llama a la función sólo si existe
+const city = user.address?.city             // varios niveles: si falta address, undefined
+```
+
+No sirve para asignar: `user.address?.city = 'Novigrad'` da error. Para
+escribir, primero hay que comprobar que `address` existe.
+
+**3. `!` desaparece al ejecutar.**
+
+El `!` es una nota para TypeScript, como los tipos. En el JavaScript que corre
+en el navegador, `passenger.children!.length` es `passenger.children.length`:
+no comprueba nada. Por eso esto compila, pero falla al ejecutar:
+
+```ts
+returnChildrenNumber(passenger1)  // compila, pero falla: passenger1 no tiene children
+```
+
+Es justo el caso que resuelve `?.`: `printChildren(passenger1)` imprime `0` en
+vez de fallar.
+
+### `||` o `??`
+
+Las dos ponen un valor por defecto. La diferencia es **cuándo** lo ponen:
+
+| Operador | Usa el valor de la derecha cuando lo de la izquierda es                       |
+| -------- | ----------------------------------------------------------------------------- |
+| `\|\|`   | Cualquier cosa que cuente como falsa: `undefined`, `null`, `0`, `''`, `false` |
+| `??`     | Sólo `null` o `undefined`                                                     |
+
+```ts
+const price = 0
+price || 10   // 10: el 0 cuenta como falso y se reemplaza
+price ?? 10   // 0: el 0 es un valor real y se respeta
+```
+
+En el archivo, `|| 0` funciona bien: si hay un array vacío, `length` es 0 y el
+resultado sigue siendo 0. Pero cuando `0` o `''` son valores válidos (un
+precio, una cantidad, un texto vacío a propósito), `??` es la opción segura.
+Ver también el Módulo 3.
+
+### `?.` o `!`: cuándo usar cada uno
+
+| Situación                                           | Usa                                    |
+| --------------------------------------------------- | -------------------------------------- |
+| El dato puede faltar y está bien que falte          | `?.` (con `??` si hace falta un valor) |
+| Ya comprobaste que existe, pero TypeScript no lo ve | Mejor un `if`; `!` como último recurso |
+| "Estoy casi seguro de que existe"                   | No uses `!`: usa `?.` o un `if`        |
+
+Un `if` es más claro que un `!`, porque TypeScript **sí** entiende la
+comprobación:
+
+```ts
+if (passenger.children) {
+  console.log(passenger.children.length)  // aquí TypeScript sabe que existe
+}
+```
+
+No confundas este `!` con el de las propiedades de clase (`value!: string`,
+Módulo 8). Los dos dicen "confía en mí", pero sobre cosas distintas: aquí,
+que un valor existe; allá, que una propiedad tendrá valor aunque el
+constructor no se lo dé.
+
+### Comparación con Angular
+
+En los templates de Angular se usan los mismos operadores:
+
+```html
+<p>{{ passenger().name }} tiene {{ passenger().children?.length ?? 0 }} hijos</p>
+```
+
+Para mostrar un bloque sólo si el dato existe, lo habitual es `@if`, que además
+le dice a Angular que dentro del bloque el dato ya existe:
+
+```html
+@if (passenger().children; as children) {
+  <p>Primer hijo: {{ children[0] }}</p>
+}
+```
+
+Y aparecen mucho al leer datos que llegan de una API, donde casi todo puede
+faltar: `response.data?.items ?? []`.
+
+### Errores comunes
+
+- Usar `!` para callar a TypeScript cuando el dato de verdad puede faltar. El
+  error no desaparece: aparece al ejecutar.
+- Usar `||` cuando `0` o `''` son valores válidos: se reemplazan sin querer.
+- Poner `?.` en todos lados "por si acaso". Si un dato siempre existe, el `?.`
+  confunde a quien lee, porque sugiere que puede faltar.
+- Intentar asignar con `?.` (`user.address?.city = 'x'`): no se puede.
+- Olvidar que `?.` devuelve `undefined`: el resultado hay que manejarlo, por
+  ejemplo con `??`.
+
+### Resumen
+
+`?` en una interfaz marca una propiedad opcional. `?.` lee algo que puede
+faltar sin que el programa falle: si falta, devuelve `undefined`. `??` (o
+`||`) pone un valor por defecto en ese caso. `!` le dice a TypeScript que el
+dato existe, pero no lo comprueba: si te equivocas, falla al ejecutar. Ante la
+duda, `?.` o un `if`.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Qué diferencia hay entre `a?.b`, `a!.b` y `a && a.b`?
+
+**Respuesta:**
+
+`a?.b` devuelve `undefined` si `a` es `null` o `undefined`, y si no, lee `b`.
+`a!.b` lee `b` sin comprobar nada: el `!` sólo convence a TypeScript y, si `a`
+falta, el programa falla. `a && a.b` es la forma antigua de `a?.b`, con una
+diferencia: si `a` es `0`, `''` o `false`, devuelve ese valor en vez de
+`undefined`, porque `&&` mira si algo cuenta como falso, no si es `null` o
+`undefined`. En código moderno se prefiere `?.`, que es más corto y más
+preciso.
+
+#### 2. ¿Cuándo está justificado usar `!`?
+
+**Respuesta:**
+
+Cuando **sabes** algo que TypeScript no puede deducir y no hay una forma
+razonable de expresarlo. Por ejemplo, `document.querySelector('#app')!` en
+`main.ts`: el elemento está en el HTML, pero TypeScript no lee el HTML. Aun
+así, en código de aplicación conviene preferir un `if` que maneje el caso, o
+lanzar un error con un mensaje claro si el dato falta. Un `!` es una promesa
+sin verificación; si un día deja de cumplirse, el error aparece lejos de su
+causa. En revisiones de código, cada `!` merece una pregunta: "¿por qué
+estamos seguros?".
+
+#### 3. `passenger.children?.length || 0` vs `passenger.children?.length ?? 0`: ¿importa la diferencia?
+
+**Respuesta:**
+
+En este caso no: si `children` es un array vacío, `length` es `0`, y las dos
+dan `0`. Importa cuando el valor de la izquierda puede ser `0`, `''` o `false`
+y esos valores son válidos. Por ejemplo, `settings.volume || 50` convierte un
+volumen de `0` en `50`, y `settings.volume ?? 50` lo respeta. Por eso la
+costumbre segura es `??`, y `||` sólo cuando de verdad quieres reemplazar
+cualquier valor "vacío".
+
+#### 4. ¿Cómo cambia el tipo de una expresión con `?.`?
+
+**Respuesta:**
+
+Le suma `undefined`. `passenger.children?.length` es `number | undefined`,
+aunque `length` siempre sea un número, porque la cadena puede cortarse antes.
+TypeScript obliga a manejar ese `undefined` antes de usar el resultado como
+número: con `??`, con un `if`, o pasándolo a algo que acepte `undefined`. Es
+la misma regla de las propiedades opcionales: `children?: string[]` es
+`string[] | undefined`. En `strict`, este `undefined` explícito es lo que
+evita la mayoría de los fallos por datos que faltan.
+
+#### 5. Una respuesta de API tiene muchos campos opcionales y el código se llena de `?.`. ¿Qué haces?
+
+**Respuesta:**
+
+Normalizar en el borde. En vez de arrastrar `response.data?.user?.address?.city`
+por toda la aplicación, se transforma la respuesta una sola vez, al recibirla,
+en un tipo propio sin opcionales, con valores por defecto donde tenga sentido
+(`items ?? []`, `name ?? 'Sin nombre'`). El resto del código trabaja con datos
+completos y no necesita `?.`. Si un campo puede faltar de verdad y eso
+significa algo (un usuario sin dirección), el tipo lo dice explícitamente y se
+maneja en un solo lugar.
+
+<!-- /study-guide:section:module-11-optional-chaining -->
 
 ---
 
