@@ -2941,18 +2941,14 @@ tiene su propia decoración (los **valores** de sus propiedades); y todas
 
 ```ts
 export class Person {
-  public name: string | undefined
-  public age?: number
-  private address: string
-
-  constructor(name: string = 'John Connor', age: number = 13, address: string = 'Los Angeles') {
+  constructor(public name: string = 'John Connor', public age: number = 13, private address: string = 'Los Angeles') {
     this.name = name
     this.age = age
     this.address = address
   }
 
-  showAddress() {
-    console.log(this.address)
+  showAddress(): string {
+    return this.address
   }
 }
 
@@ -2962,22 +2958,30 @@ console.log(hero)
 const defaultHero = new Person()
 console.log(defaultHero)
 
-//console.log(hero.address)   // error TS2341
-hero.showAddress()            // Kaer Morhen
+//console.log(hero.address)   // error: address es private
+hero.showAddress()            // devuelve 'Kaer Morhen', pero no lo imprime
 ```
 
-Salida real (de `Person`; la subclase `SuperHero` del mismo archivo está en la
-sección *Herencia*):
+Salida real (de `Person`; las otras dos clases del archivo, `SuperHero` y
+`Hero`, están en las secciones *Herencia* y *Composición*):
 
 ```text
 Person { name: 'Geralt of Rivia', age: 100, address: 'Kaer Morhen' }
 Person { name: 'John Connor', age: 13, address: 'Los Angeles' }
-Kaer Morhen
 ```
 
-Como los tres parámetros tienen valor por defecto, `new Person()` es válido y
-crea a John Connor. Sin esos valores por defecto, daría
-`error TS2554: Expected 3 arguments, but got 0.`
+- Las propiedades se declaran **dentro de los paréntesis del constructor**
+  (`public name`, `private address`). Es un atajo: la palabra `public` o
+  `private` delante del parámetro crea la propiedad y le asigna el valor. Ver
+  la pregunta 4. Por eso las tres líneas `this.name = name`, etc., en realidad
+  sobran: repiten lo que el atajo ya hizo.
+- Como los tres parámetros tienen valor por defecto, `new Person()` es válido
+  y crea a John Connor. Sin esos valores por defecto, faltarían argumentos y
+  daría error.
+- `showAddress()` **devuelve** la dirección en vez de imprimirla. Para verla
+  hay que escribir `console.log(hero.showAddress())`.
+- Fíjate en la salida: `address` aparece aunque sea `private`. La razón está
+  en *La trampa de `private`*, más abajo.
 
 ### Cómo funciona por dentro
 
@@ -3156,26 +3160,70 @@ esas propiedades. En una subclase, **`super()` es obligatorio y tiene que ir
 antes de usar `this`**: si falta, o si usas `this` antes, da error.
 
 **2. Los métodos se heredan.** `this.showAddress()` funciona en `SuperHero`
-aunque se definió en `Person`, e imprime `Baal`.
+aunque se definió en `Person`, y devuelve `'Baal'`. En el archivo esa línea
+está comentada.
 
 **3. `private` no se hereda para acceder.** El archivo deja comentado
 `this.address = address`. No compilaría: `address` es `private` en `Person`,
 así que ni siquiera una subclase puede usarla. Si las subclases necesitan
-acceder, se declara `protected`.
+acceder, se declara `protected`. Aun así, `console.log(sanguinius)` muestra
+`address: 'Baal'`, por la misma razón que con `hero` (ver *La trampa de
+`private`*).
 
 **4. *Parameter properties*.** `public alterEgo: string` en el constructor
 declara la propiedad y le asigna el argumento en un solo paso, sin escribir
 `this.alterEgo = alterEgo`. Ver la pregunta 4. Se asignan **después** de que
 `super()` termina, por eso en la salida aparecen detrás de las de `Person`.
 
-**5. Redeclarar una propiedad heredada.** `public age: number` vuelve a
-declarar `age`, que en `Person` era `age?: number`. Una subclase puede hacer
-más estricto el tipo: en un `SuperHero`, `age` siempre es un número.
+**5. Volver a declarar una propiedad heredada.** `public age: number` vuelve
+a declarar `age`. `Person` ya la tiene con el mismo tipo, así que aquí sólo la
+repite. Una subclase también puede declararla con un tipo más estricto (por
+ejemplo, si en el padre fuera `age?: number`).
 
 **Un detalle de las *parameter properties*.** Son un atajo que sólo existe en
 TypeScript. Vite, que es lo que usa este proyecto, las entiende sin problema,
 pero algunas herramientas que ejecutan TypeScript directamente no las
 soportan.
+
+### Composición: una clase que tiene otra
+
+El archivo termina con una clase `Hero` que **no** extiende `Person`: guarda
+una `Person` dentro de una propiedad.
+
+```ts
+export class Hero {
+  public person: Person
+  constructor(public alterEgo: string, public age: number, public realName: string, public occupation?: string) {
+    this.person = new Person(realName, age, 'Chthonia')
+  }
+}
+
+const horus = new Hero('The Warmaster', 1000, 'Horus Lupercal', 'Primarch of the Luna Wolves')
+console.log(horus)
+```
+
+Salida real:
+
+```text
+Hero {
+  alterEgo: 'The Warmaster',
+  age: 1000,
+  realName: 'Horus Lupercal',
+  occupation: 'Primarch of the Luna Wolves',
+  person: Person { name: 'Horus Lupercal', age: 1000, address: 'Chthonia' }
+}
+```
+
+Compara con `SuperHero`:
+
+```text
+SuperHero extends Person      "es una persona"     las propiedades de Person quedan en el MISMO objeto
+Hero { person: Person }       "tiene una persona"  la Person queda en un objeto APARTE, dentro de person
+```
+
+Por eso en `sanguinius` la dirección aparece al mismo nivel que `alterEgo`, y
+en `horus` aparece **anidada**, dentro de `person`. La pregunta 8 explica
+cuándo conviene cada forma.
 
 ### `public`, `private`, `protected` y `readonly`
 
@@ -3193,43 +3241,63 @@ soportan.
 - `showAddress` es la forma correcta de "dejar ver" un dato privado: un
   método público que controla qué se muestra.
 
-### La trampa de `private`: sólo existe al compilar
+### La trampa de `private`: protege el código, no oculta el dato
 
-`private` es una palabra de **TypeScript**. Al convertir a JavaScript se
-borra, como todos los tipos (ver la Introducción):
+**Por qué se ve la dirección.** En la salida, `console.log(hero)` muestra
+`address: 'Kaer Morhen'` aunque `address` sea `private`. No es un error del
+ejemplo:
+
+- `private` **protege el código que escribes**: TypeScript no te deja usar
+  `address` fuera de la clase. Eso funciona: `hero.address` da error.
+- Pero **no oculta el dato**. `private` es una palabra de TypeScript y
+  desaparece cuando el código se convierte a JavaScript (ver la
+  Introducción). Al ejecutarse, `address` es una propiedad común dentro del
+  objeto, y `console.log` muestra todo lo que el objeto tiene.
 
 ```text
 TypeScript                    JavaScript que llega al navegador
-private address: string   ->  address          (un campo común y corriente)
+private address: string   ->  address          (una propiedad común y corriente)
 ```
 
-Por eso:
+Lo mismo pasa con `JSON.stringify(hero)`, que incluye `address`.
 
-- `console.log(hero)` **ya muestra** `address: 'Kaer Morhen'`.
-- `hero.address` da error en `tsc`, pero `(hero as any).address` compila y
-  devuelve el valor.
-- `JSON.stringify(hero)` incluye `address`.
-
-**Qué pasa con el error según el comando** (comprobado en este proyecto):
-
-| Comando         | ¿Revisa tipos?     | Resultado si descomentas `hero.address`          |
-| --------------- | ------------------ | ------------------------------------------------ |
-| `npm run dev`   | No                 | La página carga y muestra la dirección           |
-| `npx tsc`       | Sí                 | `error TS2341: Property 'address' is private...` |
-| `npm run build` | Sí (`tsc` primero) | Falla y no genera `dist/`                        |
-
-**Privado de verdad: `#`.** JavaScript tiene sus propios campos privados, que
-se respetan también en runtime:
+**Cómo ocultarlo: `#address`.** JavaScript tiene sus propios campos privados,
+que se escriben con `#`. Esos sí quedan ocultos también cuando el programa
+corre. Un campo `#` no se puede declarar dentro de los paréntesis del
+constructor, así que se declara en la clase y se asigna en el constructor:
 
 ```ts
-class Person {
-  #address = 'Kaer Morhen'
+export class Person {
+  #address: string
+
+  constructor(public name: string = 'John Connor', public age: number = 13, address: string = 'Los Angeles') {
+    this.#address = address
+  }
+
+  showAddress(): string {
+    return this.#address
+  }
 }
-// Desde afuera, hero.#address es un error de sintaxis de JavaScript:
-// SyntaxError: Private field '#address' must be declared in an enclosing class
+
+const hero = new Person('Geralt of Rivia', 100, 'Kaer Morhen')
+console.log(hero)                 // Person { name: 'Geralt of Rivia', age: 100 }
+console.log(hero.showAddress())   // Kaer Morhen
+//console.log(hero.#address)      // error: #address sólo se puede usar dentro de Person
 ```
 
-Un campo `#` no aparece en `Object.keys` ni en `JSON.stringify`.
+Con `#address`, el objeto ya no muestra la dirección, y la **única** forma de
+obtenerla desde afuera es `showAddress()`. Esa es la idea del
+**encapsulamiento**: la clase decide qué deja ver y cómo.
+
+| Lo que intentas                       | `private address`   | `#address` |
+| ------------------------------------- | ------------------- | ---------- |
+| Usar `hero.address` fuera de la clase | Error al escribirlo | Error      |
+| Usarla desde una subclase             | Error               | Error      |
+| Verla en `console.log(hero)`          | **Se ve**           | No se ve   |
+| Leerla con `showAddress()`            | Sí                  | Sí         |
+
+El archivo de la lección mantiene `private address` a propósito, para que se
+vea la diferencia; los comentarios explican cómo cambiarlo a `#address`.
 
 ### Clases y tipos
 
