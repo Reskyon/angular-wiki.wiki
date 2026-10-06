@@ -37,7 +37,8 @@ angular-ufh/
         │                                 + Tipos de datos: primitivos, tuplas y enums
         ├── 07-import-export-modules.ts   Módulo 7: módulos, import y export
         ├── 08-classes.ts                 Módulo 8: clases
-        └── 09-generics.ts                Módulo 9: genéricos
+        ├── 09-generics.ts                Módulo 9: genéricos
+        └── 10-decorators.ts              Módulo 10: decoradores
 ```
 
 ## Ruta recomendada
@@ -56,6 +57,7 @@ angular-ufh/
 | 7     | Módulos, `import` y `export`               | Repartir código en archivos sin efectos inesperados    |
 | 8     | Clases, `public` y `private`               | Crear objetos desde una clase y proteger su estado     |
 | 9     | Genéricos                                  | Escribir código reutilizable sin perder los tipos      |
+| 10    | Decoradores                                | Entender qué hace un `@` en una clase y en Angular     |
 
 ---
 
@@ -632,6 +634,7 @@ regenere.
     "types": ["vite/client"],
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
+    "experimentalDecorators": true,
 
     /* Bundler mode */
     "moduleResolution": "bundler",
@@ -687,6 +690,11 @@ Acepta comentarios (`/* ... */`), aunque un JSON común no los permita.
   Incluye `noImplicitAny` y `strictNullChecks`.
 - **`erasableSyntaxOnly`**: el proyecto original lo traía activo y se quitó a
   propósito para poder usar `enum`.
+
+**Decoradores:** `experimentalDecorators: true` se agregó para el Módulo 10.
+Sin esta opción, Vite deja los `@decorador` sin traducir y la página falla en
+el navegador. Con ella usa la versión antigua de los decoradores, la misma que
+usa Angular.
 
 ### Comparación con Angular
 
@@ -4046,6 +4054,322 @@ siempre, se puede declarar `<const T>` en la función o usar `as const` al
 llamarla.
 
 <!-- /study-guide:section:module-09-generics -->
+
+---
+
+<!-- study-guide:section:module-10-decorators -->
+## Módulo 10: Decoradores
+
+Archivo: `01-typescript-intro/src/topics/10-decorators.ts`
+
+### El problema que resuelve
+
+A veces quieres que muchas clases reciban el mismo agregado: registrar cuándo
+se crean, sumarles una propiedad o avisarle a un framework qué papel cumplen.
+Copiar ese código en cada clase es repetitivo y fácil de olvidar. Un
+**decorador** lo escribe una vez y se aplica con una etiqueta: `@nombre`.
+
+### Definición simple
+
+Un decorador es una **función** que se pone encima de una clase (o de un
+método o una propiedad) con `@`. Recibe lo que decora y puede:
+
+- sólo mirarlo (por ejemplo, para anotar información),
+- o devolver algo que lo **reemplace**.
+
+Una comparación: es como el sello que se le pone a un paquete antes de
+enviarlo. El sello no cambia lo que hay adentro, pero le dice al correo qué
+hacer con él. Algunos decoradores son sólo un sello (los de Angular). Otros
+abren el paquete y cambian el contenido (el del archivo). Ahí la comparación
+deja de servir: un sello real nunca cambia el contenido.
+
+### El código del repositorio
+
+```ts
+function classDecorator<T extends { new (...args: any[]): {} }>(constructor: T) {
+  return class extends constructor {
+    newProperty = "new property"
+    hello = "override"
+  }
+}
+
+@classDecorator
+export class SuperClass {
+  public myProperty: string = 'Abc123'
+
+  print() {
+    console.log('Hola Mundo')
+  }
+}
+
+console.log(SuperClass)
+
+const myInstance = new SuperClass()
+console.log(myInstance)
+```
+
+Salida real:
+
+```text
+[class (anonymous) extends SuperClass]
+SuperClass { myProperty: 'Abc123', newProperty: 'new property', hello: 'override' }
+```
+
+Paso a paso:
+
+1. `@classDecorator` llama a `classDecorator(SuperClass)`. Pasa **una sola
+   vez**, cuando se define la clase, no cada vez que se hace `new`.
+2. La función devuelve `class extends constructor { ... }`: una **clase hija**
+   (subclase) de `SuperClass`, sin nombre, con dos propiedades más.
+3. Desde ahí, el nombre `SuperClass` apunta a esa clase hija. Por eso
+   `new SuperClass()` crea un objeto con las tres propiedades:
+   `myProperty` (heredada del padre), `newProperty` y `hello` (de la hija).
+4. `myInstance.print()` funciona: `print` se hereda del padre.
+
+Tres detalles:
+
+- **El decorador no agrega propiedades a `SuperClass`: la reemplaza** por una
+  clase hija que las tiene.
+- **`hello = "override"` no sobrescribe nada.** `SuperClass` no tiene `hello`,
+  así que sólo se agrega. Para sobrescribir, la clase padre tendría que tener
+  su propio `hello`.
+- **TypeScript no se entera del cambio.** Sigue creyendo que `SuperClass` es
+  la clase original. `myInstance.newProperty` existe al ejecutar, pero
+  escribirlo da error en el editor.
+
+### Clase padre y clase hija
+
+`class extends constructor` es la misma idea que `SuperHero extends Person`
+del Módulo 8:
+
+| Nombre                   | En el Módulo 8 | En el decorador                             |
+| ------------------------ | -------------- | ------------------------------------------- |
+| Clase padre (superclase) | `Person`       | `SuperClass`, que llega como `constructor`  |
+| Clase hija (subclase)    | `SuperHero`    | La clase sin nombre que devuelve la función |
+
+La hija recibe todo lo del padre y suma lo suyo. Toda instancia de la hija es
+también una instancia del padre; al revés, no.
+
+El genérico `<T extends { new (...args: any[]): {} }>` (Módulo 9) se lee como
+"`T` puede ser cualquier clase", es decir, cualquier cosa que se pueda usar con
+`new`. Por eso la función puede hacer `extends constructor`.
+
+### Por qué el navegador ve la clase como una función
+
+`console.log(SuperClass)` imprime la clase, no un objeto. En JavaScript una
+clase **es una función** (`typeof SuperClass` es `'function'`), y la consola
+del navegador la marca con el símbolo `ƒ`, que con algunas fuentes se parece a
+una `λ`. Por el decorador, lo que se ve es la clase hija sin nombre.
+
+### Por qué hace falta `experimentalDecorators`
+
+Los navegadores todavía no entienden decoradores, así que el `@` se traduce a
+JavaScript común antes de ejecutar. En este proyecto:
+
+- **Sin la opción**, Vite deja `@classDecorator` tal cual y la página falla en
+  el navegador, aunque el editor no marque nada.
+- **Con `"experimentalDecorators": true`** en `tsconfig.json`, Vite lo traduce
+  usando la **versión antigua** de los decoradores, la misma que usa Angular.
+
+Existen dos versiones. La antigua (experimental) es la que usaron Angular y
+muchas librerías durante años. La nueva es la oficial de JavaScript y
+TypeScript la acepta sin ninguna opción, pero cambia lo que recibe la función
+y no permite decorar parámetros del constructor. No se mezclan: un proyecto
+usa una o la otra.
+
+### Más formas de decorar
+
+**Decorador con parámetros** (*decorator factory*). Es una función que
+**devuelve** el decorador. Así funciona `@Component({ ... })`:
+
+```ts
+function logClass(message: string) {
+  return function (constructor: Function) {
+    console.log(message, constructor.name)
+  }
+}
+
+@logClass('Clase definida:')
+class Witcher {}
+// imprime: Clase definida: Witcher
+```
+
+**Varios decoradores en la misma clase.** Se aplican de abajo hacia arriba:
+el más cercano a la clase va primero.
+
+```ts
+@first
+@second
+class Witcher {}
+// imprime: second, luego first
+```
+
+**Decorador de método.** Recibe el método y puede envolverlo, por ejemplo para
+registrar cada llamada:
+
+```ts
+function logCall(_target: object, key: string, descriptor: PropertyDescriptor) {
+  const original = descriptor.value
+  descriptor.value = function (this: unknown, ...args: unknown[]) {
+    console.log(`llamando a ${key} con`, args)
+    return original.apply(this, args)
+  }
+}
+
+class Calculator {
+  @logCall
+  add(a: number, b: number): number {
+    return a + b
+  }
+}
+
+new Calculator().add(2, 3)
+// llamando a add con [ 2, 3 ]
+// devuelve 5
+```
+
+### Decoradores en Angular
+
+En Angular, los decoradores le dicen al framework **qué es** cada clase. No la
+reemplazan por otra: le agregan instrucciones que Angular lee al compilar.
+
+```ts
+import { Component, Injectable, inject } from '@angular/core'
+
+@Injectable({ providedIn: 'root' })
+export class HeroService {
+  getHeroes(): string[] {
+    return ['Geralt', 'Ciri']
+  }
+}
+
+@Component({
+  selector: 'app-hero-list',
+  template: `
+    @for (hero of heroes; track hero) {
+      <p>{{ hero }}</p>
+    }
+  `
+})
+export class HeroListComponent {
+  private readonly heroService = inject(HeroService)
+  heroes = this.heroService.getHeroes()
+}
+```
+
+- `@Injectable({ providedIn: 'root' })`: "esto es un servicio; crea uno solo
+  para toda la aplicación y entrégaselo a quien lo pida".
+- `@Component({ ... })`: "esto es una pieza de pantalla; se usa con la
+  etiqueta `<app-hero-list>` y dibuja este template".
+- Los dos son **decoradores con parámetros**: `Component(...)` recibe la
+  configuración y devuelve el decorador.
+
+Sin el decorador, las dos son clases comunes y Angular no sabría qué hacer con
+ellas. La tabla completa de decoradores está en *Qué es Angular*.
+
+**Lo que cambió.** Los decoradores de **clase** (`@Component`, `@Injectable`,
+`@Directive`, `@Pipe`) se siguen usando igual. Los de **propiedad y
+parámetro** tienen hoy un reemplazo en forma de función:
+
+| Antes (decorador)                              | Ahora (función)                      |
+| ---------------------------------------------- | ------------------------------------ |
+| `@Input() name!: string`                       | `name = input.required<string>()`    |
+| `@Output() saved = new EventEmitter<string>()` | `saved = output<string>()`           |
+| `@ViewChild('box') box!: ElementRef`           | `box = viewChild<ElementRef>('box')` |
+| `constructor(@Inject(TOKEN) value)`            | `value = inject(TOKEN)`              |
+
+Las funciones devuelven *signals* con el tipo correcto y evitan el `!`.
+
+### Errores comunes
+
+- Creer que un decorador se ejecuta en cada `new`. Se ejecuta una vez, al
+  definir la clase.
+- Esperar que TypeScript conozca lo que agregó un decorador que reemplaza la
+  clase. No lo sabe.
+- Olvidar la opción `experimentalDecorators` en este proyecto: el editor no
+  avisa y la página falla.
+- Escribir `@Component` sin paréntesis. Es un decorador con parámetros: va
+  `@Component({ ... })`.
+- Mezclar ejemplos de la versión antigua y la nueva: reciben cosas distintas.
+
+### Resumen
+
+Un decorador es una función que se aplica con `@` y recibe lo que decora. Se
+ejecuta una vez, al definir la clase. Puede sólo anotar información (como
+Angular) o devolver un reemplazo (como `classDecorator`, que devuelve una clase
+hija). TypeScript no se entera de los reemplazos. En este proyecto hace falta
+`experimentalDecorators` para que Vite los traduzca. En Angular, los de clase
+siguen vigentes y los de propiedad pasaron a funciones como `input()`.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Qué diferencia hay entre `@Logger` y `@Logger()`?
+
+**Respuesta:**
+
+`@Logger` usa la función directamente como decorador: recibe la clase.
+`@Logger()` **llama** a la función, y lo que devuelve es el decorador
+(*decorator factory*). La segunda forma permite pasar configuración, como
+`@Component({ selector: 'app-hero' })`. Confundirlas da error o, peor, hace
+que el decorador reciba algo que no espera. Al escribir uno propio, decide una
+forma y documéntala.
+
+#### 2. ¿Qué riesgos tiene un decorador que reemplaza la clase?
+
+**Respuesta:**
+
+Tres. Primero, **TypeScript no ve el cambio**: las propiedades nuevas existen
+al ejecutar, pero el editor no las conoce, así que hay que forzarlas con `as` o
+declararlas aparte. Segundo, **se pierde el nombre**: la clase nueva es
+anónima, y en la consola o en un error aparece `(anonymous)` en vez de
+`SuperClass`. Tercero, **es magia escondida**: quien lee la clase no ve lo
+que se le agregó sin ir al decorador. Por eso, para comportamiento compartido,
+suele ser más claro usar composición o una función explícita (Módulo 8), y
+dejar los decoradores para anotar información.
+
+#### 3. ¿En qué orden se aplican varios decoradores?
+
+**Respuesta:**
+
+De abajo hacia arriba: el más cercano a la clase va primero. Con
+
+```ts
+@first
+@second
+class Witcher {}
+```
+
+se aplica `second` y después `first`, como si fuera `first(second(Witcher))`.
+Si son decoradores con parámetros, las funciones de afuera (`logClass('...')`)
+se evalúan de arriba hacia abajo, y los decoradores que devuelven se aplican
+de abajo hacia arriba. Importa cuando uno depende del resultado del otro.
+
+#### 4. ¿Por qué Angular pasó de `@Input()` a `input()`?
+
+**Respuesta:**
+
+Porque la función resuelve problemas que el decorador tenía. `input()`
+devuelve una *signal*, así que el valor se puede usar en `computed()` y
+`effect()` y Angular sabe exactamente qué actualizar. `input.required<T>()`
+obliga al componente padre a pasar el valor, sin el `!` que usaba
+`@Input() name!: string`. Además, el tipo sale de la función
+(`input<string>()`) y no hace falta repetirlo. Lo mismo vale para `output()`,
+`viewChild()` e `inject()`.
+
+#### 5. ¿Qué diferencia hay entre la versión antigua y la nueva de los decoradores?
+
+**Respuesta:**
+
+La antigua (`experimentalDecorators`) es una propuesta vieja que TypeScript
+implementó antes de que JavaScript la terminara; la usan Angular y muchas
+librerías. La nueva es la oficial de JavaScript, y TypeScript la acepta sin
+ninguna opción. Cambia lo que recibe la función: la nueva recibe el valor y un
+objeto de contexto (`context.name`, `context.kind`). Además, la nueva **no
+permite decorar parámetros** del constructor, como `@Inject(TOKEN)`, una de
+las razones por las que Angular empuja `inject()`. En un proyecto se usa una
+sola: el código de una no funciona con la otra.
+
+<!-- /study-guide:section:module-10-decorators -->
 
 ---
 
