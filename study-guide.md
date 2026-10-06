@@ -36,7 +36,8 @@ angular-ufh/
         ├── 06-function-destructuring.ts  Módulo 6: parámetro objeto y tuplas
         │                                 + Tipos de datos: primitivos, tuplas y enums
         ├── 07-import-export-modules.ts   Módulo 7: módulos, import y export
-        └── 08-classes.ts                 Módulo 8: clases
+        ├── 08-classes.ts                 Módulo 8: clases
+        └── 09-generics.ts                Módulo 9: genéricos
 ```
 
 ## Ruta recomendada
@@ -54,6 +55,7 @@ angular-ufh/
 | 6+    | Tipos de datos: primitivos, tuplas, enums  | Elegir entre array, tupla, enum, unión y diccionario   |
 | 7     | Módulos, `import` y `export`               | Repartir código en archivos sin efectos inesperados    |
 | 8     | Clases, `public` y `private`               | Crear objetos desde una clase y proteger su estado     |
+| 9     | Genéricos                                  | Escribir código reutilizable sin perder los tipos      |
 
 ---
 
@@ -3741,6 +3743,325 @@ sobrescribir; si hace falta un paso de inicialización, se hace en un método
 separado que se llama después de crear el objeto (en Angular, `ngOnInit`).
 
 <!-- /study-guide:section:module-08-classes -->
+
+---
+
+<!-- study-guide:section:module-09-generics -->
+## Módulo 9: Genéricos
+
+Archivo: `01-typescript-intro/src/topics/09-generics.ts`
+
+### El problema que resuelve
+
+Imagina una función que recibe algo y lo devuelve tal cual. ¿Qué tipo le
+pones al parámetro? Si pones `string`, sólo sirve para textos. Si escribes una
+versión por tipo (`returnString`, `returnNumber`…), repites lo mismo muchas
+veces. Si pones `any`, acepta todo, pero TypeScript deja de revisar el
+resultado.
+
+Los **genéricos** (*generics*) resuelven esto: una sola función que sirve
+para cualquier tipo **sin perder** la información del tipo.
+
+### Definición simple
+
+Un genérico es un **tipo que se completa después**. Se escribe entre `< >`,
+normalmente con la letra `T` (de *Type*):
+
+```ts
+function whatsMyType<T>(argument: T): T
+```
+
+Se lee así: "esta función recibe algo de tipo `T` y devuelve algo del mismo
+tipo `T`". Qué es `T` se decide **cada vez que se llama** a la función.
+
+Una comparación: `T` es como un casillero vacío con etiqueta. Al llamar a la
+función, alguien pone un tipo en el casillero (`string`, `number`…), y en
+todos los lugares donde aparece `T` se usa ese mismo tipo. La comparación
+falla en un punto: el casillero existe sólo mientras escribes el código. Al
+ejecutar, los tipos desaparecen y la función es un `return argument` común.
+
+### El código del repositorio
+
+```ts
+export function whatsMyType<T>(argument: T): T {
+  return argument
+}
+
+const amIString = whatsMyType<string>('Hello World')
+const amINumber = whatsMyType<number>(42)
+const amIBoolean = whatsMyType<boolean>(true)
+const amIArray = whatsMyType<number[]>([1, 2, 3])
+const amIObject = whatsMyType<{ name: string; age: number }>({ name: 'Alice', age: 30 })
+const amINull = whatsMyType<null>(null)
+const amIUndefined = whatsMyType<undefined>(undefined)
+const amINever = whatsMyType<never>(undefined as never)
+
+console.log(amIString.toUpperCase())
+console.log(amINumber.toFixed(2))
+console.log(amIArray, amIArray.length, amIArray.join('-'))
+console.log(amIObject, amIObject.name, amIObject.age)
+```
+
+Salida real:
+
+```text
+HELLO WORLD
+42.00
+true
+[ 1, 2, 3 ] 3 1-2-3
+{ name: 'Alice', age: 30 } Alice 30
+null
+undefined
+undefined
+```
+
+- Cada resultado conserva su tipo. `amIString` es `string`, por eso acepta
+  `.toUpperCase()`. `amINumber` es `number`: acepta `.toFixed(2)`, pero
+  `amINumber.toUpperCase()` sería un error.
+- `amIArray` es `number[]`, así que tiene `.length` y `.join()`. `amIObject`
+  tiene `.name` y `.age`, y el editor los sugiere al escribir el punto.
+- `never` es el tipo de un valor que **no puede existir**, así que no hay un
+  valor real para pasar. `undefined as never` lo fuerza: TypeScript confía en
+  el `as`, pero el valor sigue siendo `undefined`, y eso es lo que se imprime.
+  Sirve como curiosidad, no como ejemplo a copiar.
+
+### Cómo funciona por dentro
+
+**1. El tipo se puede escribir o se puede deducir.**
+
+En el archivo, el tipo va escrito entre `< >`. No hace falta: TypeScript lo
+deduce del argumento (*inferencia*).
+
+```ts
+const amIString = whatsMyType<string>('Hello World')  // tipo escrito
+const greeting = whatsMyType('Hello World')           // tipo deducido
+```
+
+Si escribes el tipo, el argumento tiene que coincidir:
+`whatsMyType<string>(42)` es un error.
+
+**2. Con `const`, el tipo deducido es más exacto.**
+
+```ts
+const a = whatsMyType('Hello')  // tipo: 'Hello'  (sólo ese texto)
+let b = whatsMyType('Hello')    // tipo: string   (cualquier texto)
+```
+
+Es la misma regla del Módulo 1: una constante no cambia, así que TypeScript
+guarda el valor exacto como tipo (tipo literal). Una variable `let` puede
+cambiar, así que se ensancha a `string`.
+
+**3. Al ejecutar, los genéricos no existen.**
+
+El JavaScript que corre en el navegador es:
+
+```js
+function whatsMyType(argument) {
+  return argument
+}
+```
+
+Los `< >` son notas para el compilador, igual que el resto de los tipos. Por
+eso dentro de la función no puedes preguntar "¿qué es `T`?" al ejecutar.
+
+### Genérico, `any` o `unknown`
+
+Las tres aceptan cualquier valor. La diferencia está en lo que pasa con el
+resultado:
+
+```ts
+function withAny(argument: any): any {
+  return argument
+}
+
+const x = withAny(42)
+x.toUpperCase()  // compila, pero falla al ejecutar: un número no tiene toUpperCase
+```
+
+| Opción         | Acepta cualquier valor | El resultado conserva el tipo | TypeScript sigue revisando |
+| -------------- | ---------------------- | ----------------------------- | -------------------------- |
+| `any`          | Sí                     | No                            | No                         |
+| `unknown`      | Sí                     | No                            | Sí: obliga a comprobarlo   |
+| Genérico `<T>` | Sí                     | Sí                            | Sí                         |
+
+Regla práctica: si lo que entra y lo que sale están relacionados, usa un
+genérico. Si no sabes qué llega (por ejemplo, datos de afuera), usa `unknown`
+y compruébalo. Deja `any` para casos muy puntuales.
+
+### Poner límites: `extends`
+
+A veces la función necesita algo del tipo. Por ejemplo, leer `.length`. Con un
+`T` libre no se puede, porque un número no tiene `length`. `extends` pone un
+requisito mínimo:
+
+```ts
+function getLength<T extends { length: number }>(item: T): number {
+  return item.length
+}
+
+getLength('abc')     // 3: un texto tiene length
+getLength([1, 2])    // 2: un array tiene length
+getLength(42)        // error: un número no tiene length
+```
+
+Aquí `extends` no es herencia de clases (Módulo 8). Se lee como "`T` puede ser
+cualquier tipo, **siempre que** tenga `length`".
+
+### Genéricos en interfaces y clases
+
+No sólo las funciones pueden ser genéricas:
+
+```ts
+interface ApiResponse<T> {
+  data: T
+  status: number
+}
+
+const response: ApiResponse<string[]> = { data: ['Geralt', 'Ciri'], status: 200 }
+
+class Box<T> {
+  constructor(public value: T) {}
+}
+
+const box = new Box(5)  // Box<number>: el tipo se deduce del constructor
+```
+
+Y puede haber más de un tipo:
+
+```ts
+function pair<K, V>(key: K, value: V): [K, V] {
+  return [key, value]
+}
+
+const entry = pair('id', 1)  // [string, number]: una tupla (ver Tipos de datos)
+```
+
+### Ya los usaste sin saberlo
+
+| Dónde                                                        | Qué significa                               |
+| ------------------------------------------------------------ | ------------------------------------------- |
+| `Array<number>` (Tipos de datos)                             | Igual que `number[]`                        |
+| `document.querySelector<HTMLDivElement>('#app')` (`main.ts`) | El elemento encontrado es un `div`          |
+| `Promise<string>`                                            | Una promesa que termina con un texto        |
+| `Record<string, number>`                                     | Un objeto con claves texto y valores número |
+
+### Comparación con Angular
+
+Angular usa genéricos en casi todas sus piezas:
+
+```ts
+import { Component, inject, input, output, signal } from '@angular/core'
+import { HttpClient } from '@angular/common/http'
+
+@Component({ selector: 'app-hero-list', template: '' })
+export class HeroListComponent {
+  private readonly http = inject(HttpClient)
+
+  readonly count = signal<number>(0)              // una signal que guarda un número
+  readonly title = input<string>('Héroes')        // un input de tipo texto
+  readonly selected = output<string>()            // un evento que emite un texto
+
+  loadHeroes() {
+    return this.http.get<Person[]>('/api/heroes')  // Observable<Person[]>
+  }
+}
+```
+
+Ojo con `http.get<Person[]>()`: el genérico le **promete** al compilador qué
+va a llegar, pero no lo comprueba. Si la API devuelve otra cosa, TypeScript no
+se entera (ver Módulo 4, pregunta 4).
+
+### Errores comunes
+
+- Usar `any` "porque acepta todo" y perder la revisión de tipos, cuando un
+  genérico hacía lo mismo sin perderla.
+- Escribir un genérico donde `T` aparece una sola vez
+  (`function log<T>(value: T): void`). No conecta nada con nada: `unknown`
+  basta.
+- Esperar que `http.get<T>()` o `as` validen los datos. Sólo cambian lo que
+  cree el compilador.
+- Intentar leer `T` al ejecutar (`if (T === string)`). Los tipos no existen en
+  el navegador.
+- Confundir el `extends` de `<T extends …>` (requisito) con el `extends` de
+  las clases (herencia).
+
+### Resumen
+
+Un genérico es un tipo que se completa al usar la función, interfaz o clase.
+Permite escribir el código una vez y que sirva para muchos tipos, sin perder
+la revisión de TypeScript. El tipo se puede escribir (`<string>`) o dejar que
+se deduzca. `extends` pone un requisito mínimo. Angular los usa en `signal`,
+`input`, `output` y `HttpClient`, y ahí también son promesas al compilador,
+no validaciones.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Cuándo usas un genérico, cuándo `unknown` y cuándo `any`?
+
+**Respuesta:**
+
+Un genérico cuando hay una **relación** entre tipos: lo que entra determina lo
+que sale (`first<T>(items: T[]): T | undefined`). `unknown` cuando no sabes
+qué llega y vas a comprobarlo antes de usarlo, por ejemplo un `JSON.parse` o
+un `catch (error)`. `any` casi nunca: apaga la revisión y se contagia, porque
+todo lo que sale de un `any` también es `any`. Se tolera al migrar código
+viejo o con una librería mal tipada, y conviene encerrarlo en una función
+pequeña con un tipo de retorno claro.
+
+#### 2. ¿Cuándo un genérico **no** aporta nada?
+
+**Respuesta:**
+
+Cuando el parámetro de tipo aparece una sola vez. En
+`function log<T>(value: T): void`, `T` no conecta el parámetro con nada más:
+es lo mismo que `value: unknown`, pero más difícil de leer. La regla práctica:
+un parámetro de tipo debería aparecer **al menos dos veces** (en dos
+parámetros, o en un parámetro y el retorno). Si no, sobra.
+
+#### 3. `http.get<Person[]>('/api/heroes')`: ¿qué garantiza ese `<Person[]>`?
+
+**Respuesta:**
+
+Nada al ejecutar. Le dice al compilador "trata la respuesta como
+`Person[]`", igual que un `as`. Si el backend cambia un campo o devuelve un
+error con otra forma, el código compila y falla después, lejos del origen. En
+proyectos serios se valida en el borde: se recibe como `unknown` y se
+comprueba con una función propia o con una librería de esquemas (Zod,
+Valibot), que además deducen el tipo a partir del esquema. Otra opción
+habitual es generar los tipos desde el contrato de la API (OpenAPI), para que
+al menos no se desincronicen.
+
+#### 4. ¿Qué hace `extends` en `<T extends { length: number }>`?
+
+**Respuesta:**
+
+Pone un **requisito mínimo**: `T` puede ser cualquier tipo que tenga
+`length` como número. Gracias a eso, dentro de la función se puede usar
+`item.length`, y al llamar con un número da error. No es herencia: un
+`string` no "hereda" de `{ length: number }`, sólo cumple la forma. Es el
+mismo criterio de forma del Módulo 2: si tiene lo que se pide, sirve. Un uso
+típico es `<K extends keyof T>`, que limita `K` a las claves de `T`:
+
+```ts
+function getProp<T, K extends keyof T>(obj: T, key: K): T[K] {
+  return obj[key]
+}
+```
+
+#### 5. ¿Por qué `const a = whatsMyType('Hello')` tiene tipo `'Hello'` y `let b = whatsMyType('Hello')` tiene tipo `string`?
+
+**Respuesta:**
+
+TypeScript deduce `T` del argumento, que es el texto exacto `'Hello'`. Con
+`const`, la variable no puede cambiar, así que guarda ese tipo exacto (tipo
+literal). Con `let`, la variable podría recibir otro texto más adelante, así
+que TypeScript lo ensancha a `string`. Importa cuando el resultado se pasa a
+algo que sólo acepta ciertos valores, como una unión
+`'admin' | 'user'`: el `const` encaja, el `let` no. Si quieres el tipo exacto
+siempre, se puede declarar `<const T>` en la función o usar `as const` al
+llamarla.
+
+<!-- /study-guide:section:module-09-generics -->
 
 ---
 
