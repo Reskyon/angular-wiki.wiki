@@ -268,7 +268,7 @@ quizás en producción.
 ```js
 // JavaScript: no avisa nada al escribirlo
 const hp = 39
-hp.toUpperCase() // TypeError en runtime
+hp.toUpperCase() // falla al ejecutar: un número no tiene toUpperCase
 ```
 
 TypeScript agrega un **sistema de tipos que se revisa antes de ejecutar**. El
@@ -667,7 +667,7 @@ Acepta comentarios (`/* ... */`), aunque un JSON común no los permita.
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `moduleResolution: bundler`  | Resuelve imports como lo hace un empaquetador: permite rutas sin extensión (`from './06-function-destructuring'`) |
 | `allowImportingTsExtensions` | Permite también escribir la extensión (`from './a.ts'`). Exige `noEmit`                                           |
-| `verbatimModuleSyntax`       | Los imports de tipos deben llevar `type` (error TS1484). Ver Módulo 7                                             |
+| `verbatimModuleSyntax`       | Los imports de tipos deben llevar `type`. Ver Módulo 7                                                            |
 | `moduleDetection: force`     | Todo archivo es un módulo, aunque no tenga `import`/`export`. Ver Módulo 1, el caso de `name`                     |
 | `noEmit`                     | `tsc` sólo revisa; no genera archivos `.js`                                                                       |
 | `allowArbitraryExtensions`   | Permite importar archivos de cualquier extensión si existe su archivo de tipos (`estilos.d.css.ts`)               |
@@ -679,7 +679,7 @@ Acepta comentarios (`/* ... */`), aunque un JSON común no los permita.
 | ---------------------------- | ---------------------------------------------------------------------------------------- |
 | `noUnusedLocals`             | Variables declaradas y nunca usadas. Por eso las lecciones terminan con `export { ... }` |
 | `noUnusedParameters`         | Parámetros de función que no se usan                                                     |
-| `noFallthroughCasesInSwitch` | Un `case` con código que sigue al siguiente sin `break` ni `return` (TS7029)             |
+| `noFallthroughCasesInSwitch` | Un `case` con código que sigue al siguiente sin `break` ni `return`                      |
 
 **Lo que no aparece, pero cuenta:**
 
@@ -887,7 +887,7 @@ compilar:
 enum LifeStatusEnum { FULL = 'FULL', DEAD = 'DEAD', INJURED = 'INJURED' }
 
 let hpPoints: number | LifeStatusEnum = 39
-hpPoints = 'FULL'                // error: Type '"FULL"' is not assignable to type 'number | LifeStatusEnum'.
+hpPoints = 'FULL'                // error: el texto 'FULL' no es un valor del enum
 hpPoints = LifeStatusEnum.FULL   // así sí
 ```
 
@@ -1297,11 +1297,7 @@ console.log({ result }) // { result: 15 }
 **Parámetros sin tipo.** TypeScript no deduce el tipo de un parámetro a
 partir de cómo se llama la función, así que `function addNumbers(a, b) {}`
 deja `a` y `b` como `any` implícito. En este proyecto eso **es un error**, no
-sólo una mala práctica: `strict` incluye `noImplicitAny`.
-
-```text
-error TS7006: Parameter 'a' implicitly has an 'any' type.
-```
+sólo una mala práctica: `strict` exige ponerles tipo.
 
 **`void` no es `undefined`.** Una función sin `return`, como
 `function addNumbers(a, b) {}`, tiene retorno `void`. En runtime devuelve
@@ -1310,7 +1306,7 @@ resultado", y no se puede asignar a una variable de tipo `undefined`:
 
 ```ts
 const noop = () => {}
-const r: undefined = noop() // error: Type 'void' is not assignable to type 'undefined'
+const r: undefined = noop() // error: void no es lo mismo que undefined
 ```
 
 **`console.log({ result })`.** No es TypeScript, es una abreviatura de
@@ -1342,7 +1338,7 @@ Si una función declara tres parámetros, hay que pasar los tres:
 function multiply(firstNumber: number, secondNumber: number, base: number): number {
   return firstNumber * secondNumber * base
 }
-multiply(2) // error TS2554: Expected 3 arguments, but got 1.
+multiply(2) // error: faltan dos argumentos
 ```
 
 La versión del repositorio hace opcional el segundo y le da un valor por
@@ -1366,8 +1362,7 @@ base = 2         toma 2               number
 - `??` (*nullish coalescing*) usa el valor de la derecha sólo si el de la
   izquierda es `null` o `undefined`.
 - **Un parámetro opcional no puede ir antes de uno obligatorio**:
-  `function f(a?: number, b: number)` da
-  `error TS1016: A required parameter cannot follow an optional parameter.`
+  `function f(a?: number, b: number)` da error.
 - **Un parámetro por defecto sí puede ir antes de uno obligatorio**, pero
   entonces deja de ser omitible: hay que pasar `undefined` a mano para usar el
   valor por defecto (`f(undefined, 2)`). Por eso se ponen al final.
@@ -1410,7 +1405,7 @@ sería el objeto:
 const bad: Character = {
   name: 'Geralt',
   hp: 70,
-  showHp: () => console.log(this.name) // error: Object is possibly 'undefined'.
+  showHp: () => console.log(this.name) // error: aquí this no es el objeto
 }
 ```
 
@@ -1575,7 +1570,7 @@ La inferencia del retorno es confiable. Conviene anotarlo cuando:
   anotado es el contrato, y un cambio accidental en el cuerpo da error en la
   función y no en todos los lugares que la usan.
 - La función es recursiva (se llama a sí misma): muchas veces TypeScript no
-  logra deducir el retorno y da error (`TS7023`) hasta que lo anotas.
+  logra deducir el retorno y da error hasta que lo anotas.
 - El proyecto usa `isolatedDeclarations`, que exige retornos explícitos en lo
   exportado para generar archivos `.d.ts` sin revisar todo el programa.
 
@@ -1600,8 +1595,8 @@ Sirven cuando la relación entre entrada y salida importa al que llama. Si el
 retorno es el mismo para todas las entradas, un parámetro de tipo unión
 (`value: string | number`) es más simple. La implementación no es visible desde
 fuera: sólo se pueden usar las firmas declaradas arriba. Por eso, si el
-argumento es `string | number`, la llamada falla con
-`No overload matches this call`, aunque la implementación lo acepte. Una alternativa
+argumento es `string | number`, la llamada da error porque no encaja con
+ninguna firma, aunque la implementación lo acepte. Una alternativa
 moderna son los genéricos con tipos condicionales, que se verán más adelante.
 
 #### 6. ¿Cómo se determina `this` en JavaScript y qué hace TypeScript para ayudar?
@@ -1767,15 +1762,14 @@ nivel, también dentro de `address`:
 
 ```ts
 address: { street: 's', country: 'c' }
-// error: Property 'city' is missing ... but required in type 'Address'.
+// error: falta city
 
 address: { street: 's', country: 'c', city: 'x', zip: '1' }
-// error: Object literal may only specify known properties, and 'zip' does not exist in type 'Address'.
+// error: zip no existe en Address
 ```
 
 **El tipo de retorno del método también se revisa.** `showAddress: () => string`
-obliga a devolver un texto. Si el método no tiene `return`, `tsc` da
-`Type '() => void' is not assignable to type '() => string'`.
+obliga a devolver un texto. Si el método no tiene `return`, da error.
 
 **`this` dentro de `showAddress`.** Igual que en el Módulo 3: con la forma
 corta `showAddress() { ... }`, `this` es el objeto y TypeScript sabe que es un
@@ -1858,7 +1852,7 @@ propiedades del primer nivel.
 
 ```ts
 const hero: Readonly<SuperHero> = superHeroe
-hero.name = 'Batman'      // error: Cannot assign to 'name' because it is a read-only property.
+hero.name = 'Batman'      // error: name es de sólo lectura
 hero.address.city = 'LA'  // compila: address es readonly, pero su contenido no
 ```
 
@@ -1896,7 +1890,7 @@ tiene funciones. El código compila, pero falla al ejecutarse:
 
 ```ts
 const hero = JSON.parse(body) as SuperHero  // compila: as no valida nada
-hero.showAddress()                          // TypeError: hero.showAddress is not a function
+hero.showAddress()                          // falla al ejecutar: el método no existe
 ```
 
 Lo mismo pasa con `http.get<SuperHero>()` en Angular: el genérico es sólo una
@@ -2001,7 +1995,7 @@ dos veces:
 ```ts
 const songTitle = 'Freak on a Leash'
 const { songTitle } = audioPlayer
-// error TS2451: Cannot redeclare block-scoped variable 'songTitle'.
+// error: songTitle ya existe
 ```
 
 **Cuidado: dentro de un patrón, los dos puntos renombran; no anotan el tipo.**
@@ -2116,9 +2110,9 @@ tiene que estar dentro de un `computed()` o en el template.
 - Creer que el patrón anidado crea también la variable del objeto padre
   (`details`). No la crea.
 - Desestructurar una propiedad anidada que puede no existir: si `details`
-  fuera opcional, `const { details: { author } } = obj` falla. `tsc` lo avisa
-  (`Property 'author' does not exist on type 'Details | undefined'`) y, si se
-  ignora, en runtime da `TypeError: Cannot read properties of undefined`.
+  fuera opcional, `const { details: { author } } = obj` falla. TypeScript lo
+  avisa y, si se ignora, el programa falla al ejecutar porque no se puede
+  sacar `author` de algo que no existe.
 - Creer que desestructurar copia los objetos. `const { details } = audioPlayer`
   copia la **referencia**: si modificas `details.author`, cambia también
   `audioPlayer.details.author`.
@@ -2321,7 +2315,7 @@ en ese orden. Ventajas sobre `number[]`:
 
 ```ts
 const results = taxCalculation(...)
-results[2]   // error TS2493: Tuple type '[number, number]' of length '2' has no element at index '2'.
+results[2]   // error: la tupla sólo tiene dos posiciones
 ```
 
 Y al desestructurar, cada variable tiene su tipo exacto. Las posiciones se
@@ -2424,9 +2418,8 @@ lógica con salidas tempranas o asincronía, `for...of`.
 
 Porque TypeScript infiere el tipo más general útil para un array literal:
 `number[]`, ya que un array suele crecer. Asignarlo después a
-`[number, number]` falla
-(`Type 'number[]' is not assignable to type '[number, number]'`). Para tener
-una tupla:
+`[number, number]` da error: un array puede tener cualquier largo y la
+tupla exige exactamente dos. Para tener una tupla:
 
 - Anotar: `const pair: [number, number] = [1, 2]`.
 - Anotar el retorno de la función, como en `taxCalculation`.
@@ -2536,8 +2529,7 @@ t[2]            // error: la tupla no tiene índice 2
 ```
 
 TypeScript no bloquea los métodos que cambian el largo. Para impedirlo, usa
-`readonly [number, number]`: ahí `push` da error
-(`Property 'push' does not exist on type 'readonly [number, number]'`).
+`readonly [number, number]`: ahí `push` da error.
 
 ### Enums
 
@@ -2579,12 +2571,9 @@ Es el más legible en logs y en JSON. Pero acepta **sólo sus miembros**:
 (Módulo 1).
 
 **`const enum`.** En teoría, el compilador reemplaza cada uso por su valor y
-no genera el objeto. En la práctica, con herramientas que compilan archivo por
-archivo (Vite, esbuild) y con `verbatimModuleSyntax` activo, como en este
-proyecto, se compila **igual que un `enum` normal**, y los `declare const enum`
-directamente dan error
-(`Cannot access ambient const enums when 'verbatimModuleSyntax' is enabled`).
-Muchos equipos lo evitan.
+no genera el objeto. En la práctica, herramientas como Vite compilan archivo
+por archivo y no pueden hacer ese reemplazo, así que en este proyecto se
+compila **igual que un `enum` normal**. Muchos equipos lo evitan.
 
 **¿Enum, unión o `as const`?** La comparación completa está en el Módulo 1,
 pregunta 4. Resumen: en código nuevo suele preferirse una unión de literales
@@ -2761,8 +2750,7 @@ porque `verbatimModuleSyntax` está activo:
 
 ```ts
 import { taxCalculation, Product } from './06-function-destructuring'
-// error TS1484: 'Product' is a type and must be imported using a type-only import
-// when 'verbatimModuleSyntax' is enabled.
+// error: Product es un tipo y hay que importarlo con import type
 ```
 
 La razón: Vite compila un archivo a la vez y no puede abrir `06` para saber si
@@ -2815,7 +2803,7 @@ export * from './a'                   // reexportar todo (archivos "barril", ind
 ### Errores comunes
 
 - Dejar `console.log` u otro código suelto en un archivo que se importa.
-- Olvidar el `type` al importar una interfaz (error TS1484 en este proyecto).
+- Olvidar el `type` al importar una interfaz (en este proyecto da error).
 - Usar `import { type X }` cuando sólo importas tipos: el archivo importado se
   ejecuta igual.
 - Crear dependencias circulares: `a` importa `b` y `b` importa `a` (ver la
@@ -2869,11 +2857,8 @@ caché; las siguientes reciben las mismas exportaciones. Implicaciones:
 
 Si `a.ts` importa `b.ts` y `b.ts` importa `a.ts`, uno de los dos se ejecuta
 antes de que el otro haya terminado. Cuando `b` intenta usar algo de `a` que
-todavía no se inicializó, en módulos ES da un error en runtime:
-
-```text
-ReferenceError: Cannot access 'a' before initialization
-```
+todavía no se inicializó, el programa falla al ejecutar: ese valor todavía
+no existe.
 
 El código compila: `tsc` no detecta ciclos. Aparecen con frecuencia a través
 de archivos barril (`index.ts` que reexportan todo). Se detectan con
@@ -3017,12 +3002,12 @@ TypeScript exige que cada propiedad tenga valor al terminar el constructor:
 | `age?: number`              | No                      | Opcional: puede faltar                           |
 | `value!: string`            | No (tú lo garantizas)   | El `!` le dice a TypeScript "confía en mí"       |
 
-Si `address` no se asignara en el constructor:
-`error TS2564: Property 'address' has no initializer and is not definitely assigned in the constructor.`
+Si `address` no se asignara en el constructor, TypeScript daría error:
+la propiedad quedaría sin valor.
 
-**4. Los campos existen antes de que corra el constructor.** Con un `target`
-moderno (ES2022 o posterior, aquí `es2023`), cada propiedad declarada en la
-clase se convierte en un **campo real** del objeto, y empieza valiendo
+**4. Los campos existen antes de que corra el constructor.** En este
+proyecto, cada propiedad declarada en la clase se convierte en un **campo
+real** del objeto, y empieza valiendo
 `undefined` (paso 2 del diagrama). Si el constructor no asignara `age`,
 `console.log(hero)` igual mostraría `age: undefined`. La primera versión del
 archivo, que no asignaba `age`, lo mostraba así.
@@ -3047,7 +3032,7 @@ constructor() {
 }
 
 new Person()             // Geralt, Kaer Morhen
-new Person('Yennefer')   // error TS2554: Expected 0 arguments, but got 1.
+new Person('Yennefer')   // error: este constructor no recibe argumentos
 ```
 
 Todas las instancias salen iguales. Para tener otra persona hay que crearla y
@@ -3110,8 +3095,8 @@ Las reglas de los valores por defecto son las mismas que en cualquier función
 (Módulo 3): sólo se aplican cuando el argumento es `undefined` (o falta), y
 conviene ponerlos **al final**. Si uno con valor por defecto va antes de uno
 obligatorio, deja de poder omitirse: con
-`constructor(name = 'Geralt', age: number)`, la llamada `new R(5)` da
-`error TS2554: Expected 2 arguments, but got 1.`
+`constructor(name = 'Geralt', age: number)`, la llamada `new R(5)` da error:
+faltan argumentos.
 
 ### Herencia: `extends` y `super`
 
@@ -3421,7 +3406,7 @@ primera opción suele ser un servicio.
 
 - `readonly` se combina con cualquiera de los tres (`private readonly`): la
   propiedad sólo se puede asignar al declararla o en el constructor. Después,
-  `hero.id = 2` da `error TS2540: Cannot assign to 'id' because it is a read-only property.`
+  `hero.id = 2` da error, porque `id` es de sólo lectura.
 - `public` es el valor por defecto: escribirlo es opcional. El archivo lo usa
   para que la intención quede explícita.
 - `showAddress` es la forma correcta de "dejar ver" un dato privado: un
@@ -3500,7 +3485,7 @@ const a: Pub = { name: 'x' }      // compila: tiene la misma forma
 
 class Priv { name = 'a'; private address = 'b' }
 const b: Priv = { name: 'x', address: 'y' }
-// error: Property 'address' is private in type 'Priv' but not in type '{ ... }'.
+// error: address es private en Priv, y en el objeto no
 ```
 
 Un miembro `private` hace que sólo las instancias creadas por esa clase (o sus
@@ -3530,9 +3515,9 @@ export class HeroComponent {
 ### Errores comunes
 
 - Creer que `private` oculta datos en runtime. Para eso, `#campo`.
-- Usar el `!` (`value!: string`) para callar el error TS2564 sin garantizar el
-  valor: el error vuelve en runtime como
-  `TypeError: Cannot read properties of undefined`.
+- Usar el `!` (`value!: string`) para callar el error de propiedad sin valor,
+  sin garantizar que lo tenga: el problema vuelve al ejecutar, cuando el
+  código usa un `undefined` como si fuera un texto.
 - Poner valores fijos en el constructor (todas las `Person` son Geralt). Lo
   habitual es recibirlos como parámetros, con o sin valor por defecto (ver
   *Tres formas de dar el valor inicial*).
@@ -3581,7 +3566,7 @@ compilador, no un mecanismo de seguridad.
 **Respuesta:**
 
 Es la parte de `strict` que exige que cada propiedad tenga valor al terminar
-el constructor (error TS2564). Evita el clásico `undefined` inesperado. El `!`
+el constructor. Evita el clásico `undefined` inesperado. El `!`
 (*definite assignment assertion*) le dice al compilador "esta propiedad tendrá
 valor aunque no lo veas". Se justifica cuando otra cosa la asigna después del
 constructor y antes de usarla: por ejemplo, en Angular antiguo,
@@ -3651,8 +3636,7 @@ sólo cuando el método se va a pasar como callback y no quieres usar
 Porque TypeScript compara las clases por estructura **excepto** sus miembros
 `private` y `protected`: para esos exige que vengan de la misma declaración.
 Un objeto literal con un `address` público no es compatible con una clase con
-`address` privado
-(`Property 'address' is private in type 'Priv' but not in type ...`). Efecto
+`address` privado. Efecto
 práctico: agregar un miembro `private` vuelve "nominal" a una clase, y sólo
 sus instancias (o las de sus subclases) cuentan como ese tipo. A veces se usa
 a propósito para que no se pueda fabricar un objeto "a mano" que se haga
