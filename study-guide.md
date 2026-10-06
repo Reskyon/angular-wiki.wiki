@@ -2945,9 +2945,10 @@ export class Person {
   public age?: number
   private address: string
 
-  constructor() {
-    this.name = 'Geralt of Rivia'
-    this.address = 'Kaer Morhen'
+  constructor(name: string, age: number, address: string) {
+    this.name = name
+    this.age = age
+    this.address = address
   }
 
   showAddress() {
@@ -2955,7 +2956,7 @@ export class Person {
   }
 }
 
-const hero = new Person()
+const hero = new Person('Geralt of Rivia', 100, 'Kaer Morhen')
 console.log(hero)
 //console.log(hero.address)   // error TS2341
 hero.showAddress()            // Kaer Morhen
@@ -2964,24 +2965,23 @@ hero.showAddress()            // Kaer Morhen
 Salida real:
 
 ```text
-Person {
-  name: 'Geralt of Rivia',
-  age: undefined,
-  address: 'Kaer Morhen'
-}
+Person { name: 'Geralt of Rivia', age: 100, address: 'Kaer Morhen' }
 Kaer Morhen
 ```
+
+Los tres parámetros son obligatorios: `new Person()` sin argumentos da
+`error TS2554: Expected 3 arguments, but got 0.`
 
 ### Cómo funciona por dentro
 
 **1. `new` crea un objeto y ejecuta el constructor.**
 
 ```text
-new Person()
+new Person('Geralt of Rivia', 100, 'Kaer Morhen')
    │
    ├─ 1. crea un objeto vacío, conectado a Person.prototype
    ├─ 2. crea los campos declarados: name, age, address (valen undefined)
-   ├─ 3. ejecuta el constructor: name = 'Geralt of Rivia', address = 'Kaer Morhen'
+   ├─ 3. ejecuta el constructor con los argumentos: name, age y address reciben sus valores
    └─ 4. devuelve el objeto -> hero
 ```
 
@@ -3007,11 +3007,79 @@ TypeScript exige que cada propiedad tenga valor al terminar el constructor:
 Si `address` no se asignara en el constructor:
 `error TS2564: Property 'address' has no initializer and is not definitely assigned in the constructor.`
 
-**4. Por qué aparece `age: undefined` si nunca se asignó.** Con un `target`
+**4. Los campos existen antes de que corra el constructor.** Con un `target`
 moderno (ES2022 o posterior, aquí `es2023`), cada propiedad declarada en la
 clase se convierte en un **campo real** del objeto, y empieza valiendo
-`undefined`. Por eso `console.log(hero)` muestra `age` aunque nadie le dio
-valor.
+`undefined` (paso 2 del diagrama). Si el constructor no asignara `age`,
+`console.log(hero)` igual mostraría `age: undefined`. La primera versión del
+archivo, que no asignaba `age`, lo mostraba así.
+
+**5. Un detalle de los tipos de este ejemplo.** Ahora el constructor exige los
+tres valores, así que `name` y `age` siempre se asignan. Sus declaraciones
+(`string | undefined` y `age?`) son más permisivas de lo necesario: podrían ser
+`name: string` y `age: number`. Con tipos más estrictos, TypeScript no te
+obliga a revisar `undefined` cada vez que usas `hero.name`.
+
+### Tres formas de dar el valor inicial
+
+La pregunta clave es **quién decide el valor**: la clase, o quien hace `new`.
+
+**1. Valores fijos dentro de `{}`** (la primera versión del archivo):
+
+```ts
+constructor() {
+  this.name = 'Geralt of Rivia'
+  this.address = 'Kaer Morhen'
+}
+
+new Person()             // Geralt, Kaer Morhen
+new Person('Yennefer')   // error TS2554: Expected 0 arguments, but got 1.
+```
+
+Todas las instancias salen iguales. Para tener otra persona hay que crearla y
+después cambiarle las propiedades.
+
+**2. Parámetros con valor por defecto:**
+
+```ts
+constructor(name: string = 'Geralt of Rivia', address: string = 'Kaer Morhen') {
+  this.name = name
+  this.address = address
+}
+
+new Person()                          // Geralt, Kaer Morhen (usa los dos por defecto)
+new Person('Yennefer')                // Yennefer, Kaer Morhen
+new Person('Yennefer', 'Vengerberg')  // Yennefer, Vengerberg
+new Person(undefined, 'Vengerberg')   // Geralt, Vengerberg (undefined usa el valor por defecto)
+```
+
+Quien crea el objeto **puede** personalizarlo, y lo común sigue funcionando
+sin pasar nada. La versión actual del archivo es este caso sin valores por
+defecto: los tres parámetros son obligatorios.
+
+**3. En la declaración de la propiedad:**
+
+```ts
+private address = 'Kaer Morhen'
+```
+
+Equivale a la opción 1, pero el valor inicial queda junto a la propiedad. Es
+lo más claro para valores que nunca dependen de quien crea el objeto (un
+contador que empieza en 0, una lista vacía).
+
+| Forma                           | ¿Quien hace `new` puede cambiarlo? | Úsala cuando…                                 |
+| ------------------------------- | ---------------------------------- | --------------------------------------------- |
+| Dentro de `{}`                  | No                                 | El valor se calcula con lógica                |
+| Parámetro obligatorio           | Sí, y debe pasarlo                 | No hay un valor razonable por defecto         |
+| Parámetro con valor por defecto | Sí, o puede omitirlo               | Hay un valor común, pero debe poder cambiarse |
+| En la declaración               | No                                 | El valor inicial es siempre el mismo          |
+
+Las reglas de los valores por defecto son las mismas que en cualquier función
+(Módulo 3): sólo se aplican cuando el argumento es `undefined` (o falta), y
+conviene ponerlos **al final**. Si uno con valor por defecto va antes de uno
+obligatorio, deja de poder omitirse: con
+`constructor(name = 'Geralt', age: number)`, la llamada `new R(5)` da
+`error TS2554: Expected 2 arguments, but got 1.`
 
 ### `public`, `private`, `protected` y `readonly`
 
@@ -3116,7 +3184,10 @@ export class HeroComponent {
   valor: el error vuelve en runtime como
   `TypeError: Cannot read properties of undefined`.
 - Poner valores fijos en el constructor (todas las `Person` son Geralt). Lo
-  habitual es recibirlos como parámetros (pregunta 4).
+  habitual es recibirlos como parámetros, con o sin valor por defecto (ver
+  *Tres formas de dar el valor inicial*).
+- Agregar parámetros al constructor sin ajustar los tipos de las propiedades:
+  si el constructor siempre las asigna, `string | undefined` o `?` sobran.
 - Esperar que una clase con métodos sobreviva a `JSON.parse`: lo que llega es
   un objeto común, sin métodos (Módulo 4, pregunta 4).
 
@@ -3228,6 +3299,31 @@ práctico: agregar un miembro `private` vuelve "nominal" a una clase, y sólo
 sus instancias (o las de sus subclases) cuentan como ese tipo. A veces se usa
 a propósito para que no se pueda fabricar un objeto "a mano" que se haga
 pasar por una instancia, una alternativa a los *branded types* del Módulo 2.
+
+#### 7. El constructor de `Person` empieza a necesitar seis o siete datos. ¿Cómo lo diseñas?
+
+**Respuesta:**
+
+Con muchos parámetros posicionales,
+`new Person('Geralt', 100, 'Kaer Morhen', true, null, 'EN')` se vuelve
+ilegible y fácil de equivocar: dos `string` seguidos se pueden intercambiar
+sin que `tsc` lo note. Opciones, de la más simple a la más elaborada:
+
+- **Un objeto de opciones** (Módulo 6): `new Person({ name, age, address })`.
+  Cada dato va con su nombre, el orden no importa y los opcionales se omiten
+  sin pasar `undefined`. Se combina bien con desestructuración y valores por
+  defecto en la firma:
+  `constructor({ name, age, address = 'Kaer Morhen' }: PersonOptions)`.
+- **Métodos de fábrica estáticos** con nombre, cuando hay formas distintas de
+  crear el objeto: `Person.fromDto(dto)`, `Person.guest()`.
+- **Builder**, si la construcción tiene muchos pasos opcionales o validaciones
+  entre ellos. En TypeScript suele bastar con el objeto de opciones.
+
+También conviene preguntarse si la clase hace demasiado: muchos datos en el
+constructor a veces indican que habría que separarla en dos. En Angular el
+problema casi no aparece en componentes y servicios, porque las dependencias
+llegan con `inject()` y los datos de entrada con `input()`, no por el
+constructor.
 
 <!-- /study-guide:section:module-08-classes -->
 
