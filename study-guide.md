@@ -2966,7 +2966,7 @@ console.log(defaultHero)
 hero.showAddress()            // Kaer Morhen
 ```
 
-Salida real (de `Person`; la subclase `Hero` del mismo archivo está en la
+Salida real (de `Person`; la subclase `SuperHero` del mismo archivo está en la
 sección *Herencia*):
 
 ```text
@@ -3110,25 +3110,28 @@ obligatorio, deja de poder omitirse: con
 ### Herencia: `extends` y `super`
 
 Una clase puede **extender** otra: hereda sus propiedades y métodos, y agrega
-los suyos. En el archivo, `Hero` extiende `Person`:
+los suyos. En el archivo, `SuperHero` extiende `Person`:
 
 ```ts
-export class Hero extends Person {
+export class SuperHero extends Person {
   constructor(public alterEgo: string, public age: number, public realName: string, public occupation?: string) {
     super(realName, age, 'Baal')
     this.showAddress()
   }
 }
 
-const sanguinius = new Hero('The Angel', 1000, 'Sanguinius', 'Loyal Primarch of the Blood Angels')
+const sanguinius = new SuperHero('The Angel', 1000, 'Sanguinius', 'Loyal Primarch of the Blood Angels')
 console.log(sanguinius)
 ```
+
+El nombre `SuperHero` es el mismo que el de la interfaz del Módulo 4. No
+chocan porque cada archivo es un módulo aparte (Módulo 7).
 
 Salida real:
 
 ```text
 Baal
-Hero {
+SuperHero {
   name: 'Sanguinius',
   age: 1000,
   address: 'Baal',
@@ -3139,7 +3142,7 @@ Hero {
 ```
 
 ```text
-Person                          Hero extends Person
+Person                          SuperHero extends Person
 ├── name                        ├── (hereda name, age, address, showAddress)
 ├── age?                        ├── age: number      (redeclarada, más estricta)
 ├── address  (private)          ├── alterEgo
@@ -3147,26 +3150,18 @@ Person                          Hero extends Person
                                 └── occupation?
 ```
 
-**1. `super(...)` llama al constructor del padre.** `Hero` le pasa
+**1. `super(...)` llama al constructor del padre.** `SuperHero` le pasa
 `realName` como nombre, `age` y `'Baal'` como dirección, y `Person` asigna
 esas propiedades. En una subclase, **`super()` es obligatorio y tiene que ir
-antes de usar `this`**:
+antes de usar `this`**: si falta, o si usas `this` antes, da error.
 
-```text
-sin super()            error TS2377: Constructors for derived classes must contain a 'super' call.
-this antes de super()  error TS17009: 'super' must be called before accessing 'this' ...
-                       en runtime: ReferenceError: Must call super constructor in derived class
-                       before accessing 'this' or returning from derived constructor
-```
-
-**2. Los métodos se heredan.** `this.showAddress()` funciona en `Hero` aunque
-se definió en `Person`, e imprime `Baal`.
+**2. Los métodos se heredan.** `this.showAddress()` funciona en `SuperHero`
+aunque se definió en `Person`, e imprime `Baal`.
 
 **3. `private` no se hereda para acceder.** El archivo deja comentado
 `this.address = address`. No compilaría: `address` es `private` en `Person`,
-así que ni siquiera una subclase puede usarla
-(`error TS2341: Property 'address' is private and only accessible within class 'Person'.`).
-Si las subclases necesitan acceder, se declara `protected`.
+así que ni siquiera una subclase puede usarla. Si las subclases necesitan
+acceder, se declara `protected`.
 
 **4. *Parameter properties*.** `public alterEgo: string` en el constructor
 declara la propiedad y le asigna el argumento en un solo paso, sin escribir
@@ -3175,20 +3170,12 @@ declara la propiedad y le asigna el argumento en un solo paso, sin escribir
 
 **5. Redeclarar una propiedad heredada.** `public age: number` vuelve a
 declarar `age`, que en `Person` era `age?: number`. Una subclase puede hacer
-más estricto el tipo: en un `Hero`, `age` siempre es un número.
+más estricto el tipo: en un `SuperHero`, `age` siempre es un número.
 
-**Cómo se ejecuta este archivo.** Las *parameter properties* son sintaxis de
-TypeScript que **genera código**. Vite las convierte sin problema, pero Node
-en su modo de "sólo quitar tipos" las rechaza:
-
-```text
-node src/topics/08-classes.ts
-SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript parameter property is not supported in strip-only mode
-```
-
-Con `node --experimental-transform-types src/topics/08-classes.ts` sí se
-ejecuta. Es la misma razón por la que existe `erasableSyntaxOnly`, que en este
-proyecto está desactivado a propósito.
+**Un detalle de las *parameter properties*.** Son un atajo que sólo existe en
+TypeScript. Vite, que es lo que usa este proyecto, las entiende sin problema,
+pero algunas herramientas que ejecutan TypeScript directamente no las
+soportan.
 
 ### `public`, `private`, `protected` y `readonly`
 
@@ -3446,15 +3433,15 @@ constructor.
 
 **Respuesta:**
 
-La herencia expresa "es un": un `Hero` **es una** `Person`. La composición
-expresa "tiene un": un `Hero` **tiene** un `Profile` o un `Address`. La regla
+La herencia expresa "es un": un `SuperHero` **es una** `Person`. La composición
+expresa "tiene un": un `SuperHero` **tiene** un `Profile` o un `Address`. La regla
 habitual es preferir composición:
 
 - La herencia acopla fuerte: un cambio en `Person` (un parámetro nuevo en el
   constructor, un método que cambia) afecta a todas las subclases.
 - JavaScript sólo permite **un** padre (`extends` admite una sola clase). Si
-  `Hero` necesita comportamiento de dos fuentes, la herencia no alcanza.
-- Las jerarquías profundas (`Person` → `Hero` → `FlyingHero` → …) se vuelven
+  `SuperHero` necesita comportamiento de dos fuentes, la herencia no alcanza.
+- Las jerarquías profundas (`Person` → `SuperHero` → `FlyingSuperHero` → …) se vuelven
   difíciles de seguir.
 
 `extends` tiene sentido cuando la relación "es un" es real y estable, y la
