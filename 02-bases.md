@@ -298,7 +298,8 @@ meses:
 Qué cambió entre la versión de las diapositivas (20) y la actual (22), visto
 en un proyecto nuevo de `ng new`:
 
-- Ya no usa `zone.js` para detectar cambios: se apoya en los *signals*.
+- Ya no usa `zone.js` para detectar cambios: se apoya en los *signals*
+  (explicado en [Zoneless](#zoneless-angular-sin-zonejs)).
 - Los archivos no llevan sufijo: `app.ts` en lugar de `app.component.ts`.
 - Las pruebas usan Vitest en lugar de Karma.
 
@@ -1837,29 +1838,40 @@ src/counter/
 @Component({
   selector: 'app-counter',
   templateUrl: './counter-page.component.html',
-  styleUrl: './counter-page.component.css',
+  styleUrls: ['./counter-page.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CounterPageComponent {
   public counter: number = 1
+  public counterSignal: WritableSignal<number> = signal(1)
   public title: string = 'Counter Component'
 
   public incrementBy(value: number = 1): void {
     this.counter += value
+    this.counterSignal.update((current) => current + value)
   }
 
   public decrementBy(value: number = 1): void {
     this.counter -= value
+    this.counterSignal.update((current) => current - value)
   }
 
   reset(): void {
     this.counter = 1
+    this.counterSignal.set(1)
   }
 }
 ```
 
+El contador guarda el mismo número dos veces a propósito: `counter` es una
+propiedad normal y `counterSignal` es un *signal*. Así se ven lado a lado en la
+página (más abajo se explica la diferencia). `styleUrls` recibe una lista de
+archivos; con uno solo basta `styleUrl`, y las dos formas funcionan.
+
 ```html
 <h1>{{ title }}</h1>
 <p>Counter: {{ counter }}</p>
+<p>Counter Signal: {{ counterSignal() }}</p>
 <button (click)="incrementBy()">+1</button>
 <button (click)="reset()">Reset</button>
 <button (click)="decrementBy()">-1</button>
@@ -1868,9 +1880,11 @@ export class CounterPageComponent {
 | Pieza                      | Dónde     | Qué hace                                                             |
 | -------------------------- | --------- | -------------------------------------------------------------------- |
 | `counter`, `title`         | Clase     | **Propiedades**: los datos que guarda el componente                  |
+| `counterSignal`            | Clase     | Un **signal**: un dato que avisa cuando cambia (se explica abajo)    |
 | `incrementBy()`, `reset()` | Clase     | **Métodos**: lo que el componente sabe hacer                         |
 | `value: number = 1`        | Clase     | Valor por defecto: si llamas `incrementBy()` sin nada, suma 1        |
 | `{{ counter }}`            | Plantilla | **Interpolación**: escribe el valor de la propiedad en la página     |
+| `{{ counterSignal() }}`    | Plantilla | Lo mismo con un signal: se lee **con paréntesis**                    |
 | `(click)="incrementBy()"`  | Plantilla | **Evento**: cuando se hace clic en el botón, Angular llama al método |
 
 El recorrido de un clic:
@@ -1878,8 +1892,8 @@ El recorrido de un clic:
 ```text
 Clic en "+1"
    └─ Angular llama a incrementBy()
-        └─ counter pasa de 1 a 2
-             └─ Angular vuelve a dibujar {{ counter }} con el 2
+        └─ counter y counterSignal pasan de 1 a 2
+             └─ Angular vuelve a dibujar la página con el 2
 ```
 
 **Cómo llega a la pantalla.** El componente no se escribe en ningún HTML:
@@ -1906,6 +1920,129 @@ principal.
 `counter-page.component.css`, porque sólo le importa a este componente;
 `:host` es el propio elemento `<app-counter>`. La tipografía está en
 `styles.css`, porque vale para toda la aplicación.
+
+### Signals: un dato que avisa cuando cambia
+
+En el contador hay dos números que parecen iguales y no lo son:
+
+- `counter` es una **propiedad normal**. Angular no sabe cuándo cambia: sólo
+  sabe que "pasó algo" (un clic) y entonces vuelve a mirar la plantilla.
+- `counterSignal` es un **signal**: una caja que guarda un valor y **avisa a
+  Angular cuando ese valor cambia**.
+
+**El problema que resuelven.** Con propiedades normales, Angular tiene que
+adivinar cuándo redibujar. Funciona con un clic, porque el evento le avisa,
+pero falla cuando el dato cambia por otro camino. Por ejemplo, después de una
+espera:
+
+```ts
+async cargarDespues(): Promise<void> {
+  await Promise.resolve()   // algo asíncrono (una petición, un temporizador)
+  this.counter++            // la propiedad cambia, pero la pantalla sigue igual
+}
+```
+
+La propiedad ya vale 2 y la página sigue mostrando 1. El valor aparece de
+golpe más tarde, cuando otra cosa provoca un redibujado, y por eso es un error
+difícil de rastrear. Con un signal no pasa: cada vez que cambia, Angular se
+entera y actualiza **sólo los sitios de la plantilla que lo leen**.
+
+**Cómo se usa:**
+
+```ts
+public counterSignal: WritableSignal<number> = signal(1)   // crear, con valor inicial
+
+this.counterSignal.set(5)                                  // poner un valor nuevo
+this.counterSignal.update((current) => current + 1)        // calcularlo desde el anterior
+```
+
+```html
+<p>{{ counterSignal() }}</p>   <!-- leer: con paréntesis -->
+```
+
+| Operación | Código                                   | Qué hace                                                  |
+| --------- | ---------------------------------------- | --------------------------------------------------------- |
+| Leer      | `counterSignal()`                        | Devuelve el valor actual. Un signal es una **función**    |
+| Escribir  | `counterSignal.set(5)`                   | Pone directamente un valor nuevo                          |
+| Calcular  | `counterSignal.update(c => c + 1)`       | Recibe el valor actual y devuelve el nuevo                |
+
+- **`set` o `update`.** Usa `set` cuando ya sabes el valor nuevo (`reset`
+  vuelve a 1). Usa `update` cuando el valor nuevo **depende del anterior**
+  (sumar, restar, agregar a una lista).
+- **Los paréntesis no son opcionales.** Si escribes `{{ counterSignal }}` sin
+  ellos, la página muestra el texto `[Signal (counterSignal): 1]` en lugar del
+  número, y Angular lo avisa al compilar.
+- **`signal` y `WritableSignal`.** `signal(1)` crea un `WritableSignal<number>`:
+  un signal que se puede leer **y** cambiar. El tipo `Signal<number>` es el
+  que sólo se puede leer. Un componente o servicio suele guardar el
+  `WritableSignal` como privado y mostrar hacia afuera una versión de sólo
+  lectura con `.asReadonly()`; es el patrón de
+  [Servicios](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales).
+
+### Zoneless: Angular sin `zone.js`
+
+**La pregunta de fondo:** ¿cómo sabe Angular cuándo redibujar la página?
+
+**Antes: `zone.js`.** Era una librería que "vigilaba" el navegador. Modificaba
+por debajo funciones como `setTimeout`, los eventos y las promesas, para
+enterarse de que **algo terminó**. Cada vez que eso pasaba, Angular revisaba
+**todos** los componentes, por si alguno había cambiado. Funcionaba sin que el
+programador hiciera nada, pero tenía costos:
+
+- Es un paquete más que se descarga junto con la aplicación.
+- Revisa componentes que no cambiaron, sólo porque "pasó algo".
+- Es magia: cuesta entender por qué algo se redibuja (o no), y los errores
+  salen con rastros difíciles de leer.
+
+**Ahora: *zoneless* (sin zonas).** No hay `zone.js`. Angular no vigila el
+navegador: **redibuja cuando alguien le avisa**. Y le avisan cuatro cosas:
+
+| Qué ocurre                                          | Ejemplo                               |
+| --------------------------------------------------- | ------------------------------------- |
+| Cambia un signal que la plantilla lee               | `counterSignal.update(...)`           |
+| Se dispara un evento escrito en la plantilla        | `(click)="incrementBy()"`             |
+| Llega un valor nuevo por el pipe `async`            | `{{ datos$ \| async }}`               |
+| Pides el redibujado a mano                          | `ChangeDetectorRef.markForCheck()`    |
+
+Eso explica lo que se ve en el contador. `counter` se actualiza con un clic
+porque el **evento** avisó, aunque sea una propiedad normal. En cambio, el
+`this.counter++` de `cargarDespues()` no avisa a nadie, y la pantalla no se
+entera. `counterSignal` funciona siempre, venga el cambio de donde venga:
+**un signal es la forma de avisar**.
+
+**Cómo está en este proyecto:**
+
+- `package.json` no tiene `zone.js`.
+- `app.config.ts` no tiene nada especial: en Angular 22 *zoneless* es lo
+  normal. Para volver al modo anterior habría que crear el proyecto con
+  `--zoneless=false` (ver la tabla de `ng new`, en el
+  [Módulo A2](#módulo-a2-crear-un-proyecto-con-ng-new)).
+
+**Por qué se usa:**
+
+- **Menos peso:** una librería menos que descargar.
+- **Menos trabajo:** Angular actualiza sólo lo que cambió, no todo el árbol.
+- **Más claro:** el redibujado tiene una causa visible (un signal, un evento),
+  no una vigilancia invisible.
+- **Mejor encaje:** los signals y *zoneless* se diseñaron juntos.
+
+**¿Y `OnPush`?** El contador también declara
+`changeDetection: ChangeDetectionStrategy.OnPush`. Es otra decisión, distinta
+de *zoneless*:
+
+- *Zoneless* decide **quién avisa** a Angular: ya no hay vigilancia
+  automática.
+- `OnPush` decide **qué componentes se revisan**: sólo los que recibieron un
+  aviso (un evento de su plantilla, un signal que su plantilla lee, un valor
+  nuevo en un `input` o `markForCheck()`). Los demás se saltan.
+
+Una no depende de la otra: `OnPush` ya existía cuando había `zone.js`. Pero se
+llevan bien: el signal avisa y `OnPush` revisa sólo lo avisado. Con `OnPush`
+sigue pasando lo mismo que se vio arriba: el `this.counter++` después de una
+espera no se refleja en la pantalla.
+
+**Regla práctica:** si un dato aparece en la plantilla y puede cambiar con el
+tiempo (no sólo con un clic), guárdalo en un signal.
 
 ### Errores comunes
 
