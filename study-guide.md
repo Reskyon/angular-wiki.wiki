@@ -26,11 +26,11 @@ curso.
 
 ## Páginas
 
-| Página                                                   | Proyecto               | Qué cubre                                                                    |
-| -------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------- |
-| [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11           |
-| [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, y crear un proyecto con `ng new` |
-| [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual               |
+| Página                                                   | Proyecto               | Qué cubre                                                                     |
+| -------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
+| [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
+| [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new` y estructura de carpetas |
+| [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
 ## Mapa general
 
@@ -54,6 +54,7 @@ angular-ufh/
                                 Qué es Angular y mitos
                                 Módulo A1: framework y bloques fundamentales
                                 Módulo A2: crear un proyecto con ng new
+                                Módulo A3: estructura de carpetas por defecto
 ```
 
 ## Ruta recomendada
@@ -79,7 +80,8 @@ angular-ufh/
 
 **Parte 2: Angular** ([02-bases](02-bases))
 
-| Etapa | Tema                                       | Resultado esperado                                           |
-| ----- | ------------------------------------------ | ------------------------------------------------------------ |
-| A1    | Angular: framework y bloques fundamentales | Reconocer cada pieza de Angular y su forma actual            |
-| A2    | Crear un proyecto con `ng new`             | Crear un proyecto y entender `angular.json` y los `tsconfig` |
+| Etapa | Tema                                       | Resultado esperado                                                |
+| ----- | ------------------------------------------ | ----------------------------------------------------------------- |
+| A1    | Angular: framework y bloques fundamentales | Reconocer cada pieza de Angular y su forma actual                 |
+| A2    | Crear un proyecto con `ng new`             | Crear un proyecto y entender `angular.json` y los `tsconfig`      |
+| A3    | Estructura de carpetas por defecto         | Saber qué hay en cada carpeta, y estilos globales y de componente |

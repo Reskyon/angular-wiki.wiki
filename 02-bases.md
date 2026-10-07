@@ -967,7 +967,8 @@ ng new bases --directory 02-bases --style=css --ssr=false \
 
 ### La estructura que queda
 
-Una vista rápida; cada pieza se explica a fondo en los módulos siguientes.
+Una vista rápida; las carpetas se explican una por una en el
+[Módulo A3](#módulo-a3-estructura-de-carpetas-por-defecto) y el resto de las piezas en los módulos siguientes.
 
 ```text
 02-bases/
@@ -1383,3 +1384,461 @@ navegador. Por eso en un proyecto Angular el chequeo de tipos de verdad es
 `ng build`, no `tsc`.
 
 <!-- /study-guide:section:angular-a2-ng-new -->
+
+---
+
+<!-- study-guide:section:angular-a3-folder-structure -->
+## Módulo A3: Estructura de carpetas por defecto
+
+Proyecto: `02-bases/`.
+
+### El problema que resuelve
+
+Abres un proyecto Angular recién creado y ves veinte carpetas y archivos.
+¿Cuáles escribes tú? ¿Cuáles genera la herramienta y no se tocan? ¿Cuáles se
+suben a git? Este módulo ordena la carpeta en tres grupos y explica qué hay en
+cada una. Los archivos de la raíz (`angular.json`, `package.json`,
+`tsconfig*.json`, `.editorconfig`) están en el Módulo A2.
+
+### Los tres grupos
+
+| Grupo                         | Carpetas                              | Quién las crea                       | A git         |
+| ----------------------------- | ------------------------------------- | ------------------------------------ | ------------- |
+| Lo que escribes tú            | `src/`, `public/`                     | Tú (el CLI deja un punto de partida) | Sí            |
+| Lo que genera una herramienta | `.angular/`, `dist/`, `node_modules/` | El CLI y npm, al ejecutar comandos   | No            |
+| La configuración del entorno  | `.vscode/`, `.github/`, `.claude/`    | El CLI, una sola vez                 | Sí (ver nota) |
+
+En VS Code, las carpetas que git ignora se ven **atenuadas** en el explorador.
+En la captura del curso, `dist` y `node_modules` se ven más grises: es esa
+razón.
+
+### Un detalle: los nombres de archivo del curso
+
+En el curso, el componente raíz se ve como `app.component.ts`,
+`app.component.html`, `app.component.css` y `app.component.spec.ts`. En
+`02-bases` son `app.ts`, `app.html`, `app.css` y `app.spec.ts`.
+
+Es la misma estructura con otro nombre. Las versiones recientes de Angular
+dejaron de poner `.component` en el nombre del archivo; las anteriores lo
+ponían siempre. Nada cambia en cómo funciona: no hace falta renombrar nada. Si
+quieres los nombres antiguos en un proyecto nuevo, se pide con
+`ng new --file-name-style-guide=2016`.
+
+### Las carpetas generadas
+
+**`.angular/`: la memoria del compilador.**
+
+Guarda resultados de construcciones anteriores para que la siguiente sea más
+rápida. Lo que hay adentro se ordena por versión del CLI
+(`cache/22.2.2/bases/`) y pesa unos 5 MB.
+
+- No se edita nunca.
+- Se puede borrar sin miedo: se vuelve a crear en la próxima construcción.
+- Git la ignora (`/.angular/cache` en el `.gitignore`).
+
+**`node_modules/`: los paquetes instalados.**
+
+Es donde `npm install` deja todo lo que pide `package.json`, incluidas las
+herramientas de Angular. Es enorme, no se edita y no se sube a git. Se
+recrea con `npm install` (ver [Configuración del proyecto](01-typescript-intro#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson)).
+
+**`dist/`: lo que publicas.**
+
+No existe hasta que ejecutas `ng build`. Adentro queda la aplicación
+terminada, lista para subir a un servidor:
+
+```text
+dist/bases/
+├── 3rdpartylicenses.txt        licencias de los paquetes que se incluyeron
+└── browser/
+    ├── index.html              la página, ya con los <script> y <link> puestos
+    ├── main-XXXXXXXX.js        tu código (el nombre lleva una huella)
+    ├── chunk-XXXXXXXX.js       código compartido que Angular separó
+    ├── styles-XXXXXXXX.css     los estilos globales
+    └── favicon.ico             lo que venía de public/
+```
+
+Fíjate en lo que **no** hay: ningún `.html` de componente. Las plantillas se
+compilan y pasan a formar parte del JavaScript. Tampoco hay `.ts`: todo se
+tradujo. Se puede borrar y volver a generar cuando quieras. Git la ignora
+(`/dist`).
+
+### La configuración del entorno
+
+**`.vscode/`: ajustes de VS Code para este proyecto.**
+
+| Archivo           | Para qué sirve                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `extensions.json` | Recomienda instalar `angular.ng-template`, el servicio de lenguaje de Angular (autocompleta y marca errores dentro de las plantillas) |
+| `launch.json`     | Dos configuraciones para depurar en Chrome: `ng serve` y `ng test`                                                                    |
+| `tasks.json`      | Las tareas `npm: start` y `npm: test`, que el depurador ejecuta antes de abrir Chrome                                                 |
+| `mcp.json`        | La configuración del servidor MCP de Angular, para asistentes de IA                                                                   |
+
+La configuración `ng test` del depurador apunta a una página de Karma (puerto
+9876). Este proyecto usa Vitest, así que ese lanzador no aplica tal cual.
+
+Nota para este repositorio: el `.gitignore` de la raíz ignora `.vscode/`, así
+que estos archivos no se suben a git aunque el `.gitignore` del propio proyecto
+los dejaría pasar.
+
+**`.github/` y `.claude/`** guardan las instrucciones para GitHub Copilot y
+para Claude (Módulo A2).
+
+### La carpeta `public/`
+
+Todo lo que pones aquí se copia **tal cual** a la raíz del resultado, sin
+compilar ni cambiar el nombre. Por eso `favicon.ico` queda junto a
+`index.html` en `dist/bases/browser/`, y `index.html` lo pide con
+`href="favicon.ico"`, sin `public/` en la ruta.
+
+Regla práctica: si el archivo **no pasa por el compilador** (imágenes, fuentes,
+`robots.txt`, íconos), va en `public/`. Si es código o estilos que se importan,
+va en `src/`.
+
+### La carpeta `src/`
+
+```text
+src/
+├── app/
+│   ├── app.ts            el componente raíz (la clase)
+│   ├── app.html          su plantilla
+│   ├── app.css           sus estilos
+│   ├── app.spec.ts       su prueba
+│   ├── app.config.ts     configuración global
+│   └── app.routes.ts     las rutas
+├── index.html            la página
+├── main.ts               el punto de entrada
+└── styles.css            los estilos globales
+```
+
+Dentro de `src/app/` va **todo tu código**: componentes, servicios, pipes. Los
+módulos siguientes lo van llenando.
+
+#### `index.html`
+
+Es la única página HTML de la aplicación:
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bases</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>
+```
+
+- `<app-root></app-root>` está **vacía**: es el lugar donde Angular dibuja la
+  aplicación. Su nombre viene del `selector: 'app-root'` del componente `App`.
+- `<base href="/">` es la dirección de partida para todos los enlaces
+  relativos. Las rutas la necesitan para funcionar.
+- No hay ningún `<script>` ni `<link>` de estilos: los agrega `ng build` al
+  construir, con los nombres con huella.
+- `lang="en"` indica que la página está en inglés. Si la aplicación es en
+  español, cámbialo a `es`: lo usan los lectores de pantalla y los buscadores.
+
+#### `main.ts`: el punto de entrada
+
+```ts
+import { bootstrapApplication } from '@angular/platform-browser';
+import { appConfig } from './app/app.config';
+import { App } from './app/app';
+
+bootstrapApplication(App, appConfig)
+  .catch((err) => console.error(err));
+```
+
+Es el primer archivo que se ejecuta. *Bootstrap* quiere decir "arrancar", y
+`bootstrapApplication` hace tres cosas:
+
+1. Toma el componente `App` como **raíz**.
+2. Lo dibuja dentro de la etiqueta `<app-root>` de `index.html`.
+3. Aplica `appConfig`, la configuración global (rutas, manejo de errores).
+
+Devuelve una promesa; el `.catch` imprime en la consola si el arranque falla.
+
+Todo lo demás se ejecuta porque `main.ts` lo importa, directa o
+indirectamente. Un archivo que nadie importa no se ejecuta.
+Es el mismo mecanismo de `import` del Módulo 7. El CLI sabe que éste es el
+punto de entrada por `angular.json` (`"browser": "src/main.ts"`).
+
+En el proyecto 01 pasa algo parecido: `index.html` carga `src/main.ts`. La
+diferencia es que allí lo escribe uno a mano y aquí lo agrega el CLI al
+construir.
+
+> **Legacy:** antes de los componentes *standalone*, `main.ts` arrancaba un
+> módulo: `platformBrowserDynamic().bootstrapModule(AppModule)`. Hoy se arranca
+> un componente con `bootstrapApplication`.
+
+#### Dentro de `src/app/`
+
+| Archivo         | Qué contiene                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `app.ts`        | La clase `App`, con `@Component`: su selector, qué importa y dónde están plantilla y estilos |
+| `app.html`      | La plantilla. Viene con una página de bienvenida que se puede borrar                         |
+| `app.css`       | Los estilos **de este componente**. Empieza vacío                                            |
+| `app.spec.ts`   | Su prueba                                                                                    |
+| `app.config.ts` | Los proveedores globales: rutas y manejo de errores                                          |
+| `app.routes.ts` | La lista de rutas, vacía al principio                                                        |
+
+### Estilos globales y estilos de componente
+
+Hay dos lugares para escribir CSS, y se comportan distinto.
+
+| Tema            | Globales                                   | De componente                                      |
+| --------------- | ------------------------------------------ | -------------------------------------------------- |
+| Archivo         | `src/styles.css`                           | `app.css` (uno por componente)                     |
+| Cómo se conecta | `angular.json`, en `styles`                | `styleUrl: './app.css'` o `styles` en `@Component` |
+| A quién afectan | **A toda la aplicación**                   | **Sólo a la plantilla de ese componente**          |
+| Para qué se usa | Base común: tipografía, colores, variables | Cómo se ve cada pieza                              |
+
+**Estilos globales.** Lo que escribas en `styles.css` vale en todas las
+pantallas y en todos los componentes. Es el lugar para:
+
+- Variables CSS compartidas: `:root { --color-principal: #6b21a8 }`. Cualquier
+  componente las puede usar con `var(--color-principal)`.
+- Tipografía y márgenes generales del `body`.
+- Estilos de una librería externa: se agrega su archivo a la lista `styles` de
+  `angular.json`.
+
+**Estilos de componente.** Lo que escribas en `app.css` sólo afecta a la
+plantilla de `App`. Si en otro componente tienes un `<p>`, no se ve afectado.
+Esto es lo que hace seguro escribir `p { color: red }` sin miedo a cambiar
+medio proyecto.
+
+**Cómo lo logra Angular.** Mira qué pasa con un componente que escribe
+`p { color: red }`. Angular marca los elementos de ese componente con un
+atributo con un nombre único, y cambia el CSS para exigirlo:
+
+```text
+Tú escribes:             p { color: red }
+Angular deja en la página: p[_ngcontent-xxx] { color: red }
+
+<p _ngcontent-xxx>            ← de este componente: recibe el estilo
+<p>                           ← de otro componente, sin la marca: no lo recibe
+```
+
+El atributo (`_ngcontent-xxx`) lo recibe cada elemento de la plantilla del
+componente, y su final es distinto en cada componente. La regla queda atada a
+él.
+
+**`:host`: el elemento del propio componente.** Las reglas del
+componente sólo alcanzan a los elementos de su plantilla; la etiqueta del
+propio componente (`<app-root>`) queda afuera. Para darle estilo se usa
+`:host`:
+
+```css
+:host {
+  display: block;
+}
+```
+
+Angular lo traduce a `[_nghost-xxx] { display: block }`, con otro atributo que
+sólo lleva ese elemento.
+
+**¿Y si chocan?** Si una regla global y una de componente apuntan al mismo
+elemento, **gana la del componente**: su selector es más específico, porque
+lleva el atributo extra.
+
+**Los estilos de un componente no llegan adentro de sus hijos.** Los elementos
+de un componente hijo llevan **la marca del hijo**, no la del padre. Existe
+`::ng-deep` para saltarse ese aislamiento, pero lo rompe a propósito: úsalo
+sólo como último recurso.
+
+**Tres modos de aislamiento.** Se elige con `encapsulation` en `@Component`:
+
+| Modo (`ViewEncapsulation`) | Qué hace                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Emulated` (por defecto)   | Lo que acabas de ver: atributos únicos y CSS reescrito                                             |
+| `None`                     | Sin aislamiento: `p { color: red }` queda **tal cual** y afecta a todos los `<p>` de la aplicación |
+| `ShadowDom`                | Usa el aislamiento del propio navegador (*Shadow DOM*)                                             |
+
+Con `None`, Angular deja `p { color: red }` sin marcas y los `<p>` no reciben
+ningún atributo. Por eso `None` es como escribir en `styles.css` pero desde un
+componente: funciona, pero sus estilos se escapan.
+
+**Conexión con `angular.json`.** El límite `anyComponentStyle` (4 kB de aviso
+y 8 kB de error) del Módulo A2 mide justamente el CSS de **un componente**.
+
+**Cuándo usar cada uno.**
+
+- Lo que debe verse igual en toda la aplicación (colores, tipografía,
+  variables): **global**.
+- Lo que sólo importa a una pieza (el borde de una tarjeta, el espaciado de
+  una lista): **de componente**. Es el valor por defecto: empieza por aquí.
+- Si te encuentras copiando el mismo estilo en cinco componentes, sube la parte
+  común a una variable en `styles.css`.
+
+### Plantilla en el componente o en un archivo aparte
+
+Un componente puede llevar su HTML y su CSS escritos **adentro** o en
+**archivos aparte**. Las dos formas hacen lo mismo:
+
+```ts
+// Adentro (inline)
+@Component({
+  selector: 'app-badge',
+  template: `<span class="badge">{{ label() }}</span>`,
+  styles: `.badge { padding: 2px 8px; }`,
+})
+export class Badge {
+  readonly label = input.required<string>()
+}
+
+// En archivos aparte
+@Component({
+  selector: 'app-hero-list',
+  templateUrl: './hero-list.html',
+  styleUrl: './hero-list.css',
+})
+export class HeroList {}
+```
+
+- `template` y `styles` llevan el contenido. `templateUrl` y `styleUrl` llevan
+  la **ruta** a un archivo, relativa al `.ts` del componente (`./`).
+- Se pueden mezclar: plantilla adentro y estilos en un archivo, o al revés.
+- `ng new` y `ng generate component` crean archivos aparte por defecto. Para
+  pedir lo contrario: `--inline-template` (`-t`) y `--inline-style` (`-s`).
+
+**No hay diferencia de rendimiento.** Al construir, Angular compila la
+plantilla y los estilos y los pone dentro del JavaScript, vengan de donde
+vengan. Por eso `dist/` no tiene ningún `.html` de componente. Es una decisión
+de **comodidad**, no de velocidad.
+
+**Cuándo conviene dentro del componente:**
+
+| Situación                                                      | Por qué                                             |
+| -------------------------------------------------------------- | --------------------------------------------------- |
+| Plantilla corta, unas pocas líneas                             | La ves junto a la clase, sin cambiar de archivo     |
+| Componente pequeño y presentacional (botón, etiqueta, tarjeta) | Todo el componente cabe en una pantalla             |
+| Estilos mínimos o ninguno                                      | Un archivo `.css` casi vacío no aporta nada         |
+| Ejemplos, pruebas y documentación                              | Se copian y se leen enteros (esta guía lo hace así) |
+
+**Cuándo conviene un archivo aparte:**
+
+| Situación                                                  | Por qué                                            |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| Plantilla larga o con muchos `@if` y `@for` anidados       | Dentro de un texto del `.ts` cuesta leerla         |
+| Mucho CSS                                                  | La clase queda enterrada entre estilos             |
+| Alguien trabaja el HTML y el CSS por separado de la lógica | Cada persona toca su archivo                       |
+| Quieres que los cambios de vista se vean limpios en git    | Un cambio de HTML no aparece mezclado con la clase |
+| Tu equipo ya lo definió                                    | Lo importante es que sea igual en todo el proyecto |
+
+**Regla rápida.** Si al abrir el `.ts` tienes que bajar la pantalla para ver
+dónde termina la plantilla, sácala a un archivo. Si cabe cómoda junto a la
+clase, déjala adentro.
+
+Las instrucciones para asistentes de IA que genera Angular (`AGENTS.md`)
+dicen lo mismo: *preferir plantillas inline para componentes pequeños* y, al
+usar archivos externos, rutas relativas al `.ts`.
+
+### Errores comunes
+
+- Subir `node_modules/`, `dist/` o `.angular/` a git. Ya están en el
+  `.gitignore`: no los saques de ahí.
+- Editar algo dentro de `dist/` creyendo que cambia la aplicación: se
+  sobrescribe en el próximo `ng build`.
+- Poner en `src/` un archivo que no se compila (una imagen) y no encontrarlo
+  después: va en `public/`.
+- Escribir estilos globales de una pieza en `styles.css`: afectan a toda la
+  aplicación. Van en el CSS del componente.
+- Esperar que el CSS de un componente padre cambie lo de adentro de un hijo.
+- Usar `ViewEncapsulation.None` "para que funcione" y que los estilos se
+  escapen a otros componentes.
+- Poner `templateUrl: 'hero-list.html'` sin `./`: la ruta es relativa al `.ts`
+  y conviene escribirla con `./`.
+- Dejar `lang="en"` en una aplicación en español.
+
+### Resumen
+
+La carpeta del proyecto tiene tres grupos: lo que escribes (`src/`, `public/`),
+lo que generan las herramientas (`.angular/`, `dist/`, `node_modules/`; git los
+ignora y se pueden borrar) y la configuración del entorno (`.vscode/`,
+`.github/`, `.claude/`). `index.html` tiene la etiqueta `<app-root>` vacía;
+`main.ts` arranca el componente `App` dentro de ella con
+`bootstrapApplication`. `public/` se copia tal cual a la salida. Los estilos
+globales (`styles.css`) afectan a toda la aplicación; los de componente
+(`app.css`) sólo a su plantilla, porque Angular marca sus elementos y reescribe
+el CSS. La plantilla va dentro del componente si es corta y en un archivo si
+es larga; el rendimiento es el mismo.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Qué carpetas de un proyecto Angular se suben a git y cuáles no?
+
+**Respuesta:**
+
+Se suben las que escribes o configuras: `src/`, `public/`, `angular.json`,
+`package.json`, `package-lock.json`, los `tsconfig*.json`, `.editorconfig` y
+`.prettierrc`. No se suben las que se regeneran: `node_modules/` (se recrea con
+`npm install`), `dist/` (se recrea con `ng build`) y `.angular/cache` (la
+caché del compilador). El `package-lock.json` sí se sube a propósito: asegura
+que todo el equipo y la integración continua instalen las mismas versiones. La
+regla general: se sube lo que no se puede reconstruir a partir de otra cosa.
+
+#### 2. ¿Cómo logra Angular que los estilos de un componente no afecten a otros?
+
+**Respuesta:**
+
+Con el modo `Emulated`, el predeterminado. Angular marca cada elemento de la
+plantilla del componente con un atributo único (`_ngcontent-xxx`) y reescribe
+cada regla del CSS para exigir ese atributo: `p { … }` queda como
+`p[_ngcontent-xxx] { … }`. Así sólo alcanza a los elementos de ese componente.
+El elemento de la propia etiqueta se marca con otro atributo, que es el que
+usa `:host`. No usa nada especial del navegador: es sólo CSS con atributos.
+Consecuencias: una regla de componente gana a una global del mismo elemento
+por ser más específica, y los estilos de un padre no llegan al interior de un
+hijo. `ViewEncapsulation.None` desactiva todo esto y `ShadowDom` lo reemplaza
+por el aislamiento del propio navegador.
+
+#### 3. ¿Qué va en `styles.css` y qué en el CSS de un componente?
+
+**Respuesta:**
+
+En `styles.css`, lo que define la identidad común de la aplicación: variables
+CSS (colores, espaciados, tipografías), un reinicio básico y los estilos de
+las librerías externas. En el CSS del componente, lo que sólo importa a esa
+pieza: así se puede cambiar o borrar el componente sin efectos secundarios en
+otro lado, y el aislamiento evita choques de nombres de clase. Un buen patrón
+es declarar las variables en `:root` dentro de `styles.css` y usarlas con
+`var(...)` desde los componentes: se obtiene aislamiento y consistencia a la
+vez. Si hay CSS repetido en muchos componentes, suele ser señal de que falta
+una variable o un componente compartido.
+
+#### 4. ¿Qué pasa desde que el navegador abre `index.html` hasta que se ve la aplicación?
+
+**Respuesta:**
+
+El navegador descarga `index.html`, que tiene la etiqueta `<app-root>` vacía y,
+agregado por el build, el `<script>` de `main-XXXX.js` y el `<link>` de los
+estilos globales. Al ejecutar el script, corre `main.ts`: llama a
+`bootstrapApplication(App, appConfig)`, que crea el componente raíz, aplica la
+configuración global (rutas, manejo de errores) y dibuja su plantilla dentro de
+`<app-root>`. Si hay rutas, el router mira la dirección y dibuja el componente
+que corresponda en el `<router-outlet>`. En una SPA el HTML llega casi vacío y
+el contenido lo dibuja el JavaScript; con SSR, el servidor ya manda `<app-root>`
+con contenido (Módulo A1).
+
+#### 5. ¿Plantilla dentro del componente o en un archivo aparte? ¿Cambia algo en el resultado?
+
+**Respuesta:**
+
+No cambia el resultado: al construir, Angular compila la plantilla y los
+estilos y los incluye en el JavaScript, así que no hay diferencia de
+rendimiento ni de tamaño por esa decisión. Es de legibilidad y de trabajo en
+equipo. Dentro del componente conviene para plantillas cortas y componentes
+pequeños, donde ver la vista junto a la clase ayuda; en un archivo aparte
+conviene cuando la plantilla o el CSS son largos, cuando varias personas tocan
+vista y lógica por separado, o cuando se quieren diffs de git limpios. Se puede
+mezclar (plantilla adentro, estilos afuera) y el generador de componentes lo
+permite con `--inline-template` y `--inline-style`. Lo que sí importa es la
+coherencia: elegir un criterio, por ejemplo "inline si cabe en pantalla", y
+aplicarlo en todo el proyecto.
+
+<!-- /study-guide:section:angular-a3-folder-structure -->
