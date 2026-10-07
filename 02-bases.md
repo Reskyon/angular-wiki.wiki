@@ -1906,7 +1906,9 @@ Clic en "+1"
 ```
 
 **Cómo llega a la pantalla.** El componente no se escribe en ningún HTML:
-la ruta de la raíz lo muestra, y `app.html` sólo tiene el `<router-outlet />`.
+la ruta de la raíz lo muestra, y `app.html` sólo tiene el `<router-outlet />`
+(dentro de un `<section class="mx-5 mt-2">`, que le da margen a todas las
+páginas).
 
 ```ts
 // app.routes.ts
@@ -1953,9 +1955,14 @@ componente va en su CSS; lo que sirve a varios, en el global.
 ### Otro ejemplo: el héroe
 
 `src/app/pages/hero/` repite las mismas piezas con dos *signals* (`name` y
-`age`) y cuatro botones. Aquí se ve un uso un poco distinto de cada parte:
+`age`), dos valores **derivados** de ellos y cuatro botones. Aquí se ve un uso
+un poco distinto de cada parte:
 
 ```ts
+@Component({
+  imports: [UpperCasePipe],
+  // ...
+})
 export class HeroComponent {
   private readonly initialName: string = 'Geralt of Rivia'
   private readonly initialAge: number = 120
@@ -1964,6 +1971,11 @@ export class HeroComponent {
 
   public name: WritableSignal<string> = signal('Geralt of Rivia')
   public age: WritableSignal<number> = signal(120)
+
+  heroDescription: Signal<string> = computed(
+    () => `${this.name()} is ${this.age()} years old.`,
+  )
+  capitalizedHeroName: Signal<string> = computed(() => this.name().toUpperCase())
 
   getHeroDescription(): string {
     return `${this.name()} is ${this.age()} years old.`
@@ -1990,16 +2002,18 @@ export class HeroComponent {
 ```
 
 ```html
-<h1 class="card-title h4 text-center mb-3">{{ name() }}</h1>
 <dl class="row mb-4">
-  <dt class="col-5">Name:</dt>
-  <dd class="col-7">{{ name() }}</dd>
-
   <dt class="col-5">Method:</dt>
   <dd class="col-7">{{ getHeroDescription() }}</dd>
 
+  <dt class="col-5">Computed:</dt>
+  <dd class="col-7">{{ heroDescription() }}</dd>
+
   <dt class="col-5">Capitalized:</dt>
-  <dd class="col-7">{{ name().toUpperCase() }}</dd>
+  <dd class="col-7">{{ capitalizedHeroName() }}</dd>
+
+  <dt class="col-5">Capitalized with Pipe:</dt>
+  <dd class="col-7">{{ name() | uppercase }}</dd>
 </dl>
 ```
 
@@ -2010,11 +2024,23 @@ export class HeroComponent {
 - **`set` o `update`.** `changeHero()` y `resetHero()` usan `set`: ya saben el
   valor nuevo. `increaseAge()` usa `update`: la edad nueva depende de la
   actual.
-- **Un valor derivado no necesita otro signal.** Para mostrar el nombre en
-  mayúsculas basta `{{ name().toUpperCase() }}`: `name()` devuelve un `string`
-  normal y a un `string` se le puede aplicar cualquiera de sus métodos. También
-  existe el *pipe* `uppercase`, que hace lo mismo y se importa en el
-  componente (`imports: [UpperCasePipe]`).
+- **Un valor que sale de otros: `computed`.** `heroDescription` y
+  `capitalizedHeroName` no se modifican a mano: se **calculan** a partir de
+  `name` y `age`. Por eso su tipo es `Signal` (sólo lectura) y no
+  `WritableSignal`, y no tienen `set` ni `update`. Se actualizan solos cuando
+  cambia alguno de los signals que leen, y se leen igual que cualquier signal,
+  con paréntesis: `heroDescription()`. No hace falta crear un signal nuevo y
+  acordarse de actualizarlo.
+- **`computed` o método.** Los dos dan el mismo texto, pero no trabajan igual:
+  el método **se ejecuta cada vez que se vuelve a dibujar la plantilla**, aunque
+  haya cambiado otra cosa que no tiene nada que ver. El `computed` **guarda el
+  resultado** y sólo lo recalcula cuando cambia `name` o `age`. Para un texto
+  corto da igual; con un cálculo pesado, conviene el `computed`.
+- **`computed` o *pipe*.** Para mayúsculas hay tres caminos que se ven igual:
+  `name().toUpperCase()` escrito en la plantilla, el *pipe* `uppercase`
+  (`imports: [UpperCasePipe]`) y un `computed`. El *pipe* es lo más corto para
+  **mostrar** un dato con otro formato; el `computed` conviene cuando el valor
+  derivado se usa en varios sitios o también lo necesita la clase.
 - **Valores fijos con `private readonly`.** Los nombres y edades que usan
   varios métodos se guardan una sola vez. Son privados porque la plantilla no
   los necesita, y `readonly` porque nunca cambian.
