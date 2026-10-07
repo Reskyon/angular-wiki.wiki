@@ -2,7 +2,7 @@
 
 Proyecto: `01-typescript-intro/`. Esta página es una parte de la
 [guía de estudio](study-guide); allí están el mapa general y la ruta
-recomendada. La Parte 2, sobre Angular, está en [02-angular-intro](02-angular-intro).
+recomendada. La Parte 2, sobre Angular, está en [02-bases](02-bases).
 
 ---
 
@@ -135,10 +135,10 @@ if (!Array.prototype.at) {
 **Transpilador o polyfill: cuál resuelve qué.** La diferencia está en si lo
 nuevo es una forma de *escribir* o una *función que existe*:
 
-| Lo nuevo es...                         | Ejemplos                                   | Lo resuelve      |
-| -------------------------------------- | ------------------------------------------ | ---------------- |
-| **Sintaxis** (una forma de escribir)   | `a?.b`, `a ?? b`, `=>`, `class`, `async`/`await` | Un transpilador  |
-| **Una función u objeto** que no existe | `array.at()`, `Promise`, `fetch()`, `structuredClone()` | Un polyfill      |
+| Lo nuevo es...                         | Ejemplos                                                | Lo resuelve     |
+| -------------------------------------- | ------------------------------------------------------- | --------------- |
+| **Sintaxis** (una forma de escribir)   | `a?.b`, `a ?? b`, `=>`, `class`, `async`/`await`        | Un transpilador |
+| **Una función u objeto** que no existe | `array.at()`, `Promise`, `fetch()`, `structuredClone()` | Un polyfill     |
 
 Un navegador viejo ni siquiera puede leer `a?.b`: falla antes de ejecutar
 nada, así que hay que reescribirlo (transpilar). En cambio `array.at(-1)` se
@@ -930,11 +930,11 @@ type Character2 = { name: string }
 
 Para objetos, las dos sirven casi igual. Diferencias que importan:
 
-| `interface`                                  | `type`                                         |
-| -------------------------------------------- | ---------------------------------------------- |
-| Se puede declarar dos veces y se fusiona     | Un nombre, una declaración                     |
-| Se extiende con `extends`                    | Se combina con `&` (intersección)              |
-| Sólo describe objetos (y funciones, clases)  | Describe cualquier tipo: uniones, tuplas, etc. |
+| `interface`                                 | `type`                                         |
+| ------------------------------------------- | ---------------------------------------------- |
+| Se puede declarar dos veces y se fusiona    | Un nombre, una declaración                     |
+| Se extiende con `extends`                   | Se combina con `&` (intersección)              |
+| Sólo describe objetos (y funciones, clases) | Describe cualquier tipo: uniones, tuplas, etc. |
 
 ### Errores comunes
 
@@ -4013,7 +4013,7 @@ export class HeroListComponent {
   configuración y devuelve el decorador.
 
 Sin el decorador, las dos son clases comunes y Angular no sabría qué hacer con
-ellas. La tabla completa de decoradores está en [Qué es Angular](02-angular-intro#qué-es-angular).
+ellas. La tabla completa de decoradores está en [Qué es Angular](02-bases#qué-es-angular).
 
 **Lo que cambió.** Los decoradores de **clase** (`@Component`, `@Injectable`,
 `@Directive`, `@Pipe`) se siguen usando igual. Los de **propiedad y
