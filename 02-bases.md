@@ -2106,6 +2106,85 @@ this.counterSignal.update((current) => current + 1)        // calcularlo desde e
   lectura con `.asReadonly()`; es el patrón de
   [Servicios](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales).
 
+### Cuándo usar cada uno: `signal`, `computed`, `set` y `update`
+
+Una pregunta resuelve casi todo: **¿este valor lo decido yo, o sale de otros?**
+
+**`signal` (que se puede cambiar) o `computed`.** Un carrito de compras:
+
+```ts
+price = signal(10)                                   // lo cambia alguien: el precio
+quantity = signal(1)                                 // lo cambia el usuario: la cantidad
+total = computed(() => this.price() * this.quantity())   // sale de los dos
+```
+
+```html
+<p>Total: {{ total() }}</p>
+```
+
+Si `quantity` pasa a 3, `total` pasa solo a 30; con 4, a 40. Nadie lo
+actualiza a mano.
+
+| El valor...                                                  | Usa         | Ejemplos                                                 |
+| ------------------------------------------------------------ | ----------- | -------------------------------------------------------- |
+| Lo cambia el usuario, el servidor o un evento                | `signal`    | cantidad, texto de un campo, si un menú está abierto     |
+| Se puede **calcular** a partir de otros signals              | `computed`  | total, nombre en mayúsculas, "¿hay elementos?", filtrar  |
+
+El error típico es guardar en un `signal` algo que se puede calcular:
+
+```ts
+total = signal(10)               // mal: hay que acordarse de actualizarlo
+quantity.set(3)                  // total sigue en 10 si se olvida
+```
+
+Con `computed` ese olvido no existe. Además, `computed` es de **sólo lectura**:
+no tiene `set` ni `update`, y escribir `total.set(5)` es un error al compilar.
+Eso es lo que se quiere: un valor derivado no se pisa, se cambia el origen.
+
+**`set` o `update`.** Un menú que se abre y se cierra, y una lista:
+
+```ts
+isOpen = signal(false)
+items = signal<string[]>(['manzana'])
+quantity = signal(1)
+
+// set: ya sé el valor nuevo
+close(): void {
+  this.isOpen.set(false)
+}
+reset(): void {
+  this.quantity.set(1)
+}
+
+// update: el valor nuevo depende del anterior
+toggle(): void {
+  this.isOpen.update((open) => !open)
+}
+increase(): void {
+  this.quantity.update((q) => q + 1)
+}
+add(item: string): void {
+  this.items.update((list) => [...list, item])
+}
+```
+
+| Situación                                             | Usa      | Ejemplo                               |
+| ----------------------------------------------------- | -------- | ------------------------------------- |
+| El valor viene de fuera o es fijo                     | `set`    | `name.set('Ciri')`, `quantity.set(1)` |
+| Volver al valor inicial                               | `set`    | `reset()`                             |
+| Sumar, restar, contar                                 | `update` | `quantity.update(q => q + 1)`         |
+| Cambiar de verdadero a falso y al revés               | `update` | `isOpen.update(open => !open)`        |
+| Agregar o quitar de una lista                         | `update` | `items.update(list => [...list, x])`  |
+
+- **`set(this.quantity() + 1)` también funciona.** Da el mismo resultado que
+  `update`. Se prefiere `update` porque dice con claridad "el nuevo valor sale
+  del anterior" y no hay que leer el signal por separado.
+- **En una lista, crea una lista nueva.** El signal avisa cuando recibe un
+  valor **distinto**. Si haces `this.items().push('pera')`, la lista cambia por
+  dentro pero sigue siendo la misma, y la pantalla no se entera: se queda
+  mostrando 1 elemento aunque ya haya 2. Con `[...list, item]` es una lista
+  nueva y la pantalla se actualiza.
+
 ### Zoneless: Angular sin `zone.js`
 
 **La pregunta de fondo:** ¿cómo sabe Angular cuándo redibujar la página?
