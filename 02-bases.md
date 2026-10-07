@@ -1819,6 +1819,94 @@ Las instrucciones para asistentes de IA que genera Angular (`AGENTS.md`)
 dicen lo mismo: *preferir plantillas inline para componentes pequeños* y, al
 usar archivos externos, rutas relativas al `.ts`.
 
+### Un ejemplo: el contador
+
+`02-bases/` ya tiene un componente sencillo para ver las piezas juntas: un
+número y tres botones. Aquí no se resuelve ningún problema; sólo se muestra
+cómo encajan las partes que acabas de ver. Vive en `src/counter/`, con tres
+archivos que comparten el nombre base:
+
+```text
+src/counter/
+├── counter-page.component.ts     la clase
+├── counter-page.component.html   la plantilla
+└── counter-page.component.css    sus estilos
+```
+
+```ts
+@Component({
+  selector: 'app-counter',
+  templateUrl: './counter-page.component.html',
+  styleUrl: './counter-page.component.css',
+})
+export class CounterPageComponent {
+  public counter: number = 1
+  public title: string = 'Counter Component'
+
+  public incrementBy(value: number = 1): void {
+    this.counter += value
+  }
+
+  public decrementBy(value: number = 1): void {
+    this.counter -= value
+  }
+
+  reset(): void {
+    this.counter = 1
+  }
+}
+```
+
+```html
+<h1>{{ title }}</h1>
+<p>Counter: {{ counter }}</p>
+<button (click)="incrementBy()">+1</button>
+<button (click)="reset()">Reset</button>
+<button (click)="decrementBy()">-1</button>
+```
+
+| Pieza                      | Dónde     | Qué hace                                                             |
+| -------------------------- | --------- | -------------------------------------------------------------------- |
+| `counter`, `title`         | Clase     | **Propiedades**: los datos que guarda el componente                  |
+| `incrementBy()`, `reset()` | Clase     | **Métodos**: lo que el componente sabe hacer                         |
+| `value: number = 1`        | Clase     | Valor por defecto: si llamas `incrementBy()` sin nada, suma 1        |
+| `{{ counter }}`            | Plantilla | **Interpolación**: escribe el valor de la propiedad en la página     |
+| `(click)="incrementBy()"`  | Plantilla | **Evento**: cuando se hace clic en el botón, Angular llama al método |
+
+El recorrido de un clic:
+
+```text
+Clic en "+1"
+   └─ Angular llama a incrementBy()
+        └─ counter pasa de 1 a 2
+             └─ Angular vuelve a dibujar {{ counter }} con el 2
+```
+
+**Cómo llega a la pantalla.** El componente no se escribe en ningún HTML:
+la ruta de la raíz lo muestra, y `app.html` sólo tiene el `<router-outlet />`.
+
+```ts
+// app.routes.ts
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () =>
+      import('../counter/counter-page.component').then((m) => m.CounterPageComponent),
+  },
+]
+```
+
+Se usa `loadComponent` en lugar de `component`: el componente se descarga
+**sólo cuando alguien visita la ruta** (carga diferida, *lazy loading*). Al
+ejecutar `ng build`, el contador sale como un archivo aparte
+(`counter-page-component`, de poco más de 1 kB) y no dentro del archivo
+principal.
+
+**Estilos: cada uno en su sitio.** La tarjeta (borde, ancho, botones) está en
+`counter-page.component.css`, porque sólo le importa a este componente;
+`:host` es el propio elemento `<app-counter>`. La tipografía está en
+`styles.css`, porque vale para toda la aplicación.
+
 ### Errores comunes
 
 - Subir `node_modules/`, `dist/` o `.angular/` a git. Ya están en el
