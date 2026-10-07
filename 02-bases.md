@@ -1587,6 +1587,87 @@ construir.
 | `app.config.ts` | Los proveedores globales: rutas y manejo de errores                                          |
 | `app.routes.ts` | La lista de rutas, vacía al principio                                                        |
 
+#### `app.config.ts` y `app.routes.ts`: cómo se conectan las rutas
+
+Una SPA muestra **una sola página HTML** y cambia lo que hay adentro según la
+dirección (`/`, `/about`). Tres archivos se reparten ese trabajo:
+
+```ts
+// app.routes.ts: la lista de rutas (vacía al crear el proyecto)
+export const routes: Routes = []
+
+// app.config.ts: activa el enrutador con esa lista
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+  ],
+}
+```
+
+```html
+<!-- app.html: el hueco donde se dibuja la página de la ruta actual -->
+<router-outlet />
+```
+
+| Pieza                                  | Qué hace                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `app.routes.ts`                        | Une una **dirección** con un **componente**. Vacía, la aplicación sólo muestra `App`                                     |
+| `app.config.ts`                        | Lista de `providers`: funciones que activan cosas para toda la aplicación. `main.ts` se la pasa a `bootstrapApplication` |
+| `provideRouter(routes)`                | Activa el enrutador con la lista de `app.routes.ts`                                                                      |
+| `provideBrowserGlobalErrorListeners()` | Envía a Angular los errores del navegador que nadie capturó, para que los trate su manejador de errores                  |
+| `RouterOutlet` y `<router-outlet />`   | El componente se importa en `app.ts` y la etiqueta se escribe en `app.html`: marcan dónde aparece cada página            |
+
+Con dos páginas, la lista se ve así:
+
+```ts
+export const routes: Routes = [
+  { path: '', component: Home },
+  { path: 'about', component: About },
+  { path: '**', component: NotFound },
+]
+```
+
+- `''` es la dirección raíz (`/`).
+- `'about'` es `/about`.
+- `'**'` significa "cualquier otra dirección" y sirve para la página de "no
+  encontrado".
+
+**El orden importa.** El enrutador recorre la lista de arriba hacia abajo y usa
+la **primera** ruta que coincide. Por eso `'**'` va siempre **al final**: una
+ruta escrita después de ella nunca se alcanza.
+
+**El recorrido:**
+
+```text
+Cambia la dirección (/about)
+   └─ El enrutador busca, de arriba a abajo, la primera ruta que coincide
+        └─ Dibuja ese componente justo después de <router-outlet />
+             (sin recargar la página del navegador)
+```
+
+Para ir de una página a otra se usan enlaces con `routerLink` en lugar de
+`href`; así Angular cambia la vista sin recargar:
+
+```html
+<a routerLink="/about">Acerca de</a>
+<router-outlet />
+```
+
+`RouterLink` se importa en el componente igual que `RouterOutlet`:
+`imports: [RouterOutlet, RouterLink]`. Angular convierte ese enlace en un
+`<a href="/about">` normal, así que el botón derecho y "abrir en una pestaña
+nueva" siguen funcionando.
+
+Ojo con `app.html`: la página de bienvenida que genera `ng new` termina con
+`<router-outlet />` (en la línea 344). Si la borras entera, **deja esa
+etiqueta**, o ninguna ruta tendrá dónde dibujarse.
+
+Los parámetros en la dirección (`/heroes/:id`), las rutas hijas, los *guards* y
+la carga bajo demanda se ven en el módulo de rutas; la sección *Rutas* del
+[Módulo A1](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales) ya
+adelanta algunos.
+
 ### Estilos globales y estilos de componente
 
 Hay dos lugares para escribir CSS, y se comportan distinto.
