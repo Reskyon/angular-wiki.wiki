@@ -1824,14 +1824,14 @@ usar archivos externos, rutas relativas al `.ts`.
 
 `02-bases/` ya tiene un componente sencillo para ver las piezas juntas: un
 número y tres botones. Aquí no se resuelve ningún problema; sólo se muestra
-cómo encajan las partes que acabas de ver. Vive en `src/counter/`, con tres
-archivos que comparten el nombre base:
+cómo encajan las partes que acabas de ver. Vive en `src/app/pages/counter/`,
+con tres archivos que comparten el nombre base:
 
 ```text
-src/counter/
+src/app/pages/counter/
 ├── counter-page.component.ts     la clase
 ├── counter-page.component.html   la plantilla
-└── counter-page.component.css    sus estilos
+└── counter-page.component.css    sus estilos (vacío: los pone Bootstrap)
 ```
 
 ```ts
@@ -1869,13 +1869,22 @@ página (más abajo se explica la diferencia). `styleUrls` recibe una lista de
 archivos; con uno solo basta `styleUrl`, y las dos formas funcionan.
 
 ```html
-<h1>{{ title }}</h1>
-<p>Counter: {{ counter }}</p>
-<p>Counter Signal: {{ counterSignal() }}</p>
-<button (click)="incrementBy()">+1</button>
-<button (click)="reset()">Reset</button>
-<button (click)="decrementBy()">-1</button>
+<div class="card page-card mx-auto my-5 text-center">
+  <div class="card-body">
+    <h1 class="card-title h4 mb-3">{{ title }}</h1>
+    <p class="fs-3 fw-bold mb-2">Counter: {{ counter }}</p>
+    <p class="fs-3 fw-bold mb-3">Counter Signal: {{ counterSignal() }}</p>
+    <div class="d-flex justify-content-center gap-2">
+      <button class="btn btn-primary" (click)="incrementBy()">+1</button>
+      <button class="btn btn-outline-secondary" (click)="reset()">Reset</button>
+      <button class="btn btn-primary" (click)="decrementBy()">-1</button>
+    </div>
+  </div>
+</div>
 ```
+
+Las clases (`card`, `btn`, `fs-3`, `gap-2`) son de Bootstrap; se explican en el
+último párrafo de esta sección.
 
 | Pieza                      | Dónde     | Qué hace                                                             |
 | -------------------------- | --------- | -------------------------------------------------------------------- |
@@ -1905,21 +1914,113 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () =>
-      import('../counter/counter-page.component').then((m) => m.CounterPageComponent),
+      import('./pages/counter/counter-page.component').then((m) => m.CounterPageComponent),
+  },
+  {
+    path: 'hero',
+    loadComponent: () =>
+      import('./pages/hero/hero.component').then((m) => m.HeroComponent),
   },
 ]
 ```
 
 Se usa `loadComponent` en lugar de `component`: el componente se descarga
 **sólo cuando alguien visita la ruta** (carga diferida, *lazy loading*). Al
-ejecutar `ng build`, el contador sale como un archivo aparte
-(`counter-page-component`, de poco más de 1 kB) y no dentro del archivo
-principal.
+ejecutar `ng build`, cada página sale como un archivo aparte (el contador,
+de poco más de 1 kB) y no dentro del archivo principal. La ruta `/` muestra el
+contador y `/hero` el héroe (el ejemplo de abajo).
 
-**Estilos: cada uno en su sitio.** La tarjeta (borde, ancho, botones) está en
-`counter-page.component.css`, porque sólo le importa a este componente;
-`:host` es el propio elemento `<app-counter>`. La tipografía está en
-`styles.css`, porque vale para toda la aplicación.
+**Estilos: Bootstrap y un poco de CSS global.** En lugar de escribir CSS en
+cada componente, el proyecto usa **Bootstrap**, una librería que ya trae
+estilos listos y se usa **poniendo clases** en el HTML. Se carga con una
+etiqueta `<link>` en `index.html`, y por eso los CSS de los componentes quedaron
+vacíos.
+
+| Clase               | Qué hace                                                              |
+| ------------------- | --------------------------------------------------------------------- |
+| `card`, `card-body` | Una tarjeta con borde, y su interior con espacio                      |
+| `mx-auto my-5`      | Centrada (margen automático a los lados) y separada de arriba y abajo |
+| `text-center`       | Texto centrado                                                        |
+| `fs-3`, `fw-bold`   | Tamaño de letra grande y negrita                                      |
+| `btn btn-primary`   | Botón azul. `btn-outline-secondary` es uno con sólo borde             |
+| `d-flex gap-2`      | Pone los hijos en fila, con espacio entre ellos                       |
+
+Sólo hace falta una regla propia, y va en `styles.css` porque la usan varias
+páginas: `.page-card { max-width: 360px; }`, ya que una tarjeta de Bootstrap
+ocupa todo el ancho. La tipografía también está ahí. Lo que sirve a **un solo**
+componente va en su CSS; lo que sirve a varios, en el global.
+
+### Otro ejemplo: el héroe
+
+`src/app/pages/hero/` repite las mismas piezas con dos *signals* (`name` y
+`age`) y cuatro botones. Aquí se ve un uso un poco distinto de cada parte:
+
+```ts
+export class HeroComponent {
+  private readonly initialName: string = 'Geralt of Rivia'
+  private readonly initialAge: number = 120
+  private readonly otherName: string = 'Ciri'
+  private readonly otherAge: number = 21
+
+  public name: WritableSignal<string> = signal('Geralt of Rivia')
+  public age: WritableSignal<number> = signal(120)
+
+  getHeroDescription(): string {
+    return `${this.name()} is ${this.age()} years old.`
+  }
+
+  changeHero(): void {
+    this.name.set(this.otherName)
+    this.age.set(this.otherAge)
+  }
+
+  changeAge(): void {
+    this.age.set(60)
+  }
+
+  resetHero(): void {
+    this.name.set(this.initialName)
+    this.age.set(this.initialAge)
+  }
+
+  increaseAge(): void {
+    this.age.update((age) => age + 1)
+  }
+}
+```
+
+```html
+<h1 class="card-title h4 text-center mb-3">{{ name() }}</h1>
+<dl class="row mb-4">
+  <dt class="col-5">Name:</dt>
+  <dd class="col-7">{{ name() }}</dd>
+
+  <dt class="col-5">Method:</dt>
+  <dd class="col-7">{{ getHeroDescription() }}</dd>
+
+  <dt class="col-5">Capitalized:</dt>
+  <dd class="col-7">{{ name().toUpperCase() }}</dd>
+</dl>
+```
+
+- **Un método también puede leer signals.** `getHeroDescription()` lee `name()`
+  y `age()`. Si la plantilla llama al método, la pantalla se actualiza cuando
+  cualquiera de los dos cambia: Angular se da cuenta de qué signals se leyeron
+  mientras se dibujaba la página.
+- **`set` o `update`.** `changeHero()` y `resetHero()` usan `set`: ya saben el
+  valor nuevo. `increaseAge()` usa `update`: la edad nueva depende de la
+  actual.
+- **Un valor derivado no necesita otro signal.** Para mostrar el nombre en
+  mayúsculas basta `{{ name().toUpperCase() }}`: `name()` devuelve un `string`
+  normal y a un `string` se le puede aplicar cualquiera de sus métodos. También
+  existe el *pipe* `uppercase`, que hace lo mismo y se importa en el
+  componente (`imports: [UpperCasePipe]`).
+- **Valores fijos con `private readonly`.** Los nombres y edades que usan
+  varios métodos se guardan una sola vez. Son privados porque la plantilla no
+  los necesita, y `readonly` porque nunca cambian.
+- **`<dl>`, `<dt>`, `<dd>`.** Es la lista de definiciones de HTML: `dt` es el
+  término y `dd` su valor. Con `row` y `col-5`/`col-7` de Bootstrap quedan en
+  dos columnas.
 
 ### Signals: un dato que avisa cuando cambia
 
