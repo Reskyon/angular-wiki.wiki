@@ -1039,6 +1039,71 @@ simulado para las pruebas) y Prettier. **No hay `zone.js`**: la detección de
 cambios se apoya en los *signals*. Qué es `package.json` y para qué sirve el
 lockfile está en [Configuración del proyecto](01-typescript-intro#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson).
 
+### `.editorconfig`: el mismo formato para todos
+
+**El problema.** Dos personas editan el mismo archivo: una sangra con dos
+espacios, la otra con tabuladores; una deja espacios al final de las líneas,
+la otra no. En git eso aparece como cambios que no cambian nada. `.editorconfig`
+es un archivo chico que le dice **al editor** cómo escribir, y funciona igual
+en casi todos los editores.
+
+```ini
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.ts]
+quote_type = single
+ij_typescript_use_double_quotes = false
+
+[*.md]
+max_line_length = off
+trim_trailing_whitespace = false
+```
+
+**Cómo se lee.** Los corchetes dicen **a qué archivos** se aplican las reglas
+de abajo: `[*]` es todos, `[*.ts]` sólo los TypeScript, `[*.md]` sólo los
+Markdown. Si dos bloques dicen cosas distintas, gana el que está más abajo.
+
+| Regla                                         | Qué hace                                                                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `root = true`                                 | Es la regla de más arriba: el editor no busca otros `.editorconfig` en carpetas superiores                          |
+| `charset = utf-8`                             | Guarda los archivos en UTF-8, para que las tildes y la ñ no se rompan                                               |
+| `indent_style = space`                        | Sangra con espacios, no con tabuladores                                                                             |
+| `indent_size = 2`                             | Cada nivel de sangría son dos espacios                                                                              |
+| `insert_final_newline = true`                 | Termina cada archivo con una línea en blanco                                                                        |
+| `trim_trailing_whitespace = true`             | Borra los espacios sobrantes al final de cada línea                                                                 |
+| `quote_type = single` (en `.ts`)              | Prefiere comillas simples                                                                                           |
+| `ij_typescript_use_double_quotes = false`     | Lo mismo, pero para los editores de JetBrains (WebStorm, IntelliJ): el prefijo `ij_` es de ellos                    |
+| `max_line_length = off` (en `.md`)            | En Markdown no hay largo máximo de línea                                                                            |
+| `trim_trailing_whitespace = false` (en `.md`) | En Markdown **no** borra espacios al final: dos espacios seguidos al final de una línea significan "salto de línea" |
+
+La última regla es la razón por la que `.md` tiene su propio bloque: lo que en
+código es basura, en Markdown puede tener significado.
+
+**Quién la lee.** El editor, mientras escribes. Algunos la entienden solos
+(los de JetBrains); otros necesitan una extensión: en VS Code es **EditorConfig
+for VS Code** (`editorconfig.editorconfig`). Sin ella, el archivo está pero
+nadie lo aplica. Ojo: `.vscode/extensions.json` de este proyecto sólo
+recomienda la extensión de Angular, no esta.
+
+**¿Y `.prettierrc`?** Es otra herramienta con una idea parecida. `.editorconfig`
+guía al editor **mientras escribes**; Prettier **reescribe** el archivo con un
+formato fijo cuando lo ejecutas (o al guardar, si el editor lo tiene
+configurado). Este proyecto trae las dos y no se contradicen: las dos piden
+comillas simples. `.prettierrc` agrega dos cosas: el largo de línea
+(`printWidth: 100`) y que los `.html` se lean con el formato de Angular
+(`parser: "angular"`), para que entienda `@if` y `@for`.
+
+**Qué ganas.** Menos ruido en los commits y menos discusiones de estilo. Si
+cambias una regla, hazlo en el archivo y avisa al equipo: el formato de todo el
+proyecto cambia con ella.
+
 ### `angular.json`: el panel de control del CLI
 
 `angular.json` le dice al CLI **cómo** construir, servir y probar el proyecto.
