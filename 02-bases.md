@@ -2916,16 +2916,27 @@ Cada vez que cambia → el effect guarda la lista completa en localStorage
 **Nunca guardes contraseñas ni datos personales sensibles en `localStorage`.**
 
 **Un riesgo: datos dañados.** El texto guardado puede estar roto o alguien pudo
-editarlo. Si `JSON.parse` recibe algo inválido, lanza un error **al crear el
-servicio**, y la parte de la aplicación que lo usa deja de funcionar. En una
-aplicación real conviene leerlo con un `try/catch` y volver a la lista inicial:
+editarlo, y el servicio de arriba no se protege. Hay dos casos:
+
+- **Texto roto** (por ejemplo `{roto`). `JSON.parse` lanza un error **al crear el
+  servicio**, y la parte de la aplicación que lo usa deja de funcionar. El texto
+  dañado sigue en el `localStorage` hasta que alguien lo borra a mano.
+- **JSON válido, pero que no es una lista** (por ejemplo `{}`). `JSON.parse` no
+  falla, pero el error aparece después, cuando la página intenta recorrer o
+  copiar algo que no es una lista.
+
+En una aplicación real conviene leerlo con un `try/catch`, comprobar que lo leído
+es una lista y, si algo falla, volver a la lista inicial:
 
 ```ts
 const loadFromLocalStorage = (): Character[] => {
   try {
     const characters = localStorage.getItem('characters')
     if (characters) {
-      return JSON.parse(characters)
+      const parsed = JSON.parse(characters)
+      if (Array.isArray(parsed)) {
+        return parsed
+      }
     }
   } catch {
     // datos dañados: se ignoran y se usa la lista inicial
@@ -2936,6 +2947,12 @@ const loadFromLocalStorage = (): Character[] => {
   ]
 }
 ```
+
+Así, un texto roto o con otra forma termina en la lista inicial, y el `effect`
+la guarda encima la primera vez que corre, dejando datos buenos en el
+`localStorage`. Comprobar que es una lista con `Array.isArray` revisa la
+**forma general**; no garantiza que cada personaje tenga `name` y `powerLevel`.
+Para eso haría falta validar cada elemento.
 
 Y con *SSR* (el servidor arma la página) `localStorage` es del navegador y no
 siempre está disponible en el servidor, así que habría que protegerlo; en esta
@@ -2970,7 +2987,8 @@ aplicación, que es una SPA, no hace falta.
   para acciones (guardar, avisar, registrar).
 - Guardar contraseñas o datos sensibles en `localStorage`: cualquiera con acceso
   al navegador puede leerlos.
-- Hacer `JSON.parse` de lo guardado sin proteger el caso de datos dañados.
+- Hacer `JSON.parse` de lo guardado sin proteger el caso de datos dañados (texto
+  roto o algo que no es una lista).
 - Escribir `algo.set(...)` sobre un `input()`: no compila, los inputs son de
   sólo lectura. Usa un `output` (o `model()`).
 - Pasar el signal en lugar de su valor a un input (`[characters]="lista"` en
