@@ -3164,3 +3164,256 @@ ambos sincronizados, que es justo lo que `computed` evita. Para persistir, un
 un `try/catch`), sin guardar nunca datos sensibles.
 
 <!-- /study-guide:section:angular-a4-specific-topics -->
+
+---
+
+<!-- study-guide:section:angular-a5-deploy-coolify -->
+## Módulo A5: Desplegar en Coolify
+
+Este módulo no sale de una clase del curso: cuenta cómo se publicó `02-bases`
+en internet, en **https://angular-basics.reskyon.com**, con Coolify. Los
+archivos están en `02-bases/`: el `Dockerfile`, el `nginx.conf` y el
+`.dockerignore`. El `README.md` del proyecto tiene la misma configuración en
+forma de lista de pasos.
+
+### El problema que resuelve
+
+`ng serve` sirve para trabajar, pero sólo vive en tu computadora y compila en
+memoria cada vez que guardas. Para que otra persona abra la aplicación hace
+falta **construirla una vez** (`ng build`) y dejar los archivos resultantes en
+un servidor que los entregue por HTTPS, con un dominio propio.
+
+### Qué se publica en realidad
+
+Una SPA de Angular, una vez construida, son **archivos estáticos**: un
+`index.html`, varios `.js` y `.css` y lo que haya en `public/`. Quedan en
+`dist/bases/browser/`. No hay un programa de Angular corriendo en el servidor:
+el servidor sólo entrega archivos, y toda la lógica (rutas, signals,
+servicios) corre en el navegador de quien visita la página.
+
+Por eso `dist/` no se sube al repositorio (está en el `.gitignore`):
+Coolify ejecuta el build en cada despliegue.
+
+### El camino de un despliegue y de una visita
+
+```text
+git push a main
+      |
+      v
+Coolify clona Reskyon/angular-ufh y entra en /02-bases
+      |
+      v
+Etapa 1: node:24-alpine   npm ci + npm run build  ->  dist/bases/browser
+      |
+      v
+Etapa 2: nginx:alpine     sólo los archivos estáticos, puerto 80
+      |
+      v
+Contenedor en marcha
+
+
+Visita:  navegador -> Cloudflare -> Traefik (proxy de Coolify) -> Nginx
+```
+
+Cloudflare resuelve el dominio y protege el tráfico; Traefik recibe la
+petición en el servidor, pone el certificado HTTPS y la manda al contenedor
+correcto; Nginx entrega los archivos.
+
+### Construir en dos etapas: el `Dockerfile`
+
+```dockerfile
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/bases/browser /usr/share/nginx/html
+EXPOSE 80
+```
+
+La primera etapa tiene Node y todas las dependencias, y sólo sirve para
+compilar. La segunda parte de una imagen limpia de Nginx y copia **sólo** el
+resultado. La imagen final no tiene Node, ni `node_modules`, ni el código
+fuente: es más chica y tiene menos cosas que atacar.
+
+Se copia primero `package.json` y `package-lock.json` y después el resto para
+aprovechar la caché de Docker: si sólo cambió un componente, no reinstala las
+dependencias.
+
+### Nginx y las rutas de Angular
+
+Las rutas de Angular, como `/dragonball-super`, existen sólo en el navegador:
+las resuelve el enrutador de Angular dentro de `<router-outlet />`. En el
+servidor no hay ningún archivo `dragonball-super`. Si recargas esa página, el
+navegador se la pide a Nginx, y sin configuración extra Nginx responde que no
+existe.
+
+La solución es el *fallback*: si el archivo pedido no existe, se entrega
+`index.html` y Angular se encarga de la ruta.
+
+```nginx
+location / {
+    add_header Cache-Control "no-cache";
+    try_files $uri $uri/ /index.html;
+}
+```
+
+Es la misma idea que la ruta `**` del enrutador, pero un nivel antes: `**`
+atrapa lo que Angular no conoce; `try_files` atrapa lo que el servidor no
+conoce y se lo pasa a Angular. Donde la comparación deja de ser exacta: con el
+fallback el servidor responde siempre con éxito, aunque la ruta no exista;
+quien muestra la página de "no encontrado" es la ruta `**` de Angular.
+
+Los `.js` y `.css` llevan un código en el nombre que cambia en cada build, así
+que se guardan en caché un año. `index.html` no se guarda nunca, para que cada
+visita vea el último despliegue.
+
+### Por qué no el modo por defecto de Coolify
+
+Coolify trae **Nixpacks**, que detecta que es un proyecto de Node y arma la
+imagen solo. El primer intento falló: Nixpacks instaló Node 22.11.0 y
+Angular 22 pide Node 22.22.3, 24.15.0 o más nuevo, así que `ng build` se
+detuvo antes de compilar. La variable `NIXPACKS_NODE_VERSION` sólo elige la
+versión mayor dentro de un paquete fijo que va atrasado. Con un `Dockerfile`
+propio la versión de Node queda escrita en el repositorio.
+
+### La configuración en Coolify
+
+| Campo               | Valor                                  | Por qué                                              |
+| ------------------- | -------------------------------------- | ---------------------------------------------------- |
+| Repositorio         | `Reskyon/angular-ufh`                  | El repositorio entero, no el enlace `tree/main/...`  |
+| Rama                | `main`                                 | Cada push a `main` despliega                         |
+| Build pack          | Dockerfile                             | Para controlar la versión de Node                    |
+| Base directory      | `/02-bases`                            | Coolify trabaja dentro de esa carpeta                |
+| Dockerfile location | `/Dockerfile`                          | Relativo a la base directory                         |
+| Ports exposes       | `80`                                   | El puerto donde escucha Nginx dentro del contenedor  |
+| Dominio             | `https://angular-basics.reskyon.com`   | Traefik pide el certificado para este nombre         |
+
+Pendientes opcionales: poner `02-bases/**` en **Watch paths** para que un push
+que sólo toca otras carpetas no redespliegue, y borrar la variable
+`NIXPACKS_NODE_VERSION`, que quedó del primer intento y ya no se usa.
+
+### DNS y HTTPS con Cloudflare
+
+En Cloudflare hay un registro `A` llamado `angular-basics` que apunta a
+`<SERVER_IP>`, con el proxy activado (nube naranja). El modo SSL de
+Cloudflare es **Full (strict)**: exige que el servidor tenga un certificado
+válido, y ese certificado lo pide Traefik a Let's Encrypt cuando el
+contenedor ya está corriendo.
+
+Si el despliegue falla, no hay contenedor ni ruta para el dominio. Traefik
+responde con un certificado propio que nadie reconoce y Cloudflare muestra
+**Invalid SSL certificate**. El arreglo es corregir el despliegue, no tocar
+Cloudflare.
+
+### ¿Se puede atacar el servidor desde el formulario?
+
+No. La página no tiene backend: el formulario de `dragonball-super` guarda los
+personajes en el `localStorage` del navegador de cada visitante y nunca envía
+nada al servidor. Si alguien escribe código raro, queda en su propio
+navegador, y además Angular escapa lo que se muestra con `{{ }}`. El
+contenedor sólo tiene Nginx sirviendo archivos, sin claves ni acceso a otros
+servicios. Esto cambia cuando la aplicación empiece a llamar a una API: ahí
+la validación del servidor es la que importa.
+
+### Errores comunes
+
+- Pegar en Coolify la URL `tree/main/02-bases`. Va el repositorio y la
+  carpeta se indica en **Base directory**.
+- Subir `dist/` al repositorio. Se genera en cada despliegue.
+- Repetir la carpeta en las rutas: con base directory `/02-bases`, el
+  Dockerfile es `/Dockerfile`, no `/02-bases/Dockerfile`.
+- Olvidar el fallback de Nginx: la página carga desde el inicio, pero al
+  recargar una ruta da "no encontrado".
+- Crear el dominio en Coolify antes del registro DNS: Let's Encrypt no puede
+  validar un nombre que no existe.
+- Buscar el problema en Cloudflare cuando aparece un error de certificado: casi
+  siempre el despliegue falló y no hay contenedor.
+
+### Resumen
+
+- Una SPA construida son archivos estáticos; el servidor sólo los entrega.
+- El `Dockerfile` compila con Node en una etapa y sirve con Nginx en otra.
+- `try_files ... /index.html` deja que Angular resuelva sus rutas al recargar.
+- En Coolify: repositorio entero, base directory `/02-bases`, build pack
+  Dockerfile, puerto 80.
+- Cloudflare en modo estricto necesita que el despliegue funcione para que
+  haya certificado.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Por qué una SPA necesita un fallback a `index.html` en el servidor?
+
+**Respuesta:**
+
+Porque las rutas de una SPA las resuelve el enrutador en el navegador, no el
+servidor. Al navegar con enlaces, Angular cambia la URL sin pedir nada al
+servidor. Pero si el usuario recarga o abre un enlace directo como
+`/dragonball-super`, el navegador pide ese camino al servidor, que no tiene
+ningún archivo con ese nombre. El fallback (`try_files $uri $uri/ /index.html`
+en Nginx) entrega `index.html` para cualquier camino que no sea un archivo
+real; Angular arranca, lee la URL y muestra la página. La consecuencia es que
+el servidor responde con éxito incluso para rutas inexistentes, así que la
+página de "no encontrado" la tiene que poner Angular con la ruta `**`. Si se
+necesita que los buscadores reciban un "no encontrado" real, hace falta
+renderizado en el servidor o prerenderizado.
+
+#### 2. ¿Qué ganas con un build en dos etapas?
+
+**Respuesta:**
+
+Separas las herramientas de construcción de lo que se ejecuta. La primera
+etapa necesita Node, el CLI y cientos de dependencias de desarrollo; la
+segunda sólo necesita un servidor de archivos. Copiando únicamente
+`dist/bases/browser` a una imagen de Nginx, la imagen final pesa mucho menos,
+arranca más rápido y no lleva compiladores, `node_modules` ni código fuente,
+así que hay menos cosas que puedan tener una vulnerabilidad. Además, copiar
+primero los archivos de dependencias y luego el código permite que Docker
+reutilice la capa de `npm ci` mientras `package-lock.json` no cambie.
+
+#### 3. El despliegue falló y el dominio muestra un error de certificado de Cloudflare. ¿Qué miras primero?
+
+**Respuesta:**
+
+El despliegue, no Cloudflare. Con el modo **Full (strict)**, Cloudflare exige
+un certificado válido en el servidor. Ese certificado lo emite Traefik cuando
+existe un contenedor con ese dominio. Si el build falló, no hay contenedor ni
+ruta: Traefik contesta con su certificado por defecto, que no es de confianza,
+y Cloudflare lo rechaza. Primero se revisa el log del despliegue en Coolify y
+que el contenedor esté corriendo. Después, que el registro DNS exista, porque
+sin él Let's Encrypt no puede validar el dominio. Bajar el modo SSL de
+Cloudflare taparía el síntoma y dejaría el tramo entre Cloudflare y el
+servidor sin verificar.
+
+#### 4. ¿Por qué fijar la versión de Node en el `Dockerfile` en lugar de dejar que la plataforma la elija?
+
+**Respuesta:**
+
+Porque cada versión de Angular exige un rango concreto de Node, y si la
+plataforma elige la versión, el build depende de algo que no está en el
+repositorio. Aquí Nixpacks instaló un Node 22 más viejo que el mínimo de
+Angular 22 y el build se cortó. Con `FROM node:24-alpine` la versión queda
+escrita junto al código, el mismo `Dockerfile` se puede probar en local con
+`docker build`, y cambiar de versión es un cambio revisable en git. Fijarla
+aún más (por ejemplo `node:24.15-alpine`) da builds más repetibles a cambio de
+actualizar a mano.
+
+#### 5. ¿Un formulario de una SPA sin backend puede servir para atacar el servidor?
+
+**Respuesta:**
+
+No directamente, porque los datos nunca llegan al servidor: en este proyecto
+se guardan en el `localStorage` del propio visitante. Lo peor que puede hacer
+alguien es ensuciar su propio navegador, y Angular escapa lo que se muestra
+con interpolación, así que el texto no se ejecuta como HTML. Los riesgos
+reales pasan a ser otros: usar `innerHTML` o `bypassSecurityTrust*` con datos
+del usuario, guardar datos sensibles en `localStorage` (cualquier script de la
+página puede leerlos) y, el día que haya una API, confiar en la validación del
+cliente. La validación que protege al servidor siempre tiene que estar en el
+servidor.
+
+<!-- /study-guide:section:angular-a5-deploy-coolify -->

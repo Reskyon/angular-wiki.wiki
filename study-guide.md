@@ -56,6 +56,7 @@ angular-ufh/
                                 Módulo A2: crear un proyecto con ng new
                                 Módulo A3: estructura de carpetas por defecto
                                 Módulo A4: temas puntuales
+                                Módulo A5: desplegar en Coolify
 ```
 
 ## Ruta recomendada
@@ -87,3 +88,4 @@ angular-ufh/
 | A2    | Crear un proyecto con `ng new`             | Crear un proyecto y entender `angular.json` y los `tsconfig`      |
 | A3    | Estructura de carpetas por defecto         | Saber qué hay en cada carpeta, y estilos globales y de componente |
 | A4    | Temas puntuales                            | Navegar, `@for`/`@if`, `input()`/`output()`, servicios y efectos  |
+| A5    | Desplegar en Coolify                       | Publicar la SPA con Docker, Nginx, Coolify y Cloudflare           |
