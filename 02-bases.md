@@ -2379,13 +2379,14 @@ aplicarlo en todo el proyecto.
 Este módulo recorre temas sueltos que se necesitan para armar una aplicación
 de varias páginas: moverse entre páginas, repetir y mostrar elementos según una
 condición, y poner clases según el estado. Se va llenando a medida que avanza
-el curso; por ahora cubre la navegación, el nuevo control flow y la
-comunicación entre componentes (`input()` y `output()`).
+el curso; por ahora cubre la navegación, el nuevo control flow, la
+comunicación entre componentes (`input()` y `output()`) y los servicios.
 
 El código sale de `02-bases/`: la barra de navegación en
 `src/app/components/shared/navbar/`, la página `dragonball` en
 `src/app/pages/dragonball/` y su versión repartida en componentes,
-`dragonball-super`, con los hijos en `src/app/components/dragonball/`.
+`dragonball-super`, con los hijos en `src/app/components/dragonball/` y el
+servicio en `src/app/services/`.
 
 ### El problema que resuelve
 
@@ -2677,11 +2678,11 @@ addCharacter(newCharacter: Omit<Character, 'id'>): void {
 
 **Quién es dueño de qué:**
 
-| Dato o lógica                                                       | Dónde            | Por qué                                           |
-| ------------------------------------------------------------------- | ---------------- | ------------------------------------------------- |
-| Nombre y poder mientras se escriben, validar y vaciar el formulario | `character-add`  | Es asunto del formulario; el padre no lo necesita |
-| La lista, ordenarla, agregar con su `id`                            | La página        | Sólo ella conoce la lista                         |
-| Mostrar la lista                                                    | `character-list` | No guarda nada: sólo recibe                       |
+| Dato o lógica                                                       | Dónde                                    | Por qué                                           |
+| ------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------- |
+| Nombre y poder mientras se escriben, validar y vaciar el formulario | `character-add`                          | Es asunto del formulario; el padre no lo necesita |
+| La lista, ordenarla, agregar con su `id`                            | La página (o un servicio, ver más abajo) | Sólo ella conoce la lista                         |
+| Mostrar la lista                                                    | `character-list`                         | No guarda nada: sólo recibe                       |
 
 El recorrido de un personaje nuevo:
 
@@ -2732,6 +2733,95 @@ cuenta, y el título puede mostrar `Power:` con un `@if (powerLevel() !== null)`
 sin comprobaciones extra. El título se actualiza mientras se escribe porque el
 campo usa `(input)` además de `(change)`.
 
+### Servicios: estado que sobrevive a la navegación
+
+**El problema.** Abre `/dragonball`, agrega un personaje, ve a Home y vuelve:
+el personaje ya no está. Al navegar, Angular **destruye** el componente de la
+página, y con él sus signals. Si una lista tiene que seguir viva al cambiar de
+página, no puede guardarse en el componente: necesita un dueño que dure más que
+las páginas. Ese dueño es un **servicio**.
+
+```ts
+@Injectable({
+  providedIn: 'root',
+})
+export class DragonballService {
+  characters: WritableSignal<Character[]> = signal<Character[]>([
+    { id: 1, name: 'Goku', powerLevel: 9001 },
+    { id: 2, name: 'Vegeta', powerLevel: 8500 },
+  ])
+
+  addCharacter(newCharacter: Omit<Character, 'id'>): void {
+    const updatedCharacter = { id: this.characters().length + 1, ...newCharacter }
+    this.characters.update((list) => [...list, updatedCharacter])
+  }
+}
+```
+
+La página `dragonball-super` ya no guarda la lista: se la pide al servicio.
+
+```ts
+export class DragonballSuperPageComponent {
+  public dragonballService = inject(DragonballService)
+
+  characters: WritableSignal<Character[]> = this.dragonballService.characters
+
+  sortedCharacters: Signal<Character[]> = computed(() =>
+    [...this.characters()].sort((a, b) => (b.powerLevel ?? 0) - (a.powerLevel ?? 0)),
+  )
+
+  addCharacter(newCharacter: Omit<Character, 'id'>): void {
+    this.dragonballService.addCharacter(newCharacter)
+  }
+}
+```
+
+- **`@Injectable({ providedIn: 'root' })`** convierte la clase en un servicio.
+  Con `'root'` hay **una sola instancia para toda la aplicación** (un
+  *singleton*): se crea la primera vez que alguien la pide y vive mientras la
+  aplicación siga abierta.
+- **`inject(DragonballService)`** le pide esa instancia a Angular. La forma
+  antigua era el constructor (`constructor(private dragonballService:
+  DragonballService) {}`); las dos funcionan, pero `inject()` es la actual y la
+  que se recomienda en componentes *standalone*.
+- **El reparto.** El servicio guarda los **datos** y las **operaciones** sobre
+  ellos (`addCharacter`). La página se queda con lo que es de la pantalla:
+  ordenar la lista para mostrarla y pasar los eventos del formulario.
+
+**Por qué el estado sobrevive.** No es magia: es una cuestión de **cuánto vive**
+cada cosa.
+
+| Dónde está el dato                             | Instancias                  | Cuánto vive                        |
+| ---------------------------------------------- | --------------------------- | ---------------------------------- |
+| En el componente (`characters = signal()`)     | Una por cada componente     | Hasta que se destruye (al navegar) |
+| Servicio con `providers: [X]` en un componente | Una por cada componente     | Muere con el componente            |
+| Servicio con `providedIn: 'root'`              | Una para toda la aplicación | Hasta cerrar o recargar la página  |
+
+En el proyecto se ve la diferencia: `/dragonball` guarda su lista en el
+componente y se reinicia al volver; `/dragonball-super` la guarda en el servicio
+y se conserva. Un servicio en `providers` de un componente **no** sirve para
+compartir: cada componente recibe su propia copia, que se destruye con él.
+
+**Ojo: esto no es persistencia.** El servicio guarda el estado **en memoria**.
+Si recargas la página (F5) o cierras la pestaña, la aplicación arranca de cero y
+la lista vuelve a Goku y Vegeta. Lo más exacto es decir *"estado compartido que
+dura mientras la aplicación esté abierta"*. Para que sobreviva a una recarga hay
+que guardarlo fuera de la aplicación:
+
+| Opción           | Dura                     | Sirve para                                           |
+| ---------------- | ------------------------ | ---------------------------------------------------- |
+| `localStorage`   | Hasta que se borre       | Datos que deben volver al abrir el navegador         |
+| `sessionStorage` | Mientras dure la pestaña | Datos temporales de una sesión                       |
+| IndexedDB        | Hasta que se borre       | Muchos datos u objetos grandes                       |
+| Backend (API)    | Siempre                  | Datos que se comparten entre dispositivos o personas |
+
+**¿Y un *signal store*?** Un *signal store* (por ejemplo el `SignalStore` de
+NgRx) sirve para **organizar** el estado compartido: es un servicio con más
+estructura. Pero también vive en memoria, así que **por sí solo tampoco
+persiste**. La forma habitual es combinarlo con una de las opciones de arriba:
+el estado vive en un servicio o store, y un `effect` lo copia al
+`localStorage` cada vez que cambia. Eso es lo que sigue en el curso.
+
 ### Errores comunes
 
 - Usar `<a href="/hero">` en lugar de `routerLink`: la página se recarga y se
@@ -2751,6 +2841,12 @@ campo usa `(input)` además de `(change)`.
 - Escribir conversiones o validaciones dentro de la plantilla
   (`valor === '' ? null : +valor`): se repiten en cada evento y no se pueden
   probar. Van en un método del componente, que reciba el texto del campo.
+- Guardar en un componente algo que debe sobrevivir a la navegación: el
+  componente se destruye al cambiar de página y se lleva sus signals.
+- Poner el servicio en el `providers` de un componente esperando compartirlo
+  entre páginas: cada componente crea su propia copia.
+- Creer que el estado de un servicio sobrevive a recargar la página: vive en
+  memoria, y la recarga lo borra.
 - Escribir `algo.set(...)` sobre un `input()`: no compila, los inputs son de
   sólo lectura. Usa un `output` (o `model()`).
 - Pasar el signal en lugar de su valor a un input (`[characters]="lista"` en
@@ -2768,7 +2864,10 @@ condición bastan `[class.x]` y `[style.x]`, sin `ngClass` ni `ngStyle`. Una
 lista ordenada es un `computed` sobre una copia, y lo que se escribe en un
 `<input>` se guarda en un signal con `(input)` o `(change)`. Al repartir una
 página en componentes, el padre pasa datos con `input()` (sólo lectura) y el
-hijo avisa con `output()`; cada componente es dueño de lo suyo.
+hijo avisa con `output()`; cada componente es dueño de lo suyo. Lo que debe
+sobrevivir a la navegación se guarda en un servicio `providedIn: 'root'`, que
+es único y no se destruye con las páginas; vive en memoria, así que una
+recarga lo borra.
 
 ### Preguntas de entrevista (senior)
 
@@ -2860,5 +2959,21 @@ y el dueño de la lista lo agrega con `update` y una lista nueva. Así el
 formulario se reutiliza con otra lista y la lista se muestra sin saber de dónde
 vienen los datos. Sólo conviene dejar el estado del formulario en el padre si el
 padre necesita verlo mientras se escribe.
+
+#### 8. ¿Por qué el estado de un servicio sobrevive a la navegación y el de un componente no? ¿Es persistencia?
+
+**Respuesta:**
+
+Porque tienen distinta vida. Al navegar, el enrutador destruye el componente de
+la página y con él sus propiedades y signals. Un servicio con
+`providedIn: 'root'` es un singleton del inyector raíz, que vive tanto como la
+aplicación, así que su estado sigue ahí cuando se crea la página siguiente. Si
+en cambio se declara en el `providers` de un componente, cada instancia del
+componente crea su propia copia y la destruye al irse, y no sirve para compartir.
+No es persistencia: es estado en memoria, y una recarga o cerrar la pestaña lo
+pierde. Para persistir de verdad hay que escribirlo en `localStorage`,
+`sessionStorage`, IndexedDB o un backend, normalmente con un `effect` que copia
+el estado cada vez que cambia. Un *signal store* ayuda a organizar ese estado
+compartido, pero tampoco persiste por sí solo.
 
 <!-- /study-guide:section:angular-a4-specific-topics -->
