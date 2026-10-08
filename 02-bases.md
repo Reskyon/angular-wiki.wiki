@@ -2576,8 +2576,8 @@ que se escribe en un signal:
 <input type="text" #nameInput [value]="characterName()"
        (change)="characterName.set(nameInput.value)"
        (input)="characterName.set(nameInput.value)">
-<input type="number" #powerLevelInput [value]="characterPowerLevel()"
-       (change)="characterPowerLevel.set(+powerLevelInput.value)">
+<input type="number" #powerLevelInput [value]="characterPowerLevel() ?? ''"
+       (change)="characterPowerLevel.set(powerLevelInput.value === '' ? null : +powerLevelInput.value)">
 ```
 
 - `#nameInput` es una **variable de plantilla**: una referencia al elemento.
@@ -2589,9 +2589,13 @@ que se escribe en un signal:
   usa los dos para que `{{ characterName() }}` se vea actualizado mientras se
   escribe.
 - `+powerLevelInput.value` convierte el texto en número (un `<input>` siempre
-  entrega texto). Ojo: un campo **vacío** da `0`, no `null`. Para que "vacío"
-  siga siendo vacío hace falta comprobarlo:
-  `powerLevelInput.value === '' ? null : +powerLevelInput.value`.
+  entrega texto). Ojo: un campo **vacío** da `0`, no `null`, y `0` es un poder
+  válido. Por eso se comprueba antes si el campo está vacío y, en ese caso, se
+  guarda `null`.
+- `[value]="characterPowerLevel() ?? ''"` muestra `null` como un campo vacío.
+- Esa conversión está escrita en la plantilla porque esta página es un solo
+  componente, pero **no es lo ideal**: la lógica se repite en cada evento y no
+  se puede probar. En `character-add` (más abajo) se hace de otra forma.
 
 ### Dividir una página en componentes: `input()` y `output()`
 
@@ -2700,11 +2704,33 @@ que están en `character-list-component.css`, y cualquier página que use
 `<dragonball-character-list>` las obtiene. Existe `::ng-deep` para forzar la
 entrada desde el padre, pero está marcado como obsoleto y aquí no hace falta.
 
-**Un detalle del formulario.** `character-add` usa `(input)` además de
-`(change)` en los dos campos, para que el título `Add: …` se actualice mientras
-se escribe. Y el campo del poder usa `+powerLevelInput.value`: un campo vacío da
-`0`, no `null`. Por eso la validación `powerLevel() === null` deja pasar un `0`,
-y el título necesita una comprobación extra (`!== 0`) para no mostrar `Power: 0`.
+**La conversión va en el componente, no en la plantilla.** Fíjate en cómo
+`character-add` maneja el campo del poder:
+
+```html
+<input type="number" #powerLevelInput [value]="powerLevel() ?? ''"
+       (change)="characterPowerLevelChanged(powerLevelInput.value)"
+       (input)="characterPowerLevelChanged(powerLevelInput.value)">
+```
+
+```ts
+characterPowerLevelChanged(value: string): void {
+  this.powerLevel.set(value === '' ? null : +value)
+}
+```
+
+La plantilla sólo pasa el **texto del campo, tal cual**; el método decide qué
+hacer con él: lo convierte en número y, si está vacío, guarda `null` (porque
+`+''` sería `0`, un poder real). Así la regla vive en un solo sitio, se escribe
+una vez aunque haya dos eventos (`input` y `change`) y se puede probar sin la
+plantilla. Una plantilla debería leer datos y llamar métodos; las conversiones y
+validaciones van en la clase.
+
+Con `null` bien guardado, la validación del botón es simple
+(`!this.name() || this.powerLevel() === null`), un `0` escrito a propósito sí
+cuenta, y el título puede mostrar `Power:` con un `@if (powerLevel() !== null)`
+sin comprobaciones extra. El título se actualiza mientras se escribe porque el
+campo usa `(input)` además de `(change)`.
 
 ### Errores comunes
 
@@ -2722,6 +2748,9 @@ y el título necesita una comprobación extra (`!== 0`) para no mostrar `Power: 
 - Ordenar con `sort()` el arreglo del signal, sin copiarlo.
 - Convertir con `+input.value` y no darse cuenta de que el vacío se vuelve
   `0`.
+- Escribir conversiones o validaciones dentro de la plantilla
+  (`valor === '' ? null : +valor`): se repiten en cada evento y no se pueden
+  probar. Van en un método del componente, que reciba el texto del campo.
 - Escribir `algo.set(...)` sobre un `input()`: no compila, los inputs son de
   sólo lectura. Usa un `output` (o `model()`).
 - Pasar el signal en lugar de su valor a un input (`[characters]="lista"` en
