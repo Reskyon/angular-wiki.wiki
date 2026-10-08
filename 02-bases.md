@@ -1930,6 +1930,13 @@ export const routes: Routes = [
         (m) => m.DragonballPageComponent,
       ),
   },
+  {
+    path: 'dragonball-super',
+    loadComponent: () =>
+      import('./pages/dragonball-super/dragonball-super-page.component').then(
+        (m) => m.DragonballSuperPageComponent,
+      ),
+  },
   { path: '**', redirectTo: '' },
 ]
 ```
@@ -1938,8 +1945,8 @@ Se usa `loadComponent` en lugar de `component`: el componente se descarga
 **sólo cuando alguien visita la ruta** (carga diferida, *lazy loading*). Al
 ejecutar `ng build`, cada página sale como un archivo aparte (el contador,
 de poco más de 1 kB) y no dentro del archivo principal. La ruta `/` muestra el
-contador, `/hero` el héroe (el ejemplo de abajo) y `/dragonball` la lista del
-Módulo A4. La última ruta, `'**'`, redirige a `/` lo que no existe.
+contador, `/hero` el héroe (el ejemplo de abajo) y `/dragonball` y
+`/dragonball-super` las listas del Módulo A4. La última ruta, `'**'`, redirige a `/` lo que no existe.
 
 **Estilos: Bootstrap y un poco de CSS global.** En lugar de escribir CSS en
 cada componente, el proyecto usa **Bootstrap**, una librería que ya trae
@@ -2372,11 +2379,13 @@ aplicarlo en todo el proyecto.
 Este módulo recorre temas sueltos que se necesitan para armar una aplicación
 de varias páginas: moverse entre páginas, repetir y mostrar elementos según una
 condición, y poner clases según el estado. Se va llenando a medida que avanza
-el curso; por ahora cubre la navegación y el nuevo control flow.
+el curso; por ahora cubre la navegación, el nuevo control flow y la
+comunicación entre componentes (`input()` y `output()`).
 
 El código sale de `02-bases/`: la barra de navegación en
-`src/app/components/shared/navbar/` y la página `dragonball` en
-`src/app/pages/dragonball/`.
+`src/app/components/shared/navbar/`, la página `dragonball` en
+`src/app/pages/dragonball/` y su versión repartida en componentes,
+`dragonball-super`, con los hijos en `src/app/components/dragonball/`.
 
 ### El problema que resuelve
 
@@ -2455,6 +2464,7 @@ export const routes: Routes = [
   { path: '', loadComponent: () => import('./pages/counter/counter-page.component').then((m) => m.CounterPageComponent) },
   { path: 'hero', loadComponent: () => import('./pages/hero/hero-page.component').then((m) => m.HeroPageComponent) },
   { path: 'dragonball', loadComponent: () => import('./pages/dragonball/dragonball-page.component').then((m) => m.DragonballPageComponent) },
+  { path: 'dragonball-super', loadComponent: () => import('./pages/dragonball-super/dragonball-super-page.component').then((m) => m.DragonballSuperPageComponent) },
   { path: '**', redirectTo: '' },
 ]
 ```
@@ -2583,6 +2593,119 @@ que se escribe en un signal:
   siga siendo vacío hace falta comprobarlo:
   `powerLevelInput.value === '' ? null : +powerLevelInput.value`.
 
+### Dividir una página en componentes: `input()` y `output()`
+
+La página `dragonball` hacía todo en un solo componente. `dragonball-super` es
+la misma página repartida en tres:
+
+```text
+DragonballSuperPageComponent    la lista de personajes y agregar a la lista
+├── CharacterAddComponent       el formulario: nombre, poder y el botón Add
+└── CharacterListComponent      sólo muestra la lista
+```
+
+La regla es que **cada componente es dueño de lo suyo**: quien tiene el dato lo
+guarda, y los demás lo reciben o avisan.
+
+**El padre le pasa datos al hijo: `input()`.**
+
+```ts
+export class CharacterListComponent {
+  characters = input.required<Character[]>()
+  listName = input<string>()
+}
+```
+
+```html
+<dragonball-character-list
+  listName="List of DBZ Characters"
+  [characters]="sortedCharacters()" />
+```
+
+- `input.required<T>()` es **obligatorio**: si el padre no lo manda, no compila.
+  `input<T>()` es **opcional**, y su valor es `undefined` si no lo mandan (por
+  eso su tipo es `T | undefined`).
+- Se lee como cualquier signal, con paréntesis: `characters()`.
+- Es de **sólo lectura**: el hijo no tiene `set`. Escribir `characters.set(...)`
+  sobre un input no compila.
+- En el padre, **sin corchetes** es un texto fijo (`listName="..."`) y **con
+  corchetes** es una expresión (`[characters]="sortedCharacters()"`). Se pasa
+  el **valor** (con paréntesis), no el signal.
+
+**El hijo le avisa al padre: `output()`.**
+
+```ts
+export class CharacterAddComponent {
+  name = signal('')
+  powerLevel = signal<number | null>(null)
+
+  newCharacter = output<Omit<Character, 'id'>>()
+
+  addCharacter(): void {
+    if (!this.name() || this.powerLevel() === null) {
+      return
+    }
+    this.newCharacter.emit({ name: this.name(), powerLevel: this.powerLevel() })
+    this.resetFields()
+  }
+}
+```
+
+```html
+<dragonball-character-add (newCharacter)="addCharacter($event)" />
+```
+
+```ts
+// en la página
+addCharacter(newCharacter: Omit<Character, 'id'>): void {
+  const updatedCharacter = { id: this.characters().length + 1, ...newCharacter }
+  this.characters.update((list) => [...list, updatedCharacter])
+}
+```
+
+- `output<T>()` declara un **evento propio** del componente y `emit(valor)` lo
+  dispara. En el padre se escucha con paréntesis, y `$event` es lo que se pasó
+  a `emit`.
+- `Omit<Character, 'id'>` es el tipo `Character` **sin** la propiedad `id`. El
+  hijo no sabe qué `id` toca; lo pone el padre, que es el que conoce la lista.
+- No le pongas a un `output` el nombre de un evento del navegador (`click`,
+  `input`, `change`): se presta a confusión.
+
+**Quién es dueño de qué:**
+
+| Dato o lógica                                                       | Dónde            | Por qué                                           |
+| ------------------------------------------------------------------- | ---------------- | ------------------------------------------------- |
+| Nombre y poder mientras se escriben, validar y vaciar el formulario | `character-add`  | Es asunto del formulario; el padre no lo necesita |
+| La lista, ordenarla, agregar con su `id`                            | La página        | Sólo ella conoce la lista                         |
+| Mostrar la lista                                                    | `character-list` | No guarda nada: sólo recibe                       |
+
+El recorrido de un personaje nuevo:
+
+```text
+El usuario escribe          → character-add guarda en sus signals (name, powerLevel)
+Pulsa Add                   → valida y emite newCharacter
+   └─ la página recibe $event → characters.update(...) y sortedCharacters se recalcula
+        └─ character-list recibe la lista nueva por su input y se redibuja
+```
+
+**Si el hijo necesita cambiar un dato del padre.** Un `input` no se puede
+cambiar desde el hijo. Hay dos caminos: un `output` por cada cambio (el padre
+hace el `set`) o `model()`, que es un input que el hijo **sí** puede cambiar y
+que se enlaza en los dos sentidos con `[(valor)]="signal"`. Aquí no hace falta,
+porque el formulario es del hijo y al padre sólo le llega el resultado.
+
+**Estilos de un hijo.** Los estilos de la página no llegan a la plantilla de
+sus hijos. Las clases `overpowered` y `weakling` se usan dentro de la lista, así
+que están en `character-list-component.css`, y cualquier página que use
+`<dragonball-character-list>` las obtiene. Existe `::ng-deep` para forzar la
+entrada desde el padre, pero está marcado como obsoleto y aquí no hace falta.
+
+**Un detalle del formulario.** `character-add` usa `(input)` además de
+`(change)` en los dos campos, para que el título `Add: …` se actualice mientras
+se escribe. Y el campo del poder usa `+powerLevelInput.value`: un campo vacío da
+`0`, no `null`. Por eso la validación `powerLevel() === null` deja pasar un `0`,
+y el título necesita una comprobación extra (`!== 0`) para no mostrar `Power: 0`.
+
 ### Errores comunes
 
 - Usar `<a href="/hero">` en lugar de `routerLink`: la página se recarga y se
@@ -2599,6 +2722,12 @@ que se escribe en un signal:
 - Ordenar con `sort()` el arreglo del signal, sin copiarlo.
 - Convertir con `+input.value` y no darse cuenta de que el vacío se vuelve
   `0`.
+- Escribir `algo.set(...)` sobre un `input()`: no compila, los inputs son de
+  sólo lectura. Usa un `output` (o `model()`).
+- Pasar el signal en lugar de su valor a un input (`[characters]="lista"` en
+  vez de `[characters]="lista()"`): el tipo no coincide.
+- Esperar que el CSS de la página llegue a la plantilla de un componente hijo:
+  las clases que usa el hijo van en el CSS del hijo.
 
 ### Resumen
 
@@ -2608,7 +2737,9 @@ Home necesita `exact: true`. La ruta `'**'` al final redirige lo que no existe.
 condición y `@let` evita repetir una expresión. Para clases y estilos según una
 condición bastan `[class.x]` y `[style.x]`, sin `ngClass` ni `ngStyle`. Una
 lista ordenada es un `computed` sobre una copia, y lo que se escribe en un
-`<input>` se guarda en un signal con `(input)` o `(change)`.
+`<input>` se guarda en un signal con `(input)` o `(change)`. Al repartir una
+página en componentes, el padre pasa datos con `input()` (sólo lectura) y el
+hijo avisa con `output()`; cada componente es dueño de lo suyo.
 
 ### Preguntas de entrevista (senior)
 
@@ -2671,5 +2802,34 @@ lista nueva con `update` (`[...actual, nuevo]`); un `push` cambiaría el arreglo
 por dentro y el signal no se enteraría. La plantilla recorre el `computed`, y
 al agregar un elemento el `computed` se recalcula solo y el elemento aparece en
 su lugar, sin código extra de sincronización.
+
+#### 6. ¿Cómo se comunican un componente padre y uno hijo en Angular actual?
+
+**Respuesta:**
+
+Los datos **bajan** con `input()` y los avisos **suben** con `output()`. Un
+`input` es un signal de sólo lectura: el hijo lo lee (`valor()`) pero no lo
+cambia. Puede ser obligatorio (`input.required`) u opcional. Un `output` declara
+un evento propio; el hijo lo dispara con `emit(valor)` y el padre lo escucha con
+`(evento)="manejar($event)"`. Cuando el hijo necesita editar un dato del padre
+hay dos caminos: un `output` por cada cambio, donde el padre hace el `set`, o
+`model()`, un input que el hijo también puede cambiar y que se enlaza en los dos
+sentidos con `[(valor)]`. Con esto el dato siempre tiene un solo dueño y el flujo
+es fácil de seguir.
+
+#### 7. Al separar una página en componentes, ¿dónde va la lógica de "agregar un elemento"?
+
+**Respuesta:**
+
+Se reparte según quién es dueño de cada cosa. La parte del **formulario** (leer
+lo que escribe el usuario, validar y vaciar los campos) va en el componente del
+formulario, con sus propios signals; el padre no necesita ver cada tecla. La
+parte de la **lista** (agregar, ordenar, asignar el `id`) va en quien guarda la
+lista: la página, o un servicio si la comparten varias páginas. El formulario
+emite un solo evento con el elemento listo, sin el `id` (`Omit<Character, 'id'>`),
+y el dueño de la lista lo agrega con `update` y una lista nueva. Así el
+formulario se reutiliza con otra lista y la lista se muestra sin saber de dónde
+vienen los datos. Sólo conviene dejar el estado del formulario en el padre si el
+padre necesita verlo mientras se escribe.
 
 <!-- /study-guide:section:angular-a4-specific-topics -->

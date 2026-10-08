@@ -86,4 +86,4 @@ angular-ufh/
 | A1    | Angular: framework y bloques fundamentales | Reconocer cada pieza de Angular y su forma actual                 |
 | A2    | Crear un proyecto con `ng new`             | Crear un proyecto y entender `angular.json` y los `tsconfig`      |
 | A3    | Estructura de carpetas por defecto         | Saber qué hay en cada carpeta, y estilos globales y de componente |
-| A4    | Temas puntuales                            | Navegar entre páginas, usar `@for`/`@if` y clases condicionales   |
+| A4    | Temas puntuales                            | Navegar entre páginas, `@for`/`@if`, `input()` y `output()`       |
