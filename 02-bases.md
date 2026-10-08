@@ -2380,7 +2380,8 @@ Este módulo recorre temas sueltos que se necesitan para armar una aplicación
 de varias páginas: moverse entre páginas, repetir y mostrar elementos según una
 condición, y poner clases según el estado. Se va llenando a medida que avanza
 el curso; por ahora cubre la navegación, el nuevo control flow, la
-comunicación entre componentes (`input()` y `output()`) y los servicios.
+comunicación entre componentes (`input()` y `output()`), los servicios y los
+efectos con `localStorage`.
 
 El código sale de `02-bases/`: la barra de navegación en
 `src/app/components/shared/navbar/`, la página `dragonball` en
@@ -2802,7 +2803,7 @@ componente y se reinicia al volver; `/dragonball-super` la guarda en el servicio
 y se conserva. Un servicio en `providers` de un componente **no** sirve para
 compartir: cada componente recibe su propia copia, que se destruye con él.
 
-**Ojo: esto no es persistencia.** El servicio guarda el estado **en memoria**.
+**Ojo: así todavía no es persistencia.** El servicio guarda el estado **en memoria**.
 Si recargas la página (F5) o cierras la pestaña, la aplicación arranca de cero y
 la lista vuelve a Goku y Vegeta. Lo más exacto es decir *"estado compartido que
 dura mientras la aplicación esté abierta"*. Para que sobreviva a una recarga hay
@@ -2820,7 +2821,125 @@ NgRx) sirve para **organizar** el estado compartido: es un servicio con más
 estructura. Pero también vive en memoria, así que **por sí solo tampoco
 persiste**. La forma habitual es combinarlo con una de las opciones de arriba:
 el estado vive en un servicio o store, y un `effect` lo copia al
-`localStorage` cada vez que cambia. Eso es lo que sigue en el curso.
+`localStorage` cada vez que cambia. Eso es lo que se hace a continuación.
+
+### Efectos y `localStorage`: persistir de verdad
+
+**Qué es un efecto secundario.** Una función normal recibe datos y devuelve un
+resultado. Un **efecto secundario** (*side effect*) es cuando, además, hace algo
+**fuera de sí misma**, en el mundo exterior: escribir en `localStorage`, mostrar
+algo en la consola, pedir datos a un servidor, tocar el DOM a mano.
+
+**`effect()`** es la herramienta de Angular para eso: una función que **se
+ejecuta sola cada vez que cambia algún signal que lee**.
+
+```ts
+effect(() => {
+  localStorage.setItem('characters', JSON.stringify(this.characters()))
+})
+```
+
+Como lee `this.characters()`, Angular la vuelve a ejecutar cada vez que esa lista
+cambia. No hay que llamarla a mano.
+
+**`computed` o `effect`.** Se parecen, pero sirven para cosas distintas:
+
+| Quieres...                             | Usa        | Ejemplo                                         |
+| -------------------------------------- | ---------- | ----------------------------------------------- |
+| Un **valor** que sale de otros signals | `computed` | `total = computed(() => precio() * cantidad())` |
+| Una **acción** cuando algo cambia      | `effect`   | Guardar el `total` en `localStorage`            |
+
+`computed` es **puro**: calcula y devuelve, sin tocar nada de afuera, y se lee
+como un signal. `effect` no devuelve nada: hace algo. Si te descubres usando un
+`effect` para calcular un valor, lo que querías era un `computed`.
+
+**El servicio con persistencia.** Así queda `DragonballService`:
+
+```ts
+const loadFromLocalStorage = (): Character[] => {
+  const characters: string | null = localStorage.getItem('characters')
+  return characters
+    ? JSON.parse(characters)
+    : [
+        { id: 1, name: 'Goku', powerLevel: 9001 },
+        { id: 2, name: 'Vegeta', powerLevel: 8500 },
+      ]
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class DragonballService {
+  characters: WritableSignal<Character[]> = signal<Character[]>(loadFromLocalStorage())
+
+  addCharacter(newCharacter: Omit<Character, 'id'>): void {
+    const updatedCharacter = { id: this.characters().length + 1, ...newCharacter }
+    this.characters.update((list) => [...list, updatedCharacter])
+  }
+
+  saveToLocalStorage = effect(() => {
+    localStorage.setItem('characters', JSON.stringify(this.characters()))
+  })
+}
+```
+
+Son dos mitades que se complementan:
+
+```text
+Al arrancar        → loadFromLocalStorage() lee lo guardado (o usa la lista inicial)
+Cada vez que cambia → el effect guarda la lista completa en localStorage
+```
+
+- **Lo guardado vuelve tras recargar.** Si agregas un personaje y recargas la
+  página (F5), el servicio nace de nuevo, lee el `localStorage` y la lista sigue
+  ahí, con Gohan incluido.
+- **El efecto corre una vez al crearse.** Por eso la lista inicial se escribe en
+  `localStorage` aunque nadie haya agregado nada. Después corre con cada cambio.
+- **Sólo reacciona a lo que lee.** Si dentro del efecto no se lee un signal, sus
+  cambios no lo disparan.
+- **Se limpia solo.** Un efecto creado dentro de un servicio o componente se
+  detiene cuando su dueño se destruye. El servicio es de la raíz, así que vive
+  mientras viva la aplicación.
+- **Un efecto, una responsabilidad.** Este sólo guarda. Los `console.log` que
+  puedas poner dentro sirven para ver cuándo corre, pero en una aplicación real
+  se quitan.
+
+**Cómo funciona `localStorage`:**
+
+| Detalle                           | Qué significa                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------ |
+| Sólo guarda texto                 | Por eso se usa `JSON.stringify` al guardar y `JSON.parse` al leer                          |
+| Es **síncrono** y de poco espacio | Sirve para cosas pequeñas, no para grandes cantidades de datos                             |
+| Es del navegador y del sitio      | Cada navegador y cada dirección tiene el suyo: no viaja entre dispositivos                 |
+| **No es seguro**                  | Cualquier script de la página o cualquiera con las herramientas del navegador puede leerlo |
+
+**Nunca guardes contraseñas ni datos personales sensibles en `localStorage`.**
+
+**Un riesgo: datos dañados.** El texto guardado puede estar roto o alguien pudo
+editarlo. Si `JSON.parse` recibe algo inválido, lanza un error **al crear el
+servicio**, y la parte de la aplicación que lo usa deja de funcionar. En una
+aplicación real conviene leerlo con un `try/catch` y volver a la lista inicial:
+
+```ts
+const loadFromLocalStorage = (): Character[] => {
+  try {
+    const characters = localStorage.getItem('characters')
+    if (characters) {
+      return JSON.parse(characters)
+    }
+  } catch {
+    // datos dañados: se ignoran y se usa la lista inicial
+  }
+  return [
+    { id: 1, name: 'Goku', powerLevel: 9001 },
+    { id: 2, name: 'Vegeta', powerLevel: 8500 },
+  ]
+}
+```
+
+Y con *SSR* (el servidor arma la página) `localStorage` es del navegador y no
+siempre está disponible en el servidor, así que habría que protegerlo; en esta
+aplicación, que es una SPA, no hace falta.
 
 ### Errores comunes
 
@@ -2846,7 +2965,12 @@ el estado vive en un servicio o store, y un `effect` lo copia al
 - Poner el servicio en el `providers` de un componente esperando compartirlo
   entre páginas: cada componente crea su propia copia.
 - Creer que el estado de un servicio sobrevive a recargar la página: vive en
-  memoria, y la recarga lo borra.
+  memoria, y la recarga lo borra, a menos que se guarde aparte.
+- Usar un `effect` para calcular un valor: eso es un `computed`. El `effect` es
+  para acciones (guardar, avisar, registrar).
+- Guardar contraseñas o datos sensibles en `localStorage`: cualquiera con acceso
+  al navegador puede leerlos.
+- Hacer `JSON.parse` de lo guardado sin proteger el caso de datos dañados.
 - Escribir `algo.set(...)` sobre un `input()`: no compila, los inputs son de
   sólo lectura. Usa un `output` (o `model()`).
 - Pasar el signal en lugar de su valor a un input (`[characters]="lista"` en
@@ -2866,8 +2990,10 @@ lista ordenada es un `computed` sobre una copia, y lo que se escribe en un
 página en componentes, el padre pasa datos con `input()` (sólo lectura) y el
 hijo avisa con `output()`; cada componente es dueño de lo suyo. Lo que debe
 sobrevivir a la navegación se guarda en un servicio `providedIn: 'root'`, que
-es único y no se destruye con las páginas; vive en memoria, así que una
-recarga lo borra.
+es único y no se destruye con las páginas. Vive en memoria, así que una
+recarga lo borra; para persistirlo, un `effect` (una acción que corre cuando
+cambia un signal que lee) lo guarda en `localStorage`, y el servicio lo lee al
+arrancar.
 
 ### Preguntas de entrevista (senior)
 
@@ -2975,5 +3101,22 @@ pierde. Para persistir de verdad hay que escribirlo en `localStorage`,
 `sessionStorage`, IndexedDB o un backend, normalmente con un `effect` que copia
 el estado cada vez que cambia. Un *signal store* ayuda a organizar ese estado
 compartido, pero tampoco persiste por sí solo.
+
+#### 9. ¿Qué es un efecto secundario y cuándo usas `effect()` en lugar de `computed()`?
+
+**Respuesta:**
+
+Un efecto secundario es una acción que sale de la función y toca algo externo:
+escribir en `localStorage`, registrar en consola, llamar a un servidor o tocar el
+DOM. `effect()` ejecuta una función cada vez que cambia algún signal que lee
+(corre una vez al crearse y después con cada cambio), y se limpia solo cuando su
+dueño se destruye. `computed()` sirve para **calcular un valor** derivado: es
+puro, devuelve un signal y no debe tocar nada de afuera. La regla es: si
+necesitas un valor, `computed`; si necesitas una acción, `effect`. Usar un
+`effect` para derivar un valor obliga a escribirlo en otro signal y a mantener
+ambos sincronizados, que es justo lo que `computed` evita. Para persistir, un
+`effect` en el servicio que guarda el estado en `localStorage` (con
+`JSON.stringify`) y un valor inicial que lo lee al arrancar (con `JSON.parse` y
+un `try/catch`), sin guardar nunca datos sensibles.
 
 <!-- /study-guide:section:angular-a4-specific-topics -->
