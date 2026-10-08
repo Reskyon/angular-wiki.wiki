@@ -2915,8 +2915,12 @@ Cada vez que cambia → el effect guarda la lista completa en localStorage
 
 **Nunca guardes contraseñas ni datos personales sensibles en `localStorage`.**
 
-**Un riesgo: datos dañados.** El texto guardado puede estar roto o alguien pudo
-editarlo, y el servicio de arriba no se protege. Hay dos casos:
+**Un riesgo: datos dañados o manipulados.** Lo que se lee del `localStorage` es
+**información que no controlas**: puede estar rota (un error, una versión
+anterior de la aplicación que guardaba otra forma) o puede haber sido
+**modificada a propósito**, porque cualquiera con las herramientas del navegador
+puede editarla. El servicio de arriba no se protege. Dos ejemplos de lo que
+podría llegar:
 
 - **Texto roto** (por ejemplo `{roto`). `JSON.parse` lanza un error **al crear el
   servicio**, y la parte de la aplicación que lo usa deja de funcionar. El texto
@@ -2925,16 +2929,34 @@ editarlo, y el servicio de arriba no se protege. Hay dos casos:
   falla, pero el error aparece después, cuando la página intenta recorrer o
   copiar algo que no es una lista.
 
-En una aplicación real conviene leerlo con un `try/catch`, comprobar que lo leído
-es una lista y, si algo falla, volver a la lista inicial:
+Son **sólo ejemplos**. Lo importante es la regla: **normalmente se valida todo lo
+que viene del `localStorage` antes de usarlo**, y no sólo que no esté roto.
+También que tenga la forma esperada (una lista, y que cada personaje tenga `id`
+numérico, `name` de texto y `powerLevel` numérico o `null`) y, si hace falta,
+valores razonables. Un texto que se puede leer sin error puede seguir siendo
+inválido o haber sido manipulado.
+
+En una aplicación real conviene leerlo con un `try/catch`, comprobar la forma de
+lo leído y, si algo falla, volver a la lista inicial:
 
 ```ts
+const isCharacter = (value: unknown): value is Character => {
+  const c = value as Character
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof c.id === 'number' &&
+    typeof c.name === 'string' &&
+    (c.powerLevel === null || typeof c.powerLevel === 'number')
+  )
+}
+
 const loadFromLocalStorage = (): Character[] => {
   try {
     const characters = localStorage.getItem('characters')
     if (characters) {
       const parsed = JSON.parse(characters)
-      if (Array.isArray(parsed)) {
+      if (Array.isArray(parsed) && parsed.every(isCharacter)) {
         return parsed
       }
     }
@@ -2948,11 +2970,14 @@ const loadFromLocalStorage = (): Character[] => {
 }
 ```
 
-Así, un texto roto o con otra forma termina en la lista inicial, y el `effect`
-la guarda encima la primera vez que corre, dejando datos buenos en el
-`localStorage`. Comprobar que es una lista con `Array.isArray` revisa la
-**forma general**; no garantiza que cada personaje tenga `name` y `powerLevel`.
-Para eso haría falta validar cada elemento.
+Así, un texto roto, una forma distinta o un personaje a medias terminan en la
+lista inicial, y el `effect` la guarda encima la primera vez que corre,
+dejando datos buenos en el `localStorage`.
+
+**Validar aquí no es seguridad.** Esta validación protege a la aplicación de
+romperse con datos raros; no impide que el usuario modifique **sus propios**
+datos, porque están en su navegador. Si un dato importa de verdad (precios,
+permisos, saldos), la verificación definitiva se hace en el servidor.
 
 Y con *SSR* (el servidor arma la página) `localStorage` es del navegador y no
 siempre está disponible en el servidor, así que habría que protegerlo; en esta
@@ -2987,8 +3012,9 @@ aplicación, que es una SPA, no hace falta.
   para acciones (guardar, avisar, registrar).
 - Guardar contraseñas o datos sensibles en `localStorage`: cualquiera con acceso
   al navegador puede leerlos.
-- Hacer `JSON.parse` de lo guardado sin proteger el caso de datos dañados (texto
-  roto o algo que no es una lista).
+- Confiar en lo que viene del `localStorage` sin validarlo: puede estar roto o
+  haber sido manipulado. Hay que protegerse del texto roto y comprobar que tiene
+  la forma esperada.
 - Escribir `algo.set(...)` sobre un `input()`: no compila, los inputs son de
   sólo lectura. Usa un `output` (o `model()`).
 - Pasar el signal en lugar de su valor a un input (`[characters]="lista"` en
