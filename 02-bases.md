@@ -1906,9 +1906,9 @@ Clic en "+1"
 ```
 
 **Cómo llega a la pantalla.** El componente no se escribe en ningún HTML:
-la ruta de la raíz lo muestra, y `app.html` sólo tiene el `<router-outlet />`
-(dentro de un `<section class="mx-5 mt-2">`, que le da margen a todas las
-páginas).
+la ruta de la raíz lo muestra. `app.html` tiene la barra de navegación
+(`<app-navbar>`, se explica en el Módulo A4) y, debajo, un `<section>` con el
+`<router-outlet />`.
 
 ```ts
 // app.routes.ts
@@ -1921,8 +1921,16 @@ export const routes: Routes = [
   {
     path: 'hero',
     loadComponent: () =>
-      import('./pages/hero/hero.component').then((m) => m.HeroComponent),
+      import('./pages/hero/hero-page.component').then((m) => m.HeroPageComponent),
   },
+  {
+    path: 'dragonball',
+    loadComponent: () =>
+      import('./pages/dragonball/dragonball-page.component').then(
+        (m) => m.DragonballPageComponent,
+      ),
+  },
+  { path: '**', redirectTo: '' },
 ]
 ```
 
@@ -1930,7 +1938,8 @@ Se usa `loadComponent` en lugar de `component`: el componente se descarga
 **sólo cuando alguien visita la ruta** (carga diferida, *lazy loading*). Al
 ejecutar `ng build`, cada página sale como un archivo aparte (el contador,
 de poco más de 1 kB) y no dentro del archivo principal. La ruta `/` muestra el
-contador y `/hero` el héroe (el ejemplo de abajo).
+contador, `/hero` el héroe (el ejemplo de abajo) y `/dragonball` la lista del
+Módulo A4. La última ruta, `'**'`, redirige a `/` lo que no existe.
 
 **Estilos: Bootstrap y un poco de CSS global.** En lugar de escribir CSS en
 cada componente, el proyecto usa **Bootstrap**, una librería que ya trae
@@ -1963,7 +1972,7 @@ un poco distinto de cada parte:
   imports: [UpperCasePipe],
   // ...
 })
-export class HeroComponent {
+export class HeroPageComponent {
   private readonly initialName: string = 'Geralt of Rivia'
   private readonly initialAge: number = 120
   private readonly otherName: string = 'Ciri'
@@ -2087,11 +2096,11 @@ this.counterSignal.update((current) => current + 1)        // calcularlo desde e
 <p>{{ counterSignal() }}</p>   <!-- leer: con paréntesis -->
 ```
 
-| Operación | Código                                   | Qué hace                                                  |
-| --------- | ---------------------------------------- | --------------------------------------------------------- |
-| Leer      | `counterSignal()`                        | Devuelve el valor actual. Un signal es una **función**    |
-| Escribir  | `counterSignal.set(5)`                   | Pone directamente un valor nuevo                          |
-| Calcular  | `counterSignal.update(c => c + 1)`       | Recibe el valor actual y devuelve el nuevo                |
+| Operación | Código                             | Qué hace                                               |
+| --------- | ---------------------------------- | ------------------------------------------------------ |
+| Leer      | `counterSignal()`                  | Devuelve el valor actual. Un signal es una **función** |
+| Escribir  | `counterSignal.set(5)`             | Pone directamente un valor nuevo                       |
+| Calcular  | `counterSignal.update(c => c + 1)` | Recibe el valor actual y devuelve el nuevo             |
 
 - **`set` o `update`.** Usa `set` cuando ya sabes el valor nuevo (`reset`
   vuelve a 1). Usa `update` cuando el valor nuevo **depende del anterior**
@@ -2125,10 +2134,10 @@ total = computed(() => this.price() * this.quantity())   // sale de los dos
 Si `quantity` pasa a 3, `total` pasa solo a 30; con 4, a 40. Nadie lo
 actualiza a mano.
 
-| El valor...                                                  | Usa         | Ejemplos                                                 |
-| ------------------------------------------------------------ | ----------- | -------------------------------------------------------- |
-| Lo cambia el usuario, el servidor o un evento                | `signal`    | cantidad, texto de un campo, si un menú está abierto     |
-| Se puede **calcular** a partir de otros signals              | `computed`  | total, nombre en mayúsculas, "¿hay elementos?", filtrar  |
+| El valor...                                     | Usa        | Ejemplos                                                |
+| ----------------------------------------------- | ---------- | ------------------------------------------------------- |
+| Lo cambia el usuario, el servidor o un evento   | `signal`   | cantidad, texto de un campo, si un menú está abierto    |
+| Se puede **calcular** a partir de otros signals | `computed` | total, nombre en mayúsculas, "¿hay elementos?", filtrar |
 
 El error típico es guardar en un `signal` algo que se puede calcular:
 
@@ -2168,13 +2177,13 @@ add(item: string): void {
 }
 ```
 
-| Situación                                             | Usa      | Ejemplo                               |
-| ----------------------------------------------------- | -------- | ------------------------------------- |
-| El valor viene de fuera o es fijo                     | `set`    | `name.set('Ciri')`, `quantity.set(1)` |
-| Volver al valor inicial                               | `set`    | `reset()`                             |
-| Sumar, restar, contar                                 | `update` | `quantity.update(q => q + 1)`         |
-| Cambiar de verdadero a falso y al revés               | `update` | `isOpen.update(open => !open)`        |
-| Agregar o quitar de una lista                         | `update` | `items.update(list => [...list, x])`  |
+| Situación                               | Usa      | Ejemplo                               |
+| --------------------------------------- | -------- | ------------------------------------- |
+| El valor viene de fuera o es fijo       | `set`    | `name.set('Ciri')`, `quantity.set(1)` |
+| Volver al valor inicial                 | `set`    | `reset()`                             |
+| Sumar, restar, contar                   | `update` | `quantity.update(q => q + 1)`         |
+| Cambiar de verdadero a falso y al revés | `update` | `isOpen.update(open => !open)`        |
+| Agregar o quitar de una lista           | `update` | `items.update(list => [...list, x])`  |
 
 - **`set(this.quantity() + 1)` también funciona.** Da el mismo resultado que
   `update`. Se prefiere `update` porque dice con claridad "el nuevo valor sale
@@ -2203,12 +2212,12 @@ programador hiciera nada, pero tenía costos:
 **Ahora: *zoneless* (sin zonas).** No hay `zone.js`. Angular no vigila el
 navegador: **redibuja cuando alguien le avisa**. Y le avisan cuatro cosas:
 
-| Qué ocurre                                          | Ejemplo                               |
-| --------------------------------------------------- | ------------------------------------- |
-| Cambia un signal que la plantilla lee               | `counterSignal.update(...)`           |
-| Se dispara un evento escrito en la plantilla        | `(click)="incrementBy()"`             |
-| Llega un valor nuevo por el pipe `async`            | `{{ datos$ \| async }}`               |
-| Pides el redibujado a mano                          | `ChangeDetectorRef.markForCheck()`    |
+| Qué ocurre                                   | Ejemplo                            |
+| -------------------------------------------- | ---------------------------------- |
+| Cambia un signal que la plantilla lee        | `counterSignal.update(...)`        |
+| Se dispara un evento escrito en la plantilla | `(click)="incrementBy()"`          |
+| Llega un valor nuevo por el pipe `async`     | `{{ datos$ \| async }}`            |
+| Pides el redibujado a mano                   | `ChangeDetectorRef.markForCheck()` |
 
 Eso explica lo que se ve en el contador. `counter` se actualiza con un clic
 porque el **evento** avisó, aunque sea una propiedad normal. En cambio, el
@@ -2354,3 +2363,313 @@ coherencia: elegir un criterio, por ejemplo "inline si cabe en pantalla", y
 aplicarlo en todo el proyecto.
 
 <!-- /study-guide:section:angular-a3-folder-structure -->
+
+---
+
+<!-- study-guide:section:angular-a4-specific-topics -->
+## Módulo A4: Temas puntuales
+
+Este módulo recorre temas sueltos que se necesitan para armar una aplicación
+de varias páginas: moverse entre páginas, repetir y mostrar elementos según una
+condición, y poner clases según el estado. Se va llenando a medida que avanza
+el curso; por ahora cubre la navegación y el nuevo control flow.
+
+El código sale de `02-bases/`: la barra de navegación en
+`src/app/components/shared/navbar/` y la página `dragonball` en
+`src/app/pages/dragonball/`.
+
+### El problema que resuelve
+
+Una aplicación de una sola página (SPA) tiene varias "páginas", pero el
+navegador nunca recarga: Angular cambia lo que hay dentro de `<router-outlet />`.
+Hace falta una forma de **ir de una página a otra sin recargar** y de **marcar
+en qué página estás**. Y dentro de cada página, hace falta repetir una lista y
+mostrar u ocultar cosas según los datos.
+
+### RouterLink: enlaces que no recargan
+
+Un enlace normal (`<a href="/hero">`) hace que el navegador pida la página otra
+vez y la aplicación arranque de cero. `routerLink` hace lo mismo para el
+usuario, pero **le dice a Angular que cambie la ruta**, sin recargar:
+
+```html
+<a [routerLink]="['hero']">Hero</a>
+```
+
+- `['hero']` es una lista porque la dirección se puede armar por partes:
+  `['heroes', id]` da `/heroes/5`. Para una dirección fija también sirve
+  `routerLink="hero"`.
+- El componente tiene que **importar** `RouterLink`, porque los componentes
+  *standalone* no ven nada que no importen:
+
+```ts
+@Component({
+  imports: [RouterLink, RouterLinkActive],
+  selector: 'app-navbar',
+  templateUrl: './navbar.component.html',
+})
+export class NavbarComponent {}
+```
+
+- **No hace falta escribir `href`.** Angular lo pone solo en la etiqueta `<a>`
+  (por ejemplo `href="/hero"`), así que el clic derecho y "abrir en una pestaña
+  nueva" siguen funcionando. Si escribes un `href` a mano, Angular lo
+  sobrescribe.
+
+### RouterLinkActive: marcar la página actual
+
+`routerLinkActive` agrega una clase al enlace **cuando su ruta es la actual**.
+Con esa clase se cambia el aspecto:
+
+```html
+<a [routerLink]="['']" routerLinkActive="active"
+   [routerLinkActiveOptions]="{ exact: true }">Home</a>
+<a [routerLink]="['hero']" routerLinkActive="active"
+   [routerLinkActiveOptions]="{ exact: true }">Hero</a>
+```
+
+```css
+nav a.active {
+  color: red;
+}
+```
+
+**Por qué `exact: true`.** Sin esa opción, Angular marca el enlace si la
+dirección **empieza** con la suya. La dirección de Home es `''`, y todas las
+direcciones empiezan con `''`. Resultado: estando en `/hero`, Home y Hero
+quedan marcados a la vez. Con `exact: true` se exige que la dirección sea
+exactamente esa.
+
+| Estás en | Home sin `exact` | Home con `exact` | Hero |
+| -------- | ---------------- | ---------------- | ---- |
+| `/`      | marcado          | marcado          | no   |
+| `/hero`  | **marcado**      | no               | sí   |
+
+### Rutas que no existen: `**`
+
+La última ruta de la lista, `'**'`, atrapa cualquier dirección que no coincidió
+con ninguna. En lugar de mostrar una página, puede **redirigir**:
+
+```ts
+export const routes: Routes = [
+  { path: '', loadComponent: () => import('./pages/counter/counter-page.component').then((m) => m.CounterPageComponent) },
+  { path: 'hero', loadComponent: () => import('./pages/hero/hero-page.component').then((m) => m.HeroPageComponent) },
+  { path: 'dragonball', loadComponent: () => import('./pages/dragonball/dragonball-page.component').then((m) => m.DragonballPageComponent) },
+  { path: '**', redirectTo: '' },
+]
+```
+
+Si alguien escribe `/algo-que-no-existe`, termina en `/`. Va **al final**,
+porque el enrutador usa la primera ruta que coincide (ver el recorrido en el
+Módulo A3).
+
+### El nuevo control flow: `@for`, `@if` y `@let`
+
+Las plantillas ahora tienen bloques propios, escritos con `@` y llaves. Se
+usan para repetir y para mostrar según una condición (los *legacy* `*ngFor` y
+`*ngIf` están en el Módulo A1).
+
+```html
+<ul>
+  @for (character of sortedCharacters(); track character.id; let idx = $index) {
+    @let isOverpowered = character.powerLevel !== null && character.powerLevel > 9000;
+
+    <li>
+      {{ idx + 1 }} - <strong>{{ character.name }}</strong>
+      @if (isOverpowered) {
+        <strong class="overpowered-text">Is Over 9000!</strong>
+      }
+    </li>
+  }
+</ul>
+```
+
+| Pieza                        | Qué hace                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `@for (x of lista; ...) { }` | Repite el bloque una vez por elemento                                       |
+| `track character.id`         | **Obligatorio.** Dice qué identifica a cada elemento (ver abajo)            |
+| `let idx = $index`           | Guarda la posición (0, 1, 2…) en una variable. Por eso se muestra `idx + 1` |
+| `@let nombre = expresión;`   | Declara una variable local y evita repetir la misma expresión               |
+| `@if (condición) { }`        | Muestra el bloque sólo si la condición es verdadera                         |
+
+**`track`: para que Angular no dibuje todo de nuevo.** Cuando la lista cambia,
+Angular necesita saber qué elemento es cuál. Con `track character.id`, si se
+agrega un personaje, Angular **reutiliza** los elementos que ya estaban en
+pantalla y sólo crea el nuevo. Sin una identidad, tendría que tirar todo y
+dibujarlo otra vez. El valor de `track` debe ser único por elemento: un `id`,
+no la posición.
+
+**`@let`: no repetir la condición.** `isOverpowered` se calcula una vez por
+personaje y se usa dos veces (en el `@if` y, si quieres, en una clase). Es
+una variable de la **plantilla**: no existe en la clase y no se puede usar
+fuera del bloque donde se declara (aquí, dentro del `@for`).
+
+### Clases según una condición: alternativas a `ngClass`
+
+Para poner una clase **sólo cuando se cumple algo**, no hace falta `ngClass`.
+El enlace de clase (*class binding*) lo hace directo:
+
+```html
+<li [class.overpowered]="isOverpowered" [class.weakling]="isYamcha">
+```
+
+- `[class.overpowered]="isOverpowered"` pone la clase `overpowered` si
+  `isOverpowered` es verdadero, y la quita si es falso. Las demás clases del
+  elemento no se tocan.
+- Para varias clases a la vez, también se puede pasar un objeto:
+  `[class]="{ big: on, bold: !on }"`.
+- Lo mismo para estilos sueltos, en lugar de `ngStyle`: `[style.color]="'red'"`
+  o con unidad, `[style.width.px]="50"`.
+
+| Quieres                                 | Con                          |
+| --------------------------------------- | ---------------------------- |
+| Una clase según una condición           | `[class.nombre]="condición"` |
+| Varias clases según condiciones         | `[class]="{ a: x, b: y }"`   |
+| Un estilo con un valor                  | `[style.color]="valor"`      |
+| Un estilo con unidad (`px`, `%`, `rem`) | `[style.width.px]="50"`      |
+
+Estos enlaces **no necesitan importar nada**: vienen con Angular. `ngClass` y
+`ngStyle` siguen existiendo, pero hay que importarlos desde `@angular/common`,
+y para estos casos no aportan nada.
+
+### Una lista que se ordena sola
+
+La página `dragonball` junta lo anterior con lo de signals (Módulo A3):
+
+```ts
+characters: WritableSignal<Character[]> = signal<Character[]>([ /* ... */ ])
+
+sortedCharacters: Signal<Character[]> = computed(() =>
+  [...this.characters()].sort((a, b) => (b.powerLevel ?? 0) - (a.powerLevel ?? 0)),
+)
+
+addCharacter(): void {
+  // ...
+  this.characters.update((current) => [...current, newCharacter])
+  this.resetFields()
+}
+```
+
+- La plantilla recorre `sortedCharacters()`, **no** `characters()`: la lista
+  ordenada es un `computed`, así que se recalcula sola cuando se agrega un
+  personaje y el nuevo aparece en su lugar.
+- `sort` modifica el arreglo que recibe; por eso se ordena una **copia**
+  (`[...this.characters()]`) y no el original.
+- Para agregar se crea una lista nueva con `update`; un `push` no avisaría.
+- `powerLevel` puede ser `null` (campo vacío). El `?? 0` dice "si es `null`,
+  cuéntalo como 0" para poder comparar.
+
+**Leer lo que escribe el usuario, sin formularios.** Cada `<input>` guarda lo
+que se escribe en un signal:
+
+```html
+<input type="text" #nameInput [value]="characterName()"
+       (change)="characterName.set(nameInput.value)"
+       (input)="characterName.set(nameInput.value)">
+<input type="number" #powerLevelInput [value]="characterPowerLevel()"
+       (change)="characterPowerLevel.set(+powerLevelInput.value)">
+```
+
+- `#nameInput` es una **variable de plantilla**: una referencia al elemento.
+  `nameInput.value` es el texto que tiene en ese momento.
+- `[value]="characterName()"` hace que el campo **muestre** el signal. Por eso
+  al hacer `characterName.set('')` el campo se vacía.
+- **`input` o `change`.** `input` ocurre con **cada tecla**; `change` ocurre al
+  **terminar** (cuando el campo pierde el foco o se pulsa Enter). El nombre
+  usa los dos para que `{{ characterName() }}` se vea actualizado mientras se
+  escribe.
+- `+powerLevelInput.value` convierte el texto en número (un `<input>` siempre
+  entrega texto). Ojo: un campo **vacío** da `0`, no `null`. Para que "vacío"
+  siga siendo vacío hace falta comprobarlo:
+  `powerLevelInput.value === '' ? null : +powerLevelInput.value`.
+
+### Errores comunes
+
+- Usar `<a href="/hero">` en lugar de `routerLink`: la página se recarga y se
+  pierde el estado de la aplicación.
+- Olvidar `imports: [RouterLink]` en un componente *standalone*: el enlace no
+  funciona.
+- Poner `routerLinkActive` en el enlace de Home sin `exact: true`: Home queda
+  marcado en todas las páginas.
+- Escribir la ruta `'**'` antes de otras: las que vienen después nunca se
+  alcanzan.
+- Usar la posición (`$index`) como `track`: al reordenar la lista, Angular cree
+  que cada posición sigue siendo el mismo elemento.
+- Olvidar el `track` en un `@for`: no compila.
+- Ordenar con `sort()` el arreglo del signal, sin copiarlo.
+- Convertir con `+input.value` y no darse cuenta de que el vacío se vuelve
+  `0`.
+
+### Resumen
+
+`routerLink` cambia de página sin recargar y `routerLinkActive` marca la actual;
+Home necesita `exact: true`. La ruta `'**'` al final redirige lo que no existe.
+`@for` repite (con `track` obligatorio, mejor un `id`), `@if` muestra según una
+condición y `@let` evita repetir una expresión. Para clases y estilos según una
+condición bastan `[class.x]` y `[style.x]`, sin `ngClass` ni `ngStyle`. Una
+lista ordenada es un `computed` sobre una copia, y lo que se escribe en un
+`<input>` se guarda en un signal con `(input)` o `(change)`.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Qué diferencia hay entre `<a href>` y `<a routerLink>` en una SPA?
+
+**Respuesta:**
+
+Con `href`, el navegador hace una petición nueva: descarga el documento, vuelve
+a arrancar Angular y se pierde el estado en memoria. Con `routerLink`, Angular
+intercepta el clic, cambia la ruta con el enrutador y dibuja el componente que
+corresponde dentro de `<router-outlet />`, sin recargar. Además Angular escribe
+el `href` real en la etiqueta, así que se conserva el comportamiento normal del
+navegador (abrir en otra pestaña, copiar el enlace) y los buscadores ven un
+enlace válido.
+
+#### 2. En una barra de navegación, el enlace a Home queda siempre marcado como activo. ¿Por qué y cómo se arregla?
+
+**Respuesta:**
+
+`routerLinkActive` marca el enlace cuando la dirección actual **empieza** con la
+del enlace. La de Home es la vacía (`''`), y todas las direcciones empiezan con
+ella. Se arregla con `[routerLinkActiveOptions]="{ exact: true }"` en ese enlace,
+que exige coincidencia exacta. En los demás enlaces no suele hacer falta; en los
+que tienen rutas hijas conviene dejarlo sin `exact` para que el padre siga
+marcado.
+
+#### 3. ¿Por qué `@for` exige `track` y qué conviene poner?
+
+**Respuesta:**
+
+Porque Angular necesita identificar cada elemento para saber, cuando la lista
+cambia, cuáles reutilizar, cuáles crear y cuáles mover. Con una identidad
+estable (un `id`) agregar o reordenar sólo toca los elementos afectados y
+conserva el estado de los demás (por ejemplo, el texto escrito en un campo de
+cada fila). Con `$index` como identidad, al insertar al principio todas las
+posiciones cambian de dueño y se rehace casi todo, o se mezcla el estado entre
+filas. La regla: `track item.id` si hay un identificador único; `$index` sólo si
+la lista no cambia de orden.
+
+#### 4. ¿Cómo reemplazas `ngClass` y `ngStyle` en una plantilla actual?
+
+**Respuesta:**
+
+Con enlaces nativos de Angular: `[class.nombre]="condición"` para una clase,
+`[class]="{ a: x, b: y }"` para varias, `[style.color]="valor"` para un estilo y
+`[style.width.px]="n"` cuando lleva unidad. No necesitan importar nada, son más
+cortos y no dejan clases de más: las clases fijas del elemento (`class="fixed"`)
+se conservan junto a las condicionales. `ngClass` y `ngStyle` siguen
+funcionando, pero obligan a importar la directiva y para estos casos no aportan
+ventaja.
+
+#### 5. Quieres mostrar una lista ordenada que cambia cuando el usuario agrega elementos. ¿Cómo la modelas?
+
+**Respuesta:**
+
+Los datos viven en un `signal` y la lista ordenada es un `computed` que lee ese
+signal. Dentro del `computed` se ordena una **copia** (`[...lista()].sort(...)`)
+porque `sort` modifica el arreglo original sin avisar. Para agregar se crea una
+lista nueva con `update` (`[...actual, nuevo]`); un `push` cambiaría el arreglo
+por dentro y el signal no se enteraría. La plantilla recorre el `computed`, y
+al agregar un elemento el `computed` se recalcula solo y el elemento aparece en
+su lugar, sin código extra de sincronización.
+
+<!-- /study-guide:section:angular-a4-specific-topics -->
