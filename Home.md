@@ -10,7 +10,7 @@ que es pública y de sólo lectura.
 La aplicación de ejemplo de la Parte 2 (`02-bases/`) está publicada en
 [angular-basics.reskyon.com](https://angular-basics.reskyon.com/), y esta
 wiki también como sitio web en
-[angular-basics.reskyon.com/wiki](https://angular-basics.reskyon.com/wiki/).
+[angular-wiki.reskyon.com](https://angular-wiki.reskyon.com/).
 
 ## Navegación
 
