@@ -3,6 +3,10 @@
 Repositorio de estudio del curso de Angular (UFH). Cada carpeta numerada del
 repositorio es un proyecto independiente; esta wiki reúne la teoría.
 
+La wiki se escribe en el repositorio privado `Reskyon/angular-ufh` y se copia
+sola a [Reskyon/angular-wiki](https://github.com/Reskyon/angular-wiki/wiki),
+que es pública y de sólo lectura.
+
 ## Navegación
 
 - [Guía de estudio](study-guide): índice, mapa general y ruta recomendada.
