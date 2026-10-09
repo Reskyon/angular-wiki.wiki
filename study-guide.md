@@ -30,6 +30,7 @@ curso.
 | -------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new` y estructura de carpetas |
+| [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Instalar Tailwind CSS en un proyecto Angular con SCSS                         |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
 ## Mapa general
@@ -57,6 +58,8 @@ angular-ufh/
                                 Módulo A3: estructura de carpetas por defecto
                                 Módulo A4: temas puntuales
                                 Módulo A5: desplegar en Coolify
+└── 03-gifs-app/                Parte 3: GIFs App                  → página 03-gifs-app
+                                Módulo G1: instalar Tailwind CSS con SCSS
 ```
 
 ## Ruta recomendada
@@ -89,3 +92,9 @@ angular-ufh/
 | A3    | Estructura de carpetas por defecto         | Saber qué hay en cada carpeta, y estilos globales y de componente |
 | A4    | Temas puntuales                            | Navegar, `@for`/`@if`, `input()`/`output()`, servicios y efectos  |
 | A5    | Desplegar en Coolify                       | Publicar la SPA con Docker, Nginx, Coolify y Cloudflare           |
+
+**Parte 3: GIFs App** ([03-gifs-app](03-gifs-app))
+
+| Etapa | Tema                           | Resultado esperado                                |
+| ----- | ------------------------------ | ------------------------------------------------- |
+| G1    | Instalar Tailwind CSS con SCSS | Usar clases de Tailwind sin avisos de Sass        |

@@ -19,6 +19,7 @@ wiki también como sitio web en
   preguntas de entrevista de nivel senior:
   - [Parte 1: TypeScript sin framework](01-typescript-intro)
   - [Parte 2: Angular](02-bases)
+  - [Parte 3: GIFs App](03-gifs-app)
 - [Hoja de atajos de Angular](cheatsheet): referencia rápida de sintaxis, con
   lo que es legacy y su forma actual.
 
@@ -28,3 +29,4 @@ wiki también como sitio web en
 | ---------------------- | -------------------------------------------------------- |
 | `01-typescript-intro/` | Introducción a TypeScript con Vite, sin framework        |
 | `02-bases/`            | Bases de Angular: crear el proyecto y primeros conceptos |
+| `03-gifs-app/`         | Aplicación de GIFs con SCSS y Tailwind CSS               |
