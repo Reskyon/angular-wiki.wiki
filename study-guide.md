@@ -30,7 +30,7 @@ curso.
 | -------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new` y estructura de carpetas |
-| [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Instalar Tailwind CSS en un proyecto Angular con SCSS                         |
+| [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas con carga perezosa, dashboard, menú, environments, lista  |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
 ## Mapa general
@@ -60,6 +60,11 @@ angular-ufh/
                                 Módulo A5: desplegar en Coolify
 └── 03-gifs-app/                Parte 3: GIFs App                  → página 03-gifs-app
                                 Módulo G1: instalar Tailwind CSS con SCSS
+                                Módulo G2: rutas con carga perezosa
+                                Módulo G3: dashboard modular con componentes
+                                Módulo G4: menú dinámico con @for y RouterLink
+                                Módulo G5: environments y path alias
+                                Módulo G6: lista de GIFs con input.required
 ```
 
 ## Ruta recomendada
@@ -98,3 +103,8 @@ angular-ufh/
 | Etapa | Tema                           | Resultado esperado                                |
 | ----- | ------------------------------ | ------------------------------------------------- |
 | G1    | Instalar Tailwind CSS con SCSS | Usar clases de Tailwind sin avisos de Sass        |
+| G2    | Rutas con carga perezosa       | Cargar cada pantalla al visitarla y anidar rutas  |
+| G3    | Dashboard modular              | Partir una plantilla grande en componentes        |
+| G4    | Menú dinámico                  | Generar enlaces con `@for` y `RouterLink`         |
+| G5    | Environments y path alias      | Valores por modo y rutas de import cortas         |
+| G6    | Lista de GIFs                  | Pasar datos de padre a hijo con `input.required`  |
