@@ -66,6 +66,7 @@ angular-ufh/
                                 Módulo G5: environments y path alias
                                 Módulo G6: lista de GIFs con input.required
                                 Módulo G7: fetch, Axios y HttpClient
+                                Módulo G8: desplegar en Coolify
 ```
 
 ## Ruta recomendada
@@ -110,3 +111,4 @@ angular-ufh/
 | G5    | Environments y path alias      | Valores por modo y rutas de import cortas         |
 | G6    | Lista de GIFs                  | Pasar datos de padre a hijo con `input.required`  |
 | G7    | `fetch`, Axios y `HttpClient`  | Saber por qué Angular usa `HttpClient`            |
+| G8    | Desplegar en Coolify           | Publicar la app y pasar claves sin subirlas a git |

@@ -1190,3 +1190,145 @@ llamadas antes de suscribirse. Si el servicio se suscribiera dentro, perdería e
 flexibilidad.
 
 <!-- /study-guide:section:gifs-g7-http -->
+
+---
+
+<!-- study-guide:section:gifs-g8-deploy-coolify -->
+## Módulo G8: Desplegar en Coolify
+
+Este módulo cuenta cómo se publicó `03-gifs-app` en
+**https://angular-gifs.reskyon.com**. La receta es la misma que la de
+`02-bases`, y está explicada con calma en el
+[Módulo A5](02-bases#módulo-a5-desplegar-en-coolify): qué se publica, el
+`Dockerfile` en dos etapas, Nginx y el DNS. Aquí sólo va lo que cambia en esta
+app.
+
+### Lo que es igual
+
+- Un `Dockerfile` en dos etapas: Node compila y Nginx sirve los archivos.
+- Un `nginx.conf` con el fallback a `index.html`, para que recargar una ruta
+  como `/dashboard/trending` no dé 404.
+- Un `.dockerignore` que deja fuera `node_modules`, `dist` y `.angular`.
+- Un push a `main` vuelve a desplegar.
+
+### Lo que cambia
+
+| Tema                     | `02-bases`                 | `03-gifs-app`                         |
+| ------------------------ | -------------------------- | ------------------------------------- |
+| Proyecto en Coolify      | `angular-basics`           | `angular-gifs`                        |
+| Dominio                  | `angular-basics.reskyon.com` | `angular-gifs.reskyon.com`          |
+| Base directory           | `/02-bases`                | `/03-gifs-app`                        |
+| Carpeta que se publica   | `dist/bases/browser`       | `dist/gifs-app/browser`               |
+| Claves                   | No tiene                   | Sí: la de Giphy, fuera de git         |
+
+La carpeta de salida lleva el nombre del proyecto de Angular
+(`gifs-app` en `angular.json`), no el de la carpeta del repositorio. Si no
+coincide con el `COPY` del `Dockerfile`, el build se corta en ese paso porque
+no encuentra la carpeta.
+
+### El problema nuevo: la clave
+
+Esta app necesita una clave de Giphy, y no queremos subirla a git. En tu
+computadora sale del `.env`, pero en Coolify no existe ese archivo. La solución
+completa está en el [Módulo G5](03-gifs-app#módulo-g5-environments-y-path-alias);
+en resumen:
+
+1. En Coolify se crea cada variable con el prefijo `NG_APP_` y con
+   *Available at Buildtime* marcado.
+2. Coolify las pasa al build, y el script `scripts/set-env.mjs` (que corre solo
+   antes de `npm run build`) las convierte en `secrets.ts`.
+3. El `.dockerignore` deja fuera el `.env` y el `secrets.ts` de tu computadora,
+   para que la imagen use lo que dice Coolify y no tus archivos locales.
+
+Para agregar una variable nueva no se toca el `Dockerfile`: se crea en Coolify
+con el mismo nombre que en tu `.env`, y se vuelve a desplegar.
+
+### La configuración en Coolify
+
+| Campo               | Valor                                       |
+| ------------------- | ------------------------------------------- |
+| Repositorio         | `Reskyon/angular-ufh`                       |
+| Rama                | `main`                                      |
+| Build pack          | Dockerfile                                  |
+| Base directory      | `/03-gifs-app`                              |
+| Dockerfile location | `/Dockerfile` (relativo a la base)          |
+| Ports exposes       | `80`                                        |
+| Dominio             | `https://angular-gifs.reskyon.com`          |
+| Watch paths         | vacío (cualquier push a `main` redespliega) |
+
+### Cómo leer un despliegue que falla
+
+El log de Coolify cuenta qué pasó, y casi siempre basta con tres líneas:
+
+- `[set-env] ... generated (N variables)`: el script corrió. Si `N` es 0 o el
+  script termina con "No variables found", faltan variables con el prefijo.
+- Una advertencia de Docker con `ARG "NG_APP_..."`: confirma que Coolify sí
+  está pasando esa variable. Si el nombre que aparece es otro (por ejemplo, sin
+  prefijo), esa es la que hay que renombrar.
+- Un error de TypeScript del compilador: ya llegó a compilar, y el problema
+  está en el código, no en Coolify.
+
+Un despliegue que falla no reemplaza la versión que ya estaba publicada.
+
+### Errores comunes
+
+- Crear la variable sin el prefijo `NG_APP_`: el script la ignora a propósito.
+- No marcar *Available at Buildtime*: la variable existe, pero no llega al
+  build.
+- Probar con `APP_ENV` (todo el `.env` en una sola variable de varias líneas):
+  funciona al probar la imagen en tu computadora, pero Coolify no la entregó al
+  build. Se usan variables sueltas.
+- Cambiar el nombre del proyecto de Angular y olvidar el `COPY` del
+  `Dockerfile`: el build se corta porque no encuentra la carpeta.
+- Dejar el `.env` fuera del `.dockerignore`: la imagen termina con tu clave
+  local.
+
+### Resumen
+
+Publicar `03-gifs-app` es la misma receta que `02-bases` con dos diferencias:
+otra carpeta de salida y una clave que entra por variables de build con
+prefijo `NG_APP_`. La clave sigue viajando en el JavaScript del navegador; lo
+que se evita es subirla a git.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué el `Dockerfile` no necesita cambiar cuando se agrega una variable nueva?
+
+**Respuesta:**
+
+Porque Coolify declara por su cuenta los `ARG` de las variables que se crean en
+su panel, y el script que corre antes de `ng build` lee del entorno todas las
+que empiezan por `NG_APP_`. Agregar una variable es crearla en Coolify con el
+prefijo y volver a desplegar.
+
+#### 2. El build falla con "No variables found". ¿Qué revisas?
+
+**Respuesta:**
+
+Que la variable exista en Coolify **con el prefijo** `NG_APP_` y con *Available
+at Buildtime* marcado. El script ignora a propósito las que no llevan prefijo,
+así que una variable con nombre correcto pero sin prefijo no se ve. En el log,
+la advertencia de Docker con `ARG "..."` muestra qué nombre está llegando
+realmente.
+
+#### 3. ¿Por qué la clave sigue siendo visible si no está en git?
+
+**Respuesta:**
+
+Porque una SPA se ejecuta en el navegador: todo lo que necesita (incluida la
+clave) tiene que estar dentro del JavaScript que se descarga. Sacarla de git
+evita que quede en el historial del repositorio, pero no la oculta de quien
+abra las herramientas de desarrollo. Por eso sólo sirve para claves públicas
+de cliente, con límites de uso; las secretas necesitan un servidor.
+
+#### 4. ¿Por qué el build falla en el `COPY` aunque `ng build` terminó bien?
+
+**Respuesta:**
+
+Porque la segunda etapa copia una carpeta de salida concreta
+(`dist/gifs-app/browser`). Si el nombre del proyecto de Angular cambia, `ng
+build` escribe en otra carpeta y el `COPY` no la encuentra: Docker corta el
+build en ese paso con un "not found". Hay que mantener los dos nombres
+sincronizados.
+
+<!-- /study-guide:section:gifs-g8-deploy-coolify -->
