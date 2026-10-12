@@ -603,6 +603,99 @@ empiece con `./` (la ruta se cuenta desde el `tsconfig.json`). El precio es que
 ya no puedes importar "desde la raíz" con rutas tipo `src/app/...`; con alias no
 se nota.
 
+### Claves y secretos: qué va y qué no
+
+Todo lo que está en el código de Angular termina en el navegador, así que
+cualquiera puede leerlo. Por eso, antes de guardar una clave, hay que preguntarse
+si puede ser pública:
+
+| Tipo de dato                              | Ejemplo                       | Dónde va                          |
+| ----------------------------------------- | ----------------------------- | --------------------------------- |
+| Configuración normal                      | URL de la API, nombre de app  | `environment.ts`, en git          |
+| Clave pública de cliente, con límites     | Giphy, Google Maps            | En el front, pero fuera de git    |
+| Clave secreta o que cuesta dinero         | OpenAI, claves de base de datos | Nunca en el front: un servidor  |
+
+La clave de Giphy es del segundo tipo: está pensada para usarse desde el
+navegador y tiene límite de uso. Aun así no conviene subirla al repositorio.
+
+### Mantener las claves fuera de git
+
+La idea: un archivo `.env` local (ignorado por git) y un pequeño script que lo
+convierte en un archivo TypeScript, también ignorado.
+
+```text
+.env  ──►  scripts/set-env.mjs  ──►  src/environments/secrets.ts  ──►  environment.ts
+(ignorado)                            (ignorado, generado)              (en git)
+```
+
+1. **`.env`** (local, una variable por línea):
+
+   ```text
+   GIPHY_API_KEY=<GIPHY_API_KEY>
+   ```
+
+2. **`scripts/set-env.mjs`** lee cada línea y genera `secrets.ts`, pasando el
+   nombre a *camelCase* (`GIPHY_API_KEY` se vuelve `giphyApiKey`). Sirve para
+   cualquier variable que agregues, sin tocar el script.
+
+   ```ts
+   // src/environments/secrets.ts (generado, no se edita ni se sube)
+   export const secrets = {
+     giphyApiKey: "<GIPHY_API_KEY>",
+   }
+   ```
+
+3. **`environment.ts`** y **`environment.development.ts`** la importan y la
+   exponen junto al resto de valores:
+
+   ```ts
+   import { secrets } from './secrets'
+
+   export const environment = {
+     production: true,
+     giphyApiKey: secrets.giphyApiKey,
+   }
+   ```
+
+4. **`package.json`** ejecuta el script solo antes de arrancar, compilar o
+   probar. npm ejecuta automáticamente un script llamado `pre<nombre>` antes de
+   `<nombre>`:
+
+   ```json
+   "prestart": "node scripts/set-env.mjs",
+   "prebuild": "node scripts/set-env.mjs",
+   "pretest": "node scripts/set-env.mjs"
+   ```
+
+5. **`.gitignore`** debe incluir `.env` y `src/environments/secrets.ts`. Sin
+   esta línea, el archivo generado se sube por accidente.
+
+Un `.env.template` (con valores de ejemplo, sí en git) sirve sólo de
+documentación: dice qué variables espera el proyecto.
+
+### En el despliegue (Coolify)
+
+En el servidor no existe tu `.env`. Las variables se cargan a mano en Coolify,
+y el `Dockerfile` las convierte en un `.env` justo antes de compilar:
+
+```dockerfile
+ARG APP_ENV
+RUN printf '%s\n' "$APP_ENV" > .env
+RUN npm run build
+```
+
+- En Coolify se crea **una** variable llamada `APP_ENV`, marcada como variable
+  de build (*Build Variable*).
+- Su contenido es el mismo de tu `.env`, una línea por variable.
+- Para agregar una variable nueva, se añade una línea en `.env` y otra dentro de
+  `APP_ENV`. El `Dockerfile` no cambia.
+- `.dockerignore` debe incluir `.env` y `secrets.ts`, para que tus archivos
+  locales no se cuelen en la imagen.
+
+Aunque la clave no esté en git, **sigue viajando dentro del JavaScript que
+descarga el navegador**. Esto sólo evita que quede en el historial del
+repositorio.
+
 ### Errores comunes
 
 - Dejar `baseUrl` en el `tsconfig.json`: TypeScript avisa que está obsoleto.
@@ -611,12 +704,20 @@ se nota.
   usando valores de desarrollo.
 - Guardar claves secretas en estos archivos: terminan dentro del código que baja
   el navegador.
+- Olvidar `secrets.ts` en el `.gitignore`: la clave se sube con el siguiente
+  commit y queda en el historial. Si ya pasó, hay que revocarla y crear otra;
+  borrarla del archivo no basta.
+- Agregar una variable al `.env` pero no a `APP_ENV` en Coolify: funciona en tu
+  máquina y en producción llega vacía.
+- Compilar sin haber generado `secrets.ts` (por ejemplo, ejecutar `ng build`
+  directo sin pasar por `npm run build`): el import no encuentra el archivo.
 
 ### Resumen
 
 Los environments agrupan los valores que cambian por modo, y Angular elige el
 archivo correcto al compilar. El alias `@environments/*` acorta el import y se
-configura sólo con `paths`.
+configura sólo con `paths`. Las claves públicas se mantienen fuera de git con
+un `.env` y un script que genera `secrets.ts`; las secretas no van en el front.
 
 ### Preguntas de entrevista
 
@@ -635,7 +736,29 @@ archivo que entra al paquete final.
 
 No. Los archivos de environment se compilan dentro del código que se descarga
 en el navegador, y cualquiera puede leerlos. Sólo van valores públicos (URLs,
-nombres, banderas). Lo secreto debe vivir en un servidor.
+nombres, banderas) o claves pensadas para el cliente, con límites de uso (como
+la de Giphy). Lo secreto, como una clave de OpenAI, debe vivir en un servidor
+que haga la llamada por el front.
+
+#### 5. Si la clave termina en el navegador de todas formas, ¿para qué sacarla de git?
+
+**Respuesta:**
+
+Porque son dos problemas distintos. Sacarla de git evita que quede en el
+historial y en copias del repositorio (forks, clones, copias de seguridad), de
+donde no se puede borrar fácilmente. No evita que alguien la vea en el
+navegador, por eso la clave pública debe tener límites (por dominio o por
+cuota) y poder revocarse.
+
+#### 6. ¿Cómo llegan las variables al build en Coolify si no existe el `.env`?
+
+**Respuesta:**
+
+Se guardan a mano en Coolify, dentro de una variable de build llamada
+`APP_ENV`, con el contenido de un `.env` (una línea por variable). El
+`Dockerfile` la recibe como `ARG` y la escribe en un archivo `.env` antes de
+compilar. Así el mismo script funciona en local y en el servidor, y agregar una
+variable no obliga a editar el `Dockerfile`.
 
 #### 3. ¿Qué es un path alias y qué ventaja tiene?
 
