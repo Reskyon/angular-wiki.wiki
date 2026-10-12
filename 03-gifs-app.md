@@ -1100,7 +1100,7 @@ export class GifsService {
 ```
 
 Así la página sigue sin saber de dónde vienen los datos, igual que en el
-[Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-input-required-y-signal), y
+[Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal), y
 la URL base sale de los *environments* del
 [Módulo G5](03-gifs-app#módulo-g5-environments-y-path-alias).
 
