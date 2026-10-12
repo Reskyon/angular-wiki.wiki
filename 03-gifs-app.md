@@ -631,11 +631,12 @@ convierte en un archivo TypeScript, también ignorado.
 1. **`.env`** (local, una variable por línea):
 
    ```text
-   GIPHY_API_KEY=<GIPHY_API_KEY>
+   NG_APP_GIPHY_API_KEY=<GIPHY_API_KEY>
    ```
 
 2. **`scripts/set-env.mjs`** lee cada línea y genera `secrets.ts`, pasando el
-   nombre a *camelCase* (`GIPHY_API_KEY` se vuelve `giphyApiKey`). Sirve para
+   nombre: quita el prefijo `NG_APP_` y lo pasa a *camelCase*
+   (`NG_APP_GIPHY_API_KEY` se vuelve `giphyApiKey`). Sirve para
    cualquier variable que agregues, sin tocar el script.
 
    ```ts
@@ -676,21 +677,55 @@ documentación: dice qué variables espera el proyecto.
 ### En el despliegue (Coolify)
 
 En el servidor no existe tu `.env`. Las variables se cargan a mano en Coolify,
-y el `Dockerfile` las convierte en un `.env` justo antes de compilar:
+y el script las lee directamente del entorno del build:
 
-```dockerfile
-ARG APP_ENV
-RUN printf '%s\n' "$APP_ENV" > .env
-RUN npm run build
-```
-
-- En Coolify se crea **una** variable llamada `APP_ENV`, marcada como variable
-  de build (*Build Variable*).
-- Su contenido es el mismo de tu `.env`, una línea por variable.
-- Para agregar una variable nueva, se añade una línea en `.env` y otra dentro de
-  `APP_ENV`. El `Dockerfile` no cambia.
+- En Coolify, cada variable se crea con el prefijo `NG_APP_` y con
+  *Available at Buildtime* marcado. Por ejemplo, `NG_APP_GIPHY_API_KEY`.
+- Coolify declara solo los `ARG` de sus variables, así que el `Dockerfile` no
+  tiene que nombrarlas. Agregar una variable nueva es crearla en Coolify con el
+  prefijo.
+- El script quita el prefijo y pasa el nombre a *camelCase*:
+  `NG_APP_GIPHY_API_KEY` queda como `secrets.giphyApiKey`.
+- El prefijo es un filtro a propósito: sin él, el script exportaría también
+  variables del sistema (`PATH`, `HOME`...) al código del navegador. Una
+  variable sin el prefijo se ignora en el servidor.
+- En local, el `.env` usa los mismos nombres con prefijo que Coolify: es la
+  misma variable en los dos sitios. (El script también acepta nombres sin
+  prefijo en el `.env`, pero conviene no mezclar.)
 - `.dockerignore` debe incluir `.env` y `secrets.ts`, para que tus archivos
   locales no se cuelen en la imagen.
+
+Intentamos primero una única variable `APP_ENV` con todo el `.env` en varias
+líneas, pero Coolify no la entregó al build. Pasar variables sueltas es lo que
+funciona, y es lo que conviene usar.
+
+### Por qué el prefijo `NG_APP_`
+
+Durante el build, el contenedor tiene muchas más variables que las tuyas: las del
+sistema (`PATH`, `HOME`...) y las que agrega Coolify. El script no puede adivinar
+cuáles quieres mostrar en el navegador, y exportarlas todas publicaría datos que
+no son tuyos. El prefijo es la marca que dice "esta sí va al front".
+
+Es una convención muy común en otras herramientas, con el mismo nombre en el
+`.env` y en la herramienta de despliegue:
+
+| Herramienta                  | Prefijo        |
+| ---------------------------- | -------------- |
+| Vite                         | `VITE_`        |
+| Next.js                      | `NEXT_PUBLIC_` |
+| Create React App             | `REACT_APP_`   |
+| SvelteKit y Astro            | `PUBLIC_`      |
+| Nuxt                         | `NUXT_PUBLIC_` |
+| Angular (`@ngx-env/builder`) | `NG_APP_`      |
+
+Angular no trae esto de serie, por eso aquí lo resuelve el script del proyecto
+con la misma idea.
+
+Sin prefijo también se podría, pero habría que decirle al script los nombres
+exactos (una lista dentro del script o en un archivo). Funciona, pero cada
+variable nueva obliga a editar esa lista, y un nombre olvidado no avisa. Con el
+prefijo, si te olvidas de ponerlo, el build falla en vez de publicar algo que no
+querías.
 
 Aunque la clave no esté en git, **sigue viajando dentro del JavaScript que
 descarga el navegador**. Esto sólo evita que quede en el historial del
@@ -707,8 +742,10 @@ repositorio.
 - Olvidar `secrets.ts` en el `.gitignore`: la clave se sube con el siguiente
   commit y queda en el historial. Si ya pasó, hay que revocarla y crear otra;
   borrarla del archivo no basta.
-- Agregar una variable al `.env` pero no a `APP_ENV` en Coolify: funciona en tu
-  máquina y en producción llega vacía.
+- Crear la variable en Coolify sin el prefijo `NG_APP_`: el script la ignora y
+  el build falla diciendo que no encontró variables.
+- Agregar una variable al `.env` pero no a Coolify: funciona en tu máquina y en
+  producción llega vacía o el build falla.
 - Compilar sin haber generado `secrets.ts` (por ejemplo, ejecutar `ng build`
   directo sin pasar por `npm run build`): el import no encuentra el archivo.
 
@@ -740,7 +777,7 @@ nombres, banderas) o claves pensadas para el cliente, con límites de uso (como
 la de Giphy). Lo secreto, como una clave de OpenAI, debe vivir en un servidor
 que haga la llamada por el front.
 
-#### 5. Si la clave termina en el navegador de todas formas, ¿para qué sacarla de git?
+#### 3. Si la clave termina en el navegador de todas formas, ¿para qué sacarla de git?
 
 **Respuesta:**
 
@@ -750,17 +787,17 @@ donde no se puede borrar fácilmente. No evita que alguien la vea en el
 navegador, por eso la clave pública debe tener límites (por dominio o por
 cuota) y poder revocarse.
 
-#### 6. ¿Cómo llegan las variables al build en Coolify si no existe el `.env`?
+#### 4. ¿Cómo llegan las variables al build en Coolify si no existe el `.env`?
 
 **Respuesta:**
 
-Se guardan a mano en Coolify, dentro de una variable de build llamada
-`APP_ENV`, con el contenido de un `.env` (una línea por variable). El
-`Dockerfile` la recibe como `ARG` y la escribe en un archivo `.env` antes de
-compilar. Así el mismo script funciona en local y en el servidor, y agregar una
-variable no obliga a editar el `Dockerfile`.
+Se crean a mano en Coolify como variables de build, con un prefijo común
+(`NG_APP_`). Coolify las pasa al build como `ARG`, y el script que corre antes
+de compilar lee las que tengan ese prefijo y genera `secrets.ts`. El prefijo
+evita exportar variables del sistema al navegador, y agregar una variable nueva
+no obliga a editar el `Dockerfile`.
 
-#### 3. ¿Qué es un path alias y qué ventaja tiene?
+#### 5. ¿Qué es un path alias y qué ventaja tiene?
 
 **Respuesta:**
 
@@ -768,7 +805,7 @@ Es un nombre corto para una carpeta, definido en `paths` de `tsconfig.json`
 (`@environments/*` apunta a `./src/environments/*`). Evita cadenas de `../../..`,
 que son difíciles de leer y se rompen si mueves el archivo de carpeta.
 
-#### 4. ¿Qué hago si TypeScript avisa que `baseUrl` está obsoleto?
+#### 6. ¿Qué hago si TypeScript avisa que `baseUrl` está obsoleto?
 
 **Respuesta:**
 
