@@ -65,6 +65,7 @@ angular-ufh/
                                 Módulo G4: menú dinámico con @for y RouterLink
                                 Módulo G5: environments y path alias
                                 Módulo G6: lista de GIFs con input.required
+                                Módulo G7: fetch, Axios y HttpClient
 ```
 
 ## Ruta recomendada
@@ -108,3 +109,4 @@ angular-ufh/
 | G4    | Menú dinámico                  | Generar enlaces con `@for` y `RouterLink`         |
 | G5    | Environments y path alias      | Valores por modo y rutas de import cortas         |
 | G6    | Lista de GIFs                  | Pasar datos de padre a hijo con `input.required`  |
+| G7    | `fetch`, Axios y `HttpClient`  | Saber por qué Angular usa `HttpClient`            |

@@ -794,3 +794,239 @@ caso más simple (móvil) y vas agregando cambios para pantallas más grandes, s
 escribir reglas para cada tamaño.
 
 <!-- /study-guide:section:gifs-g6-lista-gifs -->
+
+---
+
+<!-- study-guide:section:gifs-g7-http -->
+## Módulo G7: Pedir datos a una API: `fetch`, Axios y `HttpClient`
+
+### El problema que resuelve
+
+La lista de GIFs usa doce imágenes escritas a mano. Para mostrar GIFs de verdad
+hay que **pedirlos a una API** por internet. En JavaScript hay tres formas muy
+conocidas de hacer esa petición, y es normal preguntarse cuál elegir:
+
+- `fetch`: viene incluida en el navegador, no instalas nada.
+- Axios: una librería externa (`npm install axios`).
+- `HttpClient`: la herramienta que trae Angular.
+
+Las tres hacen lo mismo en el fondo: mandan una petición HTTP y te devuelven la
+respuesta. Lo que cambia es **cómo** te la devuelven y **qué ayuda** te dan por
+el camino.
+
+### La misma petición, tres formas
+
+```ts
+// 1. fetch (nativa del navegador)
+const resp = await fetch('https://api.example.com/gifs?limit=10')
+if (!resp.ok) throw new Error('Algo salió mal')
+const data = (await resp.json()) as GifsResponse
+```
+
+```ts
+// 2. Axios (librería externa)
+import axios from 'axios'
+
+const { data } = await axios.get<GifsResponse>('https://api.example.com/gifs', {
+  params: { limit: 10 },
+})
+```
+
+```ts
+// 3. HttpClient (Angular)
+import { HttpClient } from '@angular/common/http'
+
+private http = inject(HttpClient)
+
+this.http
+  .get<GifsResponse>('https://api.example.com/gifs', { params: { limit: 10 } })
+  .subscribe((data) => console.log(data))
+```
+
+Fíjate en dos diferencias:
+
+- `fetch` y Axios devuelven una **promesa** (`Promise`): "te aviso una vez y ya".
+- `HttpClient` devuelve un **`Observable`**: "te aviso cuando haya datos, y
+  puedes cancelarme". Es el mismo tipo que usa el resto de Angular (formularios,
+  router, etc.).
+
+### Comparativa
+
+| Característica                          | `fetch`                       | Axios                    | `HttpClient`                      |
+| --------------------------------------- | ----------------------------- | ------------------------ | --------------------------------- |
+| ¿Hay que instalarlo?                    | No                            | Sí (`npm install axios`) | No, viene con Angular             |
+| Qué devuelve                            | `Promise`                     | `Promise`                | `Observable`                      |
+| Convertir la respuesta a JSON           | A mano (`resp.json()`)        | Automático               | Automático                        |
+| Un 404 o un 500                         | **No** da error; revisas `ok` | Da error                 | Da error                          |
+| Parámetros de la URL                    | A mano                        | `params`                 | `params`                          |
+| Interceptores (tocar todas las peticiones) | No tiene                   | Sí                       | Sí                                |
+| Cancelar una petición                   | `AbortController`             | `AbortController`        | Dejar de escuchar (`unsubscribe`) |
+| Tipado de la respuesta                  | Con `as` (sin comprobar)      | Con genéricos `get<T>()` | Con genéricos `get<T>()`          |
+| Encaja con la inyección de Angular      | No                            | No                       | Sí                                |
+| Pruebas con dobles (*mocks*)            | Se parchea `fetch` a mano     | Se parchea Axios         | `provideHttpClientTesting()`      |
+
+### Por qué Angular prefiere `HttpClient`
+
+`fetch` y Axios funcionan en una aplicación Angular: nadie te lo impide. Pero
+`HttpClient` está pensado **para encajar con el resto del framework**:
+
+1. **Interceptores.** Son funciones que pasan por *todas* las peticiones. Con
+   uno solo puedes agregar el token de sesión a cada llamada, o mostrar un
+   mensaje cuando el servidor responde con error. Sin eso, repites el mismo
+   código en cada sitio.
+2. **Inyección de dependencias.** Pides `inject(HttpClient)` como cualquier otro
+   servicio. Eso te permite cambiarlo por uno falso en las pruebas sin tocar el
+   código.
+3. **Observables.** Se combinan con `switchMap`, `debounceTime`, `retry`, etc.
+   Por ejemplo, en un buscador de GIFs, si el usuario escribe otra letra, la
+   petición anterior se cancela sola con `switchMap`.
+   Y cuando el componente usa señales, el `Observable` se convierte con
+   `toSignal()` (viene en `@angular/core/rxjs-interop`):
+
+   ```ts
+   private http = inject(HttpClient)
+
+   gifs = toSignal(this.http.get<Gif[]>(url), { initialValue: [] })
+   ```
+
+   En la plantilla se lee como cualquier señal: `gifs()`. Dos cosas a tener en
+   cuenta: `toSignal` se suscribe por ti (no hace falta `subscribe`), y hasta que
+   llega la respuesta la señal vale el `initialValue` (o `undefined` si no lo
+   pones).
+4. **Errores más claros.** Un 404 o un 500 llega como error, no como "respuesta
+   buena". Con `fetch` es fácil olvidar revisar `ok` y tratar un error como si
+   fueran datos.
+5. **Tipado.** `get<GifsResponse>()` dice qué forma tiene la respuesta y el
+   editor te ayuda con el autocompletado. Es sólo una promesa del tipo (no se
+   comprueba en tiempo de ejecución), igual que con Axios.
+6. **Extras que ya trae.** Progreso de subida y descarga, protección contra
+   ataques CSRF (*XSRF*) y funcionamiento con renderizado en el servidor
+   (*SSR*), sin instalar nada más.
+
+Una forma fácil de recordarlo: `fetch` es la herramienta básica, Axios es esa
+herramienta con comodidades, y `HttpClient` es la misma idea ya **conectada al
+resto de Angular**.
+
+### Cómo se activa en el proyecto
+
+`HttpClient` no está disponible hasta que lo registras en la configuración de la
+aplicación:
+
+```ts
+// app.config.ts
+import { provideHttpClient } from '@angular/common/http'
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+    provideHttpClient(),
+  ],
+}
+```
+
+Y se usa desde un servicio, no desde la página:
+
+```ts
+// gifs.service.ts
+@Injectable({ providedIn: 'root' })
+export class GifsService {
+  private http = inject(HttpClient)
+
+  loadTrending() {
+    return this.http.get<GifsResponse>(`${environment.apiUrl}/gifs/trending`)
+  }
+}
+```
+
+Así la página sigue sin saber de dónde vienen los datos, igual que en el
+[Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-input-required-y-signal), y
+la URL base sale de los *environments* del
+[Módulo G5](03-gifs-app#módulo-g5-environments-y-path-alias).
+
+### Cuándo sí tendría sentido otra opción
+
+- **`fetch`** en un script suelto o en código que no es de Angular: no
+  necesitas ninguna dependencia.
+- **Axios** en un proyecto que ya lo usa y no es Angular (React, Node, etc.).
+
+Dentro de una aplicación Angular, lo normal es no mezclar: un solo cliente HTTP
+hace que los interceptores, las pruebas y el manejo de errores funcionen igual en
+todas partes.
+
+### Errores comunes
+
+- **No suscribirse.** El `Observable` de `HttpClient` es "perezoso": si no haces
+  `subscribe()` (o no lo consumes con `async`, `toSignal`, etc.), **la petición
+  nunca se envía**.
+- **Olvidar `provideHttpClient()`.** Angular se queja de que no hay proveedor
+  para `HttpClient`.
+- **Llamar a la API directo desde la página.** Mejor un servicio: se reutiliza y
+  se prueba mejor.
+- **Suscribirse varias veces al mismo `Observable`.** Cada `subscribe()` lanza
+  una petición nueva.
+- **Llamar a `toSignal` fuera de un contexto de inyección.** Hay que usarlo al
+  inicializar una propiedad de la clase o dentro del constructor; en un método
+  suelto da error.
+- **Creer que el tipo de `get<T>()` valida la respuesta.** No: si la API cambia,
+  el tipo seguirá diciendo lo de antes.
+
+### Resumen
+
+Las tres opciones hacen peticiones HTTP. `fetch` es nativa y mínima, Axios agrega
+comodidades, y `HttpClient` es la que Angular recomienda porque se integra con
+interceptores, inyección de dependencias, observables y pruebas. Se activa con
+`provideHttpClient()` y se usa desde un servicio.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué se usa `HttpClient` en Angular en vez de `fetch` o Axios?
+
+**Respuesta:**
+
+Porque está integrado con el resto de Angular. Se inyecta como un servicio,
+devuelve `Observable` (que se combina con RxJS), admite interceptores para tocar
+todas las peticiones en un solo sitio y se puede sustituir fácilmente en las
+pruebas. `fetch` y Axios funcionan, pero tendrías que reconstruir a mano parte de
+eso.
+
+#### 2. ¿Qué pasa con un error 404 en `fetch` y en `HttpClient`?
+
+**Respuesta:**
+
+En `fetch` la promesa **se cumple** aunque el servidor responda 404 o 500: sólo
+falla si hay un problema de red. Hay que revisar `resp.ok`. En `HttpClient`, un
+código fuera del rango 2xx llega como error (`error` del `Observable`), así que
+se trata con `catchError` o con el segundo callback de `subscribe`.
+
+#### 3. ¿Qué es un interceptor y para qué sirve?
+
+**Respuesta:**
+
+Es una función que se ejecuta con cada petición (y con cada respuesta) antes de
+que lleguen a su destino. Se usa para agregar cabeceras comunes (por ejemplo, el
+token de sesión), registrar peticiones, mostrar un indicador de carga o manejar
+errores en un único lugar. Se registra con
+`provideHttpClient(withInterceptors([miInterceptor]))`.
+
+#### 4. ¿Qué diferencia hay entre `Promise` y `Observable` para una petición HTTP?
+
+**Respuesta:**
+
+Una promesa se ejecuta en cuanto la creas y entrega **un** valor. Un `Observable`
+de `HttpClient` no hace nada hasta que alguien se suscribe, se puede cancelar
+(al dejar de escuchar se aborta la petición) y se puede combinar con operadores
+como `switchMap` o `retry`. Para una sola petición el resultado es parecido; la
+ventaja aparece cuando hay buscadores, reintentos o varias peticiones
+encadenadas.
+
+#### 5. ¿Por qué el servicio devuelve el `Observable` y no lo suscribe él mismo?
+
+**Respuesta:**
+
+Porque así quien lo usa decide cómo consumirlo: con `subscribe`, con `async` en
+la plantilla o convirtiéndolo en `signal`. Además, se pueden combinar varias
+llamadas antes de suscribirse. Si el servicio se suscribiera dentro, perdería esa
+flexibilidad.
+
+<!-- /study-guide:section:gifs-g7-http -->
