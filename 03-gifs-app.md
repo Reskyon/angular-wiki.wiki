@@ -1959,7 +1959,7 @@ SearchPage ── onSearch("Cats") ──► GifsService.searchGifs
                                           │
         ┌─────────────────────────────────┼───────────────────────────────┐
         ▼                                 ▼                               ▼
- SideMenuOptions                      effect()                      GifHistory
+ SideMenuOptions                      effect()                      GifHistoryPage
  computed → MenuOption[]              guarda en localStorage        lee getHistoryGifs(query)
  (aparece en el menú)                 (sobrevive a recargar)        (ruta history/:query)
 ```
@@ -2084,14 +2084,16 @@ dos puntos marcan un **parámetro**:
 ```ts
 {
   path: 'history/:query',
-  loadComponent: () => import('./gifs/components/gif-history/gif-history.component'),
+  loadComponent: () => import('./gifs/pages/gif-history/gif-history-page.component'),
 }
 ```
 
 `:query` captura lo que haya en esa parte de la URL. El componente lo lee así:
 
 ```ts
-// gif-history.component.ts
+// gif-history-page.component.ts
+import { map } from 'rxjs'
+
 gifService = inject(GifsService)
 
 query = toSignal(
@@ -2105,6 +2107,12 @@ gifsByKey = computed(() => this.gifService.getHistoryGifs(this.query()))
 <h3>Showing: {{ query() }}</h3>
 <gif-list [gifs]="gifsByKey()" />
 ```
+
+Este componente es una **página**: tiene su propia ruta y se carga de forma
+perezosa. Por eso vive en `pages/gif-history/` y se llama
+`GifHistoryPageComponent`, igual que `TrendingPageComponent` y
+`SearchPageComponent`. La carpeta `components/` queda para piezas que otras
+plantillas reutilizan (la lista, el ítem, el menú).
 
 Paso a paso:
 
