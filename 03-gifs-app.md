@@ -872,8 +872,11 @@ public readonly imageUrl = input.required<string>()
 </div>
 ```
 
-Por ahora la lista usa doce imágenes de prueba escritas en el propio archivo; la
-idea es sustituirlas después por los GIFs de una API.
+En este punto la lista usa doce imágenes de prueba escritas en el propio
+archivo. En el
+[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals) se
+sustituyen por los GIFs de una API, y la página deja de guardar los datos: los
+lee de un servicio.
 
 ### `input.required`
 
@@ -1114,6 +1117,18 @@ Dentro de una aplicación Angular, lo normal es no mezclar: un solo cliente HTTP
 hace que los interceptores, las pruebas y el manejo de errores funcionen igual en
 todas partes.
 
+### ¿Hace falta `withFetch()`?
+
+En muchos cursos y tutoriales verás `provideHttpClient(withFetch())`. Era la
+forma de pedirle a `HttpClient` que usara la API `fetch` del navegador en vez de
+la antigua `XMLHttpRequest`, y se recomendaba sobre todo con renderizado en el
+servidor (*SSR*).
+
+En Angular 22 ya no hace falta: `fetch` es el valor por defecto y `withFetch()`
+figura como obsoleto. Basta con `provideHttpClient()`. Si algún día necesitas la
+API antigua (por ejemplo, para mostrar el progreso al subir archivos), se pide
+con `withXhr()`.
+
 ### Errores comunes
 
 - **No suscribirse.** El `Observable` de `HttpClient` es "perezoso": si no haces
@@ -1332,3 +1347,320 @@ build en ese paso con un "not found". Hay que mantener los dos nombres
 sincronizados.
 
 <!-- /study-guide:section:gifs-g8-deploy-coolify -->
+
+---
+
+<!-- study-guide:section:gifs-g9-servicio-signals -->
+## Módulo G9: Del servicio a la pantalla con signals
+
+### El problema que resuelve
+
+En el [Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal)
+la página *Trending* tenía los datos escritos a mano. Ahora los GIFs vienen de
+una API, y eso cambia tres cosas:
+
+- Los datos **tardan** en llegar: al principio no hay nada que mostrar.
+- Pueden **fallar**: sin internet, clave mala, API caída.
+- Otras pantallas (como *Search*) van a necesitar los mismos datos.
+
+Hay que decidir **quién guarda el dato**, **quién lo dibuja** y **cómo se
+entera la pantalla** cuando por fin llega.
+
+### Las piezas
+
+```text
+GifsService            pide los GIFs a la API y los guarda en una signal
+ └── TrendingPage      lee la signal del servicio
+      └── GifList      recibe la lista (input.required)
+           └── GifListItem   recibe una URL y dibuja la imagen
+```
+
+Y dos ayudantes: las `interfaces` (la forma de los datos) y el `GifMapper` (que
+convierte lo que manda la API en lo que usa la app).
+
+### El servicio: guarda el dato y es el único que lo escribe
+
+```ts
+// gifs.service.ts
+@Injectable({ providedIn: 'root' })
+export class GifsService {
+  private http = inject(HttpClient)
+  private apiUrl = environment.giphyApiUrl
+
+  trendingGifs = signal<Gif[]>([])
+  trendingGifsLoading = signal<boolean>(true)
+
+  constructor() {
+    this.loadTrendingGifs()
+  }
+
+  loadTrendingGifs(): void {
+    this.http
+      .get<GiphyResponse>(`${this.apiUrl}/gifs/trending`, {
+        params: { api_key: environment.giphyApiKey, limit: '25' },
+      })
+      .subscribe({
+        next: (response) => {
+          const gifs = GifMapper.mapGiphyItemsToArray(response.data)
+          this.trendingGifs.set(gifs)
+          this.trendingGifsLoading.set(false)
+        },
+        error: (error) => {
+          console.error('Error loading trending GIFs:', error)
+          this.trendingGifsLoading.set(false)
+        },
+      })
+  }
+}
+```
+
+- `signal<Gif[]>([])` arranca con una **lista vacía**: es el valor inicial, lo
+  que se ve mientras llega la respuesta.
+- `.set(gifs)` **escribe** el valor real cuando llega. Es el único sitio donde
+  se escribe.
+- El servicio es `providedIn: 'root'`: hay una sola copia para toda la app. Su
+  constructor corre la primera vez que alguien lo pide, así que la petición se
+  hace **una vez** aunque cambies de pantalla y vuelvas.
+
+### El mapper: la forma de la API no es la de tu app
+
+Giphy manda objetos enormes (decenas de campos por GIF). La app sólo necesita
+tres cosas, así que un mapper las extrae:
+
+```ts
+// gif.mapper.ts
+export class GifMapper {
+  static fromGiphyItem(item: GiphyItem): Gif {
+    return { id: item.id, url: item.images.original.url, title: item.title }
+  }
+
+  static mapGiphyItemsToArray(items: GiphyItem[]): Gif[] {
+    return items.map(GifMapper.fromGiphyItem)
+  }
+}
+```
+
+Si Giphy cambia su formato, se arregla en un solo archivo y el resto de la app
+no se entera. Al ser métodos `static`, se usan sin crear la clase
+(`GifMapper.fromGiphyItem(...)`).
+
+### La página y la plantilla: sólo leen
+
+```ts
+// trending-page.component.ts
+export default class TrendingPageComponent {
+  gifService = inject(GifsService)
+}
+```
+
+```html
+<!-- trending-page.component.html -->
+<gif-list [gifs]="gifService.trendingGifs()" />
+```
+
+La página **no declara nada**: inyecta el servicio y la plantilla lee su señal
+con paréntesis. Los dos componentes de abajo no cambian respecto al
+[Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal), sólo
+que ahora la lista es de `Gif[]` y cada ítem recibe `gif.url`:
+
+```ts
+// gif-list.component.ts
+public readonly gifs = input.required<Gif[]>()
+```
+
+```html
+<!-- gif-list.component.html -->
+@for (gif of gifs(); let idx = $index; track idx) {
+  <gif-list-item [imageUrl]="gif.url" />
+}
+```
+
+El `track idx` es el mismo de antes y funciona, pero con datos de una API hay una
+opción mejor: ver más abajo, en *Errores comunes*.
+
+### El flujo completo, paso a paso
+
+```text
+TIEMPO ─────────────────────────────────────────────────────────────────►
+
+ 1  Se abre /dashboard/trending
+    └─ Angular crea TrendingPage ── inject(GifsService) ──┐
+                                                          │ primera vez
+ 2  new GifsService()  ◄─────────────────────────────────┘
+    ├─ trendingGifs        = signal<Gif[]>([])      ← valor inicial: vacío
+    ├─ trendingGifsLoading = signal(true)
+    └─ constructor → loadTrendingGifs() → http.get(...).subscribe(...)
+                                           │
+ 3  La pantalla se pinta YA, con la lista vacía    │  (la petición va en camino)
+    └─ la plantilla lee gifService.trendingGifs()  │  y queda «suscrita» a ella
+                                           │
+ 4              ...llega la respuesta de Giphy...  ▼
+    next: (response) =>
+       gifs = GifMapper.mapGiphyItemsToArray(response.data)   GiphyItem[] → Gif[]
+       trendingGifs.set(gifs)          ← AQUÍ se escribe
+       trendingGifsLoading.set(false)
+
+ 5  Angular nota que trendingGifs cambió y marca la plantilla de
+    TrendingPage como «hay que redibujar»
+
+ 6  La plantilla vuelve a leer trendingGifs()  →  [25 gifs]
+    └─ <gif-list [gifs]=...>  →  input.required  →  @for  →  25 imágenes
+```
+
+### Quién depende de quién
+
+```text
+ GifsService                          TrendingPage (plantilla)          Hijos
+┌──────────────────────┐             ┌────────────────────────┐        ┌────────────────────┐
+│ trendingGifs         │◄───lee──────│ [gifs]=                │───────►│ GifListComponent   │
+│ signal<Gif[]>([])    │             │ "gifService            │ input  │ gifs = input       │
+│                      │             │    .trendingGifs()"    │        │   .required()      │
+│  ▲                   │             └────────────────────────┘        │ @for (gif of ...)  │
+│  └─ .set(gifs)       │                                               └─────────┬──────────┘
+│     (sólo el         │                                                         │ input
+│      servicio        │                                                         ▼
+│      escribe)        │                                               GifListItemComponent
+└──────────────────────┘                                               [imageUrl]="gif.url"
+```
+
+Los datos **bajan** (servicio → página → lista → ítem) y la escritura **ocurre
+en un solo sitio**: el `set` del servicio. Por eso es fácil seguir el flujo y
+saber quién cambió qué.
+
+### `signal` y `computed`: cuál usar
+
+La regla corta:
+
+- **`signal`**: un dato que alguien **escribe** (`set` o `update`).
+- **`computed`**: un dato que **se deriva** de otras señales. No se escribe; se
+  recalcula cuando cambia algo de lo que lee.
+
+| Pieza                        | Qué es              | Quién la toca                                   |
+| ---------------------------- | ------------------- | ----------------------------------------------- |
+| `trendingGifs`               | `signal`            | Sólo el servicio escribe (`set`)                |
+| `gifService.trendingGifs()`  | Lectura de la señal | Cualquiera la lee; nadie la escribe desde aquí  |
+| `computed(...)`              | Valor derivado      | Nadie lo escribe; se recalcula solo             |
+
+Por eso, en este flujo, la **página no necesita un `computed`**: sólo
+reenviaría lo mismo que ya da el servicio. Se justifica cuando se transforma o
+combina algo:
+
+```ts
+// sólo los GIFs que tienen título
+gifsWithTitle = computed(() => this.gifService.trendingGifs().filter((g) => g.title))
+```
+
+### Por qué la pantalla se actualiza sola
+
+La app es *zoneless* (sin `zone.js`): Angular no revisa todo en cada evento.
+Redibuja un componente cuando una **señal que su plantilla leyó** cambia. Al
+escribir `gifService.trendingGifs()` en el HTML, la plantilla queda suscrita; en
+cuanto el servicio hace `set`, Angular sabe a quién redibujar.
+
+### El estado de carga
+
+El servicio guarda también `trendingGifsLoading`, que empieza en `true` y pasa a
+`false` cuando termina la petición, tanto si salió bien como si falló. La
+plantilla puede usarla para mostrar un mensaje:
+
+```html
+@if (gifService.trendingGifsLoading()) {
+  <p>Cargando...</p>
+} @else {
+  <gif-list [gifs]="gifService.trendingGifs()" />
+}
+```
+
+Si la petición falla, la lista se queda vacía y `loading` pasa a `false`: la
+pantalla no se queda cargando para siempre.
+
+### ¿Por qué no `toSignal`?
+
+En el [Módulo G7](03-gifs-app#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient)
+se vio `toSignal(http.get(...))`, que convierte el `Observable` en una señal sin
+escribir `subscribe`. Aquí se usa `subscribe` y `set` porque el servicio
+necesita **más control**: guardar también el estado de carga, tratar el error
+y, más adelante, volver a escribir el dato (por ejemplo, al buscar). Cuando sólo
+quieres mostrar el resultado de una petición, `toSignal` es más corto.
+
+### Errores comunes
+
+- **Olvidar los paréntesis:** `gifService.trendingGifs` es la señal (una
+  función); `gifService.trendingGifs()` es su valor.
+- **Cambiar el arreglo "por dentro":** `trendingGifs().push(gif)` modifica el
+  arreglo pero la señal **no avisa**, porque sigue siendo el mismo arreglo. Hay
+  que escribir uno nuevo: `trendingGifs.update((gifs) => [...gifs, gif])`.
+- **Escribir la señal desde otro componente:** nada lo impide si la señal es
+  pública. Para evitarlo, el servicio puede exponer una versión de sólo lectura
+  con `asReadonly()`.
+- **`track` por posición con datos de una API:** ahora cada GIF tiene `id`, así
+  que `track gif.id` es mejor que `track idx` (ver el
+  [Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal)).
+- **Llamar a la API desde la página:** la página no debería saber de dónde vienen
+  los datos; para eso está el servicio.
+- **Usar `computed` sólo para reenviar:** si no transforma nada, es un paso de
+  más.
+
+### Resumen
+
+El servicio pide los datos, los mapea y los guarda en una `signal` que **sólo él
+escribe**. La página inyecta el servicio y la plantilla **lee** la señal; la
+lista y el ítem reciben el dato por `input.required`. Cuando llega la
+respuesta, el `set` hace que Angular redibuje lo que leyó esa señal.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cuál es la diferencia entre `signal` y `computed`?
+
+**Respuesta:**
+
+Una `signal` guarda un valor que tú escribes con `set` o `update`. Un `computed`
+calcula su valor a partir de otras señales: no se puede escribir, y se
+recalcula solo cuando cambia algo de lo que lee. Si necesitas guardar un dato,
+es una `signal`; si necesitas derivar uno, un `computed`.
+
+#### 2. ¿Por qué el servicio escribe la señal y la página sólo la lee?
+
+**Respuesta:**
+
+Para que haya un solo responsable del dato. Si cualquier componente pudiera
+escribirlo, sería difícil saber quién lo cambió y cuándo. El servicio pide los
+datos, los guarda y los expone; los componentes sólo los muestran. Una señal de
+sólo lectura (`asReadonly()`) hace que esa regla la imponga el compilador.
+
+#### 3. ¿Por qué la pantalla se pinta primero vacía y luego se llena?
+
+**Respuesta:**
+
+Porque la petición HTTP es asíncrona: la señal arranca con su valor inicial
+(`[]`) y la pantalla se dibuja con eso. Cuando llega la respuesta, el servicio
+hace `set` con los datos reales, Angular detecta que la señal cambió y vuelve a
+dibujar sólo lo que dependía de ella.
+
+#### 4. ¿Qué pasa si se hace `push` sobre el arreglo que guarda la señal?
+
+**Respuesta:**
+
+El arreglo cambia, pero la señal no avisa a nadie: sigue apuntando al mismo
+arreglo, y Angular sólo se entera cuando se **escribe un valor distinto**. Hay
+que crear un arreglo nuevo con `set` o `update` (`[...gifs, nuevo]`).
+
+#### 5. ¿Para qué sirve un mapper entre la API y la app?
+
+**Respuesta:**
+
+Para separar la forma de los datos de la API de la que usa la app. La app sólo
+define lo que necesita (`id`, `url`, `title`) y el mapper hace la conversión en
+un único lugar. Si la API cambia su formato, se corrige ahí y el resto de la
+aplicación no se toca.
+
+#### 6. ¿Por qué `track gif.id` y no `track $index`?
+
+**Respuesta:**
+
+Con `$index`, Angular identifica cada elemento por su posición: si la lista se
+reordena o cambia, cree que los elementos son otros y los vuelve a dibujar. Con
+el `id` propio de cada GIF, Angular reconoce cada elemento aunque cambie de
+sitio y sólo mueve lo que hace falta.
+
+<!-- /study-guide:section:gifs-g9-servicio-signals -->

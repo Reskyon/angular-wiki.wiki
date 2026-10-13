@@ -67,6 +67,7 @@ angular-ufh/
                                 Módulo G6: lista de GIFs con input.required
                                 Módulo G7: fetch, Axios y HttpClient
                                 Módulo G8: desplegar en Coolify
+                                Módulo G9: del servicio a la pantalla con signals
 ```
 
 ## Ruta recomendada
@@ -112,3 +113,4 @@ angular-ufh/
 | G6    | Lista de GIFs                  | Pasar datos de padre a hijo con `input.required`  |
 | G7    | `fetch`, Axios y `HttpClient`  | Saber por qué Angular usa `HttpClient`            |
 | G8    | Desplegar en Coolify           | Publicar la app y pasar claves sin subirlas a git |
+| G9    | Del servicio a la pantalla     | Seguir un dato: servicio, signal, página y lista  |
