@@ -68,6 +68,8 @@ angular-ufh/
                                 Módulo G7: fetch, Axios y HttpClient
                                 Módulo G8: desplegar en Coolify
                                 Módulo G9: del servicio a la pantalla con signals
+                                Módulo G10: buscar GIFs reutilizando el servicio
+                                Módulo G11: historial de búsquedas: menú, ruta y persistencia
 ```
 
 ## Ruta recomendada
@@ -114,3 +116,5 @@ angular-ufh/
 | G7    | `fetch`, Axios y `HttpClient`  | Saber por qué Angular usa `HttpClient`            |
 | G8    | Desplegar en Coolify           | Publicar la app y pasar claves sin subirlas a git |
 | G9    | Del servicio a la pantalla     | Seguir un dato: servicio, signal, página y lista  |
+| G10   | Buscar GIFs                    | Reutilizar el servicio y tipar los parámetros     |
+| G11   | Historial de búsquedas         | Menú dinámico, ruta con parámetro y persistencia  |

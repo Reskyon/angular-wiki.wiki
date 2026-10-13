@@ -1390,6 +1390,8 @@ export class GifsService {
   trendingGifs = signal<Gif[]>([])
   trendingGifsLoading = signal<boolean>(true)
 
+  params: GifParams = { api_key: environment.giphyApiKey, limit: '25' }
+
   constructor() {
     this.loadTrendingGifs()
   }
@@ -1397,22 +1399,27 @@ export class GifsService {
   loadTrendingGifs(): void {
     this.http
       .get<GiphyResponse>(`${this.apiUrl}/gifs/trending`, {
-        params: { api_key: environment.giphyApiKey, limit: '25' },
+        params: { ...this.params },
       })
       .subscribe({
         next: (response) => {
-          const gifs = GifMapper.mapGiphyItemsToArray(response.data)
-          this.trendingGifs.set(gifs)
+          this.trendingGifs.set(GifMapper.mapGiphyItemsToArray(response.data))
           this.trendingGifsLoading.set(false)
         },
-        error: (error) => {
-          console.error('Error loading trending GIFs:', error)
-          this.trendingGifsLoading.set(false)
-        },
+        error: (error) => this.handleError(error, this.trendingGifsLoading),
       })
+  }
+
+  private handleError(error: unknown, loading: WritableSignal<boolean>): void {
+    console.error('Error loading GIFs:', error)
+    loading.set(false)
   }
 }
 ```
+
+La búsqueda (`searchGifs`) también vive en este servicio y reutiliza
+`handleError`; se explica en el
+[Módulo G10](03-gifs-app#módulo-g10-buscar-gifs-reutilizando-el-servicio).
 
 - `signal<Gif[]>([])` arranca con una **lista vacía**: es el valor inicial, lo
   que se ve mientras llega la respuesta.
@@ -1497,8 +1504,8 @@ TIEMPO ────────────────────────�
  4              ...llega la respuesta de Giphy...  ▼
     next: (response) =>
        gifs = GifMapper.mapGiphyItemsToArray(response.data)   GiphyItem[] → Gif[]
-       trendingGifs.set(gifs)          ← AQUÍ se escribe
-       trendingGifsLoading.set(false)
+       this.trendingGifs.set(gifs)     ← AQUÍ se escribe
+       this.trendingGifsLoading.set(false)
 
  5  Angular nota que trendingGifs cambió y marca la plantilla de
     TrendingPage como «hay que redibujar»
@@ -1537,7 +1544,7 @@ La regla corta:
 
 | Pieza                        | Qué es              | Quién la toca                                   |
 | ---------------------------- | ------------------- | ----------------------------------------------- |
-| `trendingGifs`               | `signal`            | Sólo el servicio escribe (`set`)                |
+| `trendingGifs`       | `signal`            | Sólo el servicio escribe (`set`)                |
 | `gifService.trendingGifs()`  | Lectura de la señal | Cualquiera la lee; nadie la escribe desde aquí  |
 | `computed(...)`              | Valor derivado      | Nadie lo escribe; se recalcula solo             |
 
@@ -1664,3 +1671,562 @@ el `id` propio de cada GIF, Angular reconoce cada elemento aunque cambie de
 sitio y sólo mueve lo que hace falta.
 
 <!-- /study-guide:section:gifs-g9-servicio-signals -->
+
+---
+
+<!-- study-guide:section:gifs-g10-busqueda -->
+## Módulo G10: Buscar GIFs reutilizando el servicio
+
+### El problema que resuelve
+
+La pantalla *Search* tiene que mostrar una lista de GIFs igual que *Trending*,
+pero con lo que el usuario escribió. No hace falta otro servicio ni otro
+componente de lista: se reutiliza todo lo del
+[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals) y se
+agrega un método de búsqueda. Lo único nuevo es que el servicio guarda **dos
+listas separadas**, una por pantalla.
+
+### La entrada de texto sin formularios
+
+```html
+<!-- search-page.component.html -->
+<input type="text" placeholder="Search for gifs..."
+  (keyup.enter)="onSearch(txtSearch.value)" #txtSearch />
+
+<gif-list [gifs]="gifService.searchedGifs()" />
+```
+
+- `#txtSearch` es una **variable de referencia**: un nombre para el elemento
+  `<input>` dentro de la propia plantilla. Con ella se lee su texto
+  (`txtSearch.value`) sin importar los módulos de formularios.
+- `(keyup.enter)` ejecuta el método sólo cuando se suelta la tecla **Enter**,
+  no en cada letra.
+
+```ts
+// search-page.component.ts
+export default class SearchPageComponent {
+  gifService = inject(GifsService)
+
+  onSearch(query: string) {
+    this.gifService.searchGifs(query)
+  }
+}
+```
+
+La página sólo recoge el texto y se lo pasa al servicio. Igual que en
+*Trending*, ella no sabe nada de la API.
+
+### Una lista para cada pantalla
+
+Al principio se usó una sola señal para las dos pantallas, y daba problemas:
+buscar reemplazaba las tendencias, y *Search* mostraba las tendencias antes de
+que el usuario escribiera nada. Por eso el servicio guarda cada lista por
+separado, cada una con su propio indicador de carga:
+
+```ts
+trendingGifs = signal<Gif[]>([])
+trendingGifsLoading = signal<boolean>(true)
+
+searchedGifs = signal<Gif[]>([])
+searchedGifsLoading = signal<boolean>(false)
+```
+
+| Señal                 | La lee            | La escribe                  | Valor inicial |
+| --------------------- | ----------------- | --------------------------- | ------------- |
+| `trendingGifs`        | *Trending*        | `loadTrendingGifs()`        | `[]`          |
+| `trendingGifsLoading` | *Trending*        | `loadTrendingGifs()`        | `true`        |
+| `searchedGifs`        | *Search*          | `searchGifs()`              | `[]`          |
+| `searchedGifsLoading` | *Search*          | `searchGifs()`              | `false`       |
+
+Fíjate en los valores iniciales de carga:
+
+- **Tendencias empieza en `true`**: la petición sale apenas se crea el servicio,
+  así que ya está en camino.
+- **Búsqueda empieza en `false`**: todavía no se ha buscado nada. Se pone en
+  `true` al lanzar la búsqueda y vuelve a `false` al terminar, salga bien o mal.
+
+### El método de búsqueda en el servicio
+
+```ts
+searchGifs(query: string): void {
+  query = query.trim()
+  if (!query) return
+
+  this.searchedGifsLoading.set(true)
+
+  this.http
+    .get<GiphyResponse>(`${this.apiUrl}/gifs/search`, {
+      params: { ...this.searchParams, q: query },
+    })
+    .pipe(
+      map(({ data }) => GifMapper.mapGiphyItemsToArray(data)),
+      tap((gifs) => {
+        this.searchHistory.update((history) => ({ ...history, [query.toLowerCase()]: gifs }))
+      }),
+    )
+    .subscribe({
+      next: (gifs) => {
+        this.searchedGifs.set(gifs)
+        this.searchedGifsLoading.set(false)
+      },
+      error: (error) => this.handleError(error, this.searchedGifsLoading),
+    })
+}
+```
+
+Paso a paso:
+
+1. `trim()` quita espacios de los lados, y si queda vacío no se hace nada.
+2. `searchedGifsLoading.set(true)` avisa a la pantalla de que hay una búsqueda
+   en marcha.
+3. `{ ...this.searchParams, q: query }` copia los parámetros fijos (`api_key`,
+   `limit`) y agrega el texto. Si una clave se repite, **gana la última**.
+4. `map(...)` transforma la respuesta **antes** de que llegue a `subscribe`: de
+   `GiphyResponse` a `Gif[]`.
+5. `tap(...)` hace algo "de paso" sin cambiar el dato: aquí, guardar la búsqueda
+   en el historial. Se explica en el
+   [Módulo G11](03-gifs-app#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia).
+6. En `next` se escribe sólo `searchedGifs`: *Trending* no se entera.
+
+### Tipar los parámetros: `interface` y `extends`
+
+Los parámetros tienen forma conocida, así que conviene tipar:
+
+```ts
+export interface GifParams {
+  api_key: string
+  limit: string
+}
+
+export interface GifSearchParams extends GifParams {
+  q: string
+}
+```
+
+`GifSearchParams` **hereda** lo de `GifParams` y agrega `q`. Es lo que se usa
+en el servicio:
+
+```ts
+params: GifParams = { api_key: environment.giphyApiKey, limit: '25' }
+searchParams: GifSearchParams = { ...this.params, q: '' }
+```
+
+#### Por qué `params: this.params` da error y `{ ...this.params }` no
+
+`HttpClient` espera que `params` sea un objeto del tipo "cualquier nombre de
+texto → valor". Con una `interface`, TypeScript **no** acepta eso directamente,
+porque una interfaz queda "abierta" (otro archivo podría ampliarla) y no puede
+asegurar que todas sus claves encajen. Con un objeto literal o con `type`, sí.
+
+```ts
+// Falla: se pasa la interfaz tal cual
+http.get(url, { params: this.params })
+
+// Funciona: el spread crea un objeto nuevo y anónimo
+http.get(url, { params: { ...this.params } })
+```
+
+Alternativas que también compilan: declarar `type GifParams = { ... }` en lugar
+de `interface`, o usar `new HttpParams({ fromObject: { ...this.params } })`.
+
+El error confunde porque trae un segundo mensaje (que `response.data` no
+existe): es un efecto del primero. Al no coincidir ninguna versión de
+`http.get`, TypeScript pierde el tipo de la respuesta.
+
+### Una función privada para el error
+
+Cargar tendencias y buscar tratan el error igual: avisar en consola y apagar su
+indicador de carga. Cada uno tiene **su** indicador, así que la función lo
+recibe como argumento:
+
+```ts
+private handleError(error: unknown, loading: WritableSignal<boolean>): void {
+  console.error('Error loading GIFs:', error)
+  loading.set(false)
+}
+```
+
+- `WritableSignal<boolean>` es el tipo de una `signal` que se puede cambiar con
+  `set()` o `update()`.
+- `private` significa que sólo se puede llamar desde dentro del servicio.
+- Si la petición falla, la lista queda como estaba y el indicador de carga se
+  apaga: la pantalla no se queda cargando para siempre.
+
+### Errores comunes
+
+- **Pasar una `interface` directo en `params`:** da el error de arriba. Usar el
+  spread o un `type`.
+- **Buscar con texto vacío:** sin el `if (!query) return`, se pide a la API una
+  búsqueda sin término.
+- **Compartir una sola señal entre pantallas:** una pantalla pisa los datos de
+  la otra. Una lista por pantalla evita el problema.
+- **Importar `map` o `tap` desde una ruta interna de RxJS** (`rxjs/internal/...`):
+  esas rutas no son públicas y pueden cambiar. Se importa desde `rxjs`:
+  `import { map, tap } from 'rxjs'`.
+- **Olvidar `subscribe`:** igual que en el
+  [Módulo G7](03-gifs-app#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient),
+  sin suscribirse la petición no sale.
+- **Usar `keyup` en vez de `keyup.enter`:** se lanzaría una petición por cada
+  letra.
+
+### Resumen
+
+La búsqueda reutiliza el servicio y el componente de lista del Módulo G9. El
+servicio guarda una lista y un indicador de carga **por pantalla**, y
+`searchGifs` arma los parámetros con un spread, escribe sólo `searchedGifs` y
+apaga su indicador al terminar. Las `interface` tipan los parámetros, y al
+pasarlos a `HttpClient` hay que usar un spread (o un `type`).
+
+### Preguntas de entrevista
+
+#### 1. ¿Para qué sirve una variable de referencia como `#txtSearch`?
+
+**Respuesta:**
+
+Para obtener, dentro de la propia plantilla, una referencia al elemento del DOM
+(o a un componente). Con `txtSearch.value` se lee lo escrito sin necesidad de
+formularios, útil para casos simples como una caja de búsqueda. Si hay
+validaciones o varios campos, ya conviene un formulario reactivo.
+
+#### 2. ¿Por qué `params: this.params` falla con una `interface` y con un spread no?
+
+**Respuesta:**
+
+`HttpClient` pide un objeto de tipo "cualquier clave de texto → valor". Una
+`interface` no se considera compatible con ese tipo porque puede ampliarse desde
+otros archivos. El spread (`{ ...this.params }`) crea un objeto nuevo anónimo,
+que sí es compatible. Declarar el tipo con `type` en lugar de `interface`
+también lo resuelve.
+
+#### 3. ¿Qué hace `pipe(map(...))` antes de `subscribe`?
+
+**Respuesta:**
+
+`map` transforma el valor que emite el `Observable` antes de que llegue a
+`subscribe`. Aquí convierte la respuesta de Giphy en la lista de `Gif` de la
+app, de modo que `next` recibe el dato ya listo. Es la forma de aplicar
+operadores de RxJS que se mencionó en el Módulo G7.
+
+#### 4. ¿Por qué hay una lista de tendencias y otra de búsquedas, en vez de una sola?
+
+**Respuesta:**
+
+Porque cada pantalla debe leer lo suyo. Con una sola señal, buscar reemplazaba
+las tendencias y al volver a *Trending* se veían resultados de búsqueda; además
+*Search* mostraba las tendencias antes de buscar. Con una señal por pantalla
+(y su propio indicador de carga) cada una se actualiza de forma independiente.
+
+#### 5. ¿Por qué el indicador de carga de tendencias empieza en `true` y el de búsqueda en `false`?
+
+**Respuesta:**
+
+Porque representan "hay una petición en curso". Las tendencias se piden apenas
+se crea el servicio, así que ya están cargando. La búsqueda no hace nada hasta
+que el usuario escribe, por lo que empieza apagado y se enciende al lanzar la
+petición.
+
+#### 6. ¿Por qué `GifSearchParams` hereda de `GifParams` en vez de repetir los campos?
+
+**Respuesta:**
+
+Porque `api_key` y `limit` van siempre y `q` sólo en la búsqueda. Con `extends`,
+lo común vive en un solo sitio: si cambia, se corrige una vez. Es el mismo
+criterio que en el servicio, donde `searchParams` se construye a partir de
+`params`.
+
+<!-- /study-guide:section:gifs-g10-busqueda -->
+
+---
+
+<!-- study-guide:section:gifs-g11-historial -->
+## Módulo G11: Historial de búsquedas: menú, ruta y persistencia
+
+### El problema que resuelve
+
+Cada vez que el usuario busca algo, el resultado se pierde en cuanto hace otra
+búsqueda. Queremos un **historial**: que cada búsqueda quede guardada, que
+aparezca en el menú lateral, que se pueda volver a ella con un clic y que siga
+ahí al recargar la página.
+
+### El camino de una búsqueda guardada
+
+```text
+SearchPage ── onSearch("Cats") ──► GifsService.searchGifs
+                                    │
+                                    ├─ searchedGifs.set(...)       → lista de Search
+                                    │
+                                    └─ searchHistory.update(...)   ← el historial cambia
+                                          │
+        ┌─────────────────────────────────┼───────────────────────────────┐
+        ▼                                 ▼                               ▼
+ SideMenuOptions                      effect()                      GifHistory
+ computed → MenuOption[]              guarda en localStorage        lee getHistoryGifs(query)
+ (aparece en el menú)                 (sobrevive a recargar)        (ruta history/:query)
+```
+
+Todo sale de **una sola señal**: `searchHistory`. El servicio es el único que
+la escribe; el menú, la persistencia y la página de historial la leen.
+
+### Guardar en un `Record`
+
+```ts
+searchHistory = signal<Record<string, Gif[]>>({})
+```
+
+Un `Record<string, Gif[]>` es un objeto donde cada **clave** es una búsqueda
+y cada **valor** son los GIFs que devolvió:
+
+```text
+{ cats: [Gif, Gif, ...], dogs: [Gif, ...] }
+```
+
+¿Por qué un objeto y no un arreglo de `{ query, gifs }`? Porque buscar por
+clave es directo (`searchHistory()['cats']`) y repetir una búsqueda sólo
+sobrescribe su propia entrada.
+
+### La clave dinámica: `[query.toLowerCase()]`
+
+La línea que guarda cada búsqueda está dentro del `tap` de `searchGifs`:
+
+```ts
+this.searchHistory.update((history) => ({ ...history, [query.toLowerCase()]: gifs }))
+```
+
+Se lee de izquierda a derecha:
+
+1. `...history` copia todo lo que ya había guardado.
+2. `[query.toLowerCase()]: gifs` agrega (o sobrescribe) la entrada de esta
+   búsqueda.
+
+Los **corchetes** son lo importante. Sin ellos, la clave sería la palabra
+literal `query`; con ellos, la clave es el **valor** de la variable. Si el
+usuario buscó "Cats":
+
+```text
+{ query: gifs }                  →  { query: [...] }   toda búsqueda pisa la misma clave
+{ [query.toLowerCase()]: gifs }  →  { cats: [...] }    una clave por búsqueda
+```
+
+Se llama *computed property name* (nombre de propiedad calculado): los
+corchetes significan "calcula el nombre de la clave". `toLowerCase()` hace que
+"Cats", "CATS" y "cats" compartan una sola entrada.
+
+#### Por qué `update` con un objeto nuevo
+
+`update` recibe el historial actual y debe **devolver un objeto nuevo**. Si se
+modificara el objeto existente (`searchHistory()[query] = gifs`), la señal no
+se enteraría, porque sigue apuntando al mismo objeto y nadie sería avisado.
+Usar `set` perdería las búsquedas anteriores; `update` con el spread las
+conserva.
+
+### `tap`: hacer algo de paso
+
+`tap` es un operador de RxJS para **efectos secundarios**: ejecuta algo con el
+valor que pasa, sin cambiarlo. Aquí guarda en el historial y deja que el mismo
+dato siga su camino hasta `subscribe`, donde se escribe `searchedGifs`.
+
+### El menú: derivar con `computed` y mapear a `MenuOption`
+
+El menú lateral tiene dos partes:
+
+- Las opciones **fijas** (Trending y Search): un arreglo normal, porque nunca
+  cambian.
+- Las del **historial**: cambian cuando hay una búsqueda nueva, así que se
+  **derivan** de `searchHistory` con un `computed`.
+
+```ts
+// side-menu-options.component.ts
+gifService = inject(GifsService)
+
+searchHistoryOptions = computed(() =>
+  MenuOptionsMapper.mapHistoryToMenuOptions(this.gifService.searchHistory()),
+)
+```
+
+```html
+@for (option of searchHistoryOptions(); track option.route) {
+  <a [routerLink]="option.route"> ... </a>
+}
+```
+
+No hace falta `ngOnInit`: el `computed` se recalcula solo cuando cambia
+`searchHistory`, y la plantilla se redibuja porque lo leyó.
+
+#### Dónde se mapea: en el componente, no en el servicio
+
+El historial guarda **datos** (`Record<string, Gif[]>`). `MenuOption` (con
+`icon`, `label`, `route`, `subLabel`) es lenguaje de la **vista**. Si el servicio
+lo conociera, tendría que cambiar cada vez que cambie el diseño del menú. Por
+eso la conversión vive en el componente (apoyada en un *mapper*):
+
+```text
+API (GiphyItem)  ── GifMapper ──────────►  Gif            mapeo de DATOS
+searchHistory    ── computed + mapper ──►  MenuOption[]   mapeo de VISTA
+```
+
+```ts
+// menu-options.mapper.ts
+static fromSearchHistory(history: Record<string, Gif[]>): MenuOption[] {
+  return Object.keys(history).map((key) => ({
+    icon: 'fa-solid fa-clock',
+    label: key,
+    route: `history/${key}`,
+    subLabel: 'Recent search',
+  }))
+}
+```
+
+### La ruta con parámetro: `history/:query`
+
+Hacer clic en una entrada del menú lleva a `history/cats`. En las rutas, los
+dos puntos marcan un **parámetro**:
+
+```ts
+{
+  path: 'history/:query',
+  loadComponent: () => import('./gifs/components/gif-history/gif-history.component'),
+}
+```
+
+`:query` captura lo que haya en esa parte de la URL. El componente lo lee así:
+
+```ts
+// gif-history.component.ts
+gifService = inject(GifsService)
+
+query = toSignal(
+  inject(ActivatedRoute).params.pipe(map((params) => params['query'])),
+)
+
+gifsByKey = computed(() => this.gifService.getHistoryGifs(this.query()))
+```
+
+```html
+<h3>Showing: {{ query() }}</h3>
+<gif-list [gifs]="gifsByKey()" />
+```
+
+Paso a paso:
+
+1. `ActivatedRoute.params` es un `Observable` con los parámetros de la ruta.
+2. `map(...)` se queda con el valor de `query`.
+3. `toSignal(...)` lo convierte en señal, para usarlo con `computed`.
+4. `gifsByKey` se recalcula cuando cambia la consulta y pide al servicio la
+   lista guardada.
+
+#### Por qué un `Observable` y no leer el valor una sola vez
+
+Si el usuario pasa de `history/cats` a `history/dogs`, Angular **reutiliza el
+mismo componente**: no lo destruye y vuelve a crear. Un valor leído una sola
+vez quedaría viejo. El `Observable` emite cada vez que el parámetro cambia, y
+`toSignal` mantiene la señal al día.
+
+### Persistir con `effect` y `localStorage`
+
+El historial vive en memoria, así que se perdería al recargar. Para guardarlo
+en el navegador:
+
+```ts
+const loadFromLocalStorage = (): Record<string, Gif[]> => {
+  const data = localStorage.getItem(GIF_KEY) ?? '{}'
+  return JSON.parse(data)
+}
+
+searchHistory = signal<Record<string, Gif[]>>(loadFromLocalStorage())
+
+saveToLocalStorage = effect(() => {
+  localStorage.setItem(GIF_KEY, JSON.stringify(this.searchHistory()))
+})
+```
+
+- **Al arrancar**, la señal toma como valor inicial lo que haya guardado (o
+  `{}` si no hay nada).
+- **`effect`** es un bloque que se ejecuta cada vez que cambia una señal que lee
+  dentro. Aquí lee `searchHistory()`, así que se vuelve a guardar con cada
+  búsqueda nueva.
+- Un `effect` es para **efectos secundarios** (guardar, registrar, llamar a
+  algo externo), no para calcular valores: para eso está `computed`.
+
+### Errores comunes
+
+- **Olvidar los corchetes en la clave:** `{ query: gifs }` guarda todo bajo la
+  palabra "query" y cada búsqueda pisa a la anterior.
+- **Mutar el objeto del historial** en vez de crear uno nuevo: la señal no
+  avisa y el menú no se actualiza.
+- **Poner `MenuOption` en el servicio:** mezcla datos con presentación. El
+  mapeo a opciones de menú va en el componente.
+- **Un `track` inestable:** si se usa el objeto entero (`track option`), Angular
+  redibuja todas las entradas en cada búsqueda. Un identificador estable como
+  `option.route` evita eso.
+- **Leer el parámetro de la ruta una sola vez:** al cambiar de `cats` a `dogs`
+  la pantalla se queda con el valor viejo.
+- **`JSON.parse` sin cuidado:** si el valor guardado está corrupto, lanza un
+  error al arrancar. Conviene envolverlo en un `try/catch` con `{}` como
+  respaldo.
+- **Guardar demasiado en `localStorage`:** tiene un límite de tamaño (unos
+  megabytes). Aquí sólo se guardan `id`, `url` y `title` de cada GIF, pero con
+  muchos resultados puede crecer.
+- **Rutas que pierden un `/`:** si una búsqueda lleva una barra, la ruta la
+  interpreta como otro segmento. Pasar el parámetro como argumento separado
+  (`['history', key]`) lo codifica correctamente.
+
+### Resumen
+
+Una búsqueda guardada es una entrada en una única señal, `searchHistory`, que
+sólo escribe el servicio. De ahí se derivan tres cosas: las opciones del menú
+(`computed` y un mapper, en el componente), la página de historial (ruta con
+parámetro `:query` leída con `toSignal`) y la persistencia (`effect` hacia
+`localStorage`). Los corchetes en `[query.toLowerCase()]` son lo que hace que
+cada búsqueda tenga su propia clave.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué diferencia hay entre `{ query: gifs }` y `{ [query]: gifs }`?
+
+**Respuesta:**
+
+En el primero, la clave es la palabra literal `query`; en el segundo, los
+corchetes (*computed property name*) hacen que la clave sea el **valor** de la
+variable. Si `query` vale `"cats"`, el primero produce `{ query: [...] }` y el
+segundo `{ cats: [...] }`. Para un historial con una entrada por búsqueda se
+necesita el segundo.
+
+#### 2. ¿Por qué el historial se actualiza con `update` y un objeto nuevo?
+
+**Respuesta:**
+
+Porque una señal sólo avisa cuando se le asigna un valor **distinto**.
+Modificar el objeto existente deja la misma referencia y nadie se entera.
+`update` recibe el valor actual y devuelve uno nuevo (`{ ...history, ... }`),
+con lo que se conservan las búsquedas anteriores y el cambio se propaga.
+
+#### 3. ¿Dónde conviene convertir el historial en opciones de menú?
+
+**Respuesta:**
+
+En el componente del menú, con un `computed` y un mapper. El servicio guarda
+datos (`Record<string, Gif[]>`); `MenuOption` es un concepto de la vista
+(iconos, etiquetas, rutas). Si el servicio lo conociera, cambiaría cada vez que
+cambie el diseño del menú. Al derivarlo con `computed`, además, siempre queda
+sincronizado con el historial.
+
+#### 4. ¿Por qué el parámetro de la ruta se lee como `Observable` y no una vez?
+
+**Respuesta:**
+
+Porque al navegar entre rutas que usan el mismo componente (de `history/cats` a
+`history/dogs`) Angular reutiliza la instancia. Un valor leído una vez quedaría
+desactualizado. `ActivatedRoute.params` emite cada vez que el parámetro cambia,
+y `toSignal` lo convierte en una señal que se mantiene al día.
+
+#### 5. ¿Cuál es la diferencia entre `computed` y `effect`?
+
+**Respuesta:**
+
+`computed` **calcula un valor** a partir de otras señales y se usa para leerlo:
+no debería tener efectos secundarios. `effect` **ejecuta una acción** cada vez
+que cambia una señal que lee (guardar en `localStorage`, registrar, llamar a
+algo externo) y no devuelve un valor. Si necesitas un dato derivado, usa
+`computed`; si necesitas "hacer algo cuando cambie", `effect`.
+
+<!-- /study-guide:section:gifs-g11-historial -->
