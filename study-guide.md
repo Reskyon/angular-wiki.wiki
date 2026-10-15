@@ -76,6 +76,7 @@ angular-ufh/
                                 Módulo G14: depurar con VS Code
 └── 04-country-app/             Parte 4: Country App               → página 04-country-app
                                 Módulo C1: instalar Tailwind CSS y daisyUI
+                                Módulo C2: elegir y cambiar el tema de daisyUI
 ```
 
 ## Ruta recomendada
@@ -133,3 +134,4 @@ angular-ufh/
 | Etapa | Tema                           | Resultado esperado                                |
 | ----- | ------------------------------ | ------------------------------------------------- |
 | C1    | Instalar Tailwind CSS y daisyUI | Usar clases de componentes como `btn` en Angular  |
+| C2    | Temas de daisyUI                | Elegir un tema y cambiarlo mientras la app corre  |
