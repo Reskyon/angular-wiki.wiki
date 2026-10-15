@@ -2586,7 +2586,7 @@ altura fija y `overflow-y-scroll`.
 ```html
 <div
   class="h-screen overflow-y-scroll grid grid-cols-2 md:grid-cols-4 gap-4 py-3.5"
-  (scroll)="onScroll($event)" #groupDiv>
+  (scroll)="onScroll()" #groupDiv>
   ...
 </div>
 ```
@@ -2595,7 +2595,7 @@ altura fija y `overflow-y-scroll`.
 | ----- | -------- |
 | `h-screen` | Altura fija (la de la pantalla). Sin ella el div crece con el contenido y nunca hace scroll |
 | `overflow-y-scroll` | Activa el scroll vertical dentro del div |
-| `(scroll)="onScroll($event)"` | Llama al método cada vez que el usuario hace scroll |
+| `(scroll)="onScroll()"` | Llama al método cada vez que el usuario hace scroll |
 | `#groupDiv` | Nombre para poder pedir este elemento desde el componente |
 
 ### Pieza 4: detectar que se llegó (casi) al final
@@ -2603,7 +2603,7 @@ altura fija y `overflow-y-scroll`.
 ```ts
 scrollDivRef = viewChild<ElementRef<HTMLDivElement>>('groupDiv')
 
-onScroll(event: Event) {
+onScroll() {
   const scrollDiv = this.scrollDivRef()?.nativeElement
   if (!scrollDiv) return
 
@@ -2645,6 +2645,9 @@ Dos detalles:
   Por eso el `if (!scrollDiv) return`.
 - Se tipa como `ElementRef<HTMLDivElement>` para que el editor sugiera
   `scrollTop`, `scrollHeight` y `clientHeight`.
+- El método **no recibe `$event`**: no hace falta, porque el elemento se obtiene
+  con `viewChild` y de él se leen las tres medidas. Un parámetro que no se usa
+  sólo estorba.
 
 ### Pieza 5: recordar la posición al volver
 
@@ -2666,7 +2669,7 @@ export class ScrollStateService {
 // trending-page.component.ts
 scrollStateService = inject(ScrollStateService)
 
-onScroll(event: Event) {
+onScroll() {
   ...
   // Guardar la posición en cada scroll.
   this.scrollStateService.trendingScrollState.set(scrollTop)
@@ -2732,7 +2735,7 @@ usuario baja ──► (scroll) ──► onScroll()
 **En el componente**
 
 5. Un contenedor con **altura fija y `overflow-y-scroll`**, con
-   `(scroll)="onScroll($event)"` y una variable de referencia (`#miDiv`).
+   `(scroll)="onScroll()"` y una variable de referencia (`#miDiv`).
 6. `viewChild<ElementRef<HTMLDivElement>>('miDiv')` y, en `onScroll`, la
    condición `scrollTop + clientHeight >= scrollHeight - margin` para llamar a
    `loadMore()`.
