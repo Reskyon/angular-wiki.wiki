@@ -31,6 +31,7 @@ curso.
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new` y estructura de carpetas |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas con carga perezosa, dashboard, menú, environments, lista  |
+| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI (el resto de módulos se irán agregando)                |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
 ## Mapa general
@@ -72,6 +73,9 @@ angular-ufh/
                                 Módulo G11: historial de búsquedas: menú, ruta y persistencia
                                 Módulo G12: galería masonry con una cuadrícula y grupos
                                 Módulo G13: scroll infinito con paginación por offset
+                                Módulo G14: depurar con VS Code
+└── 04-country-app/             Parte 4: Country App               → página 04-country-app
+                                Módulo C1: instalar Tailwind CSS y daisyUI
 ```
 
 ## Ruta recomendada
@@ -122,3 +126,10 @@ angular-ufh/
 | G11   | Historial de búsquedas         | Menú dinámico, ruta con parámetro y persistencia  |
 | G12   | Galería masonry                | Armar columnas con un `computed` y `@for` anidados |
 | G13   | Scroll infinito                | Paginar con offset y detectar el final del scroll |
+| G14   | Depurar con VS Code            | Configurar launch.json y usar breakpoints         |
+
+**Parte 4: Country App** ([04-country-app](04-country-app))
+
+| Etapa | Tema                           | Resultado esperado                                |
+| ----- | ------------------------------ | ------------------------------------------------- |
+| C1    | Instalar Tailwind CSS y daisyUI | Usar clases de componentes como `btn` en Angular  |

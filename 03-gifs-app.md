@@ -2850,3 +2850,210 @@ navegador avisa una sola vez cuando entra en pantalla, sin cálculos continuos.
 Es más eficiente y suele requerir menos código.
 
 <!-- /study-guide:section:gifs-g13-scroll-infinito -->
+
+---
+
+<!-- study-guide:section:gifs-g14-debug-vscode -->
+## Módulo G14: Depurar con VS Code
+
+### El problema que resuelve
+
+Para entender por qué un valor no es el esperado, `console.log` sirve pero
+obliga a editar el código, guardar y volver a mirar. Un **breakpoint** (punto
+de interrupción) hace algo mejor: **detiene** la aplicación justo en esa línea
+y te deja ver el valor de todas las variables en ese instante.
+
+Hay un detalle que confunde a casi todos: poner el punto rojo **no basta**. Con
+sólo `npm start`, el navegador corre la app y VS Code ni se entera. Para que
+pare, VS Code tiene que estar **conectado al navegador**, y eso lo hace un
+archivo llamado `launch.json`.
+
+### Las piezas
+
+```text
+VS Code ──(launch.json)──► abre Chrome en http://localhost:4200
+   │                              │
+   │  breakpoint en                │  el navegador corre el JavaScript
+   │  trending-page.component.ts   │  y avisa a VS Code al pasar por la línea
+   ▼                              ▼
+ se detiene y muestra las variables
+```
+
+Para unir los dos mundos se usan los *source maps*: archivos que dicen "esta
+línea del JavaScript compilado viene de esta línea de tu TypeScript".
+
+### El `launch.json` según la carpeta que abras
+
+Depende de qué carpeta tengas abierta en VS Code:
+
+| Carpeta abierta | Qué `launch.json` se usa | Qué hay que hacer |
+| --------------- | ------------------------ | ----------------- |
+| `03-gifs-app/` | El de `03-gifs-app/.vscode/`, que Angular CLI ya generó | Nada: la configuración `ng serve` arranca el servidor sola |
+| La **raíz** del repositorio | El de `<raíz>/.vscode/` | Crearlo y apuntar `webRoot` a la carpeta del proyecto |
+
+#### Configuración para la raíz del repositorio
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Launch Chrome against localhost",
+      "url": "http://localhost:4200",
+      "webRoot": "${workspaceFolder}/03-gifs-app"
+    }
+  ]
+}
+```
+
+| Campo | Para qué |
+| ----- | -------- |
+| `type: "chrome"` | Usa el depurador de Chrome (para Edge, `msedge`) |
+| `request: "launch"` | VS Code **abre** el navegador (con `attach` se conectaría a uno ya abierto) |
+| `url` | La dirección de la app, la del servidor de desarrollo |
+| `webRoot` | La carpeta donde están los archivos fuente tal como los ve el navegador |
+
+#### Por qué `webRoot` es lo que casi siempre falla
+
+Los *source maps* de Angular nombran los archivos como `src/app/app.ts`:
+**relativos al proyecto**. VS Code los busca dentro de `webRoot`:
+
+```text
+webRoot = la raíz del repo   →  busca  <raíz>\src\app\...             no existe
+webRoot = 03-gifs-app        →  busca  <raíz>\03-gifs-app\src\app\... existe
+```
+
+Si no encuentra el archivo, el breakpoint no se "enlaza": queda **gris** (o con
+un triángulo) y nunca para. Esto es lo que pasa cuando abres la raíz de un
+repositorio con varios proyectos y dejas `webRoot` como `${workspaceFolder}`.
+
+### Paso a paso
+
+1. Abre la carpeta correcta (o crea el `launch.json` de arriba si abres la raíz).
+2. Si abriste la raíz, levanta el servidor: en `03-gifs-app`, `npm start`
+   (también genera `secrets.ts`, que la app necesita).
+3. Abre **Run and Debug** (`Ctrl+Shift+D`), elige la configuración y pulsa `F5`.
+   Se abre una ventana nueva de Chrome con la app.
+4. Pon un breakpoint: clic en el margen junto al número de línea, o `F9`.
+5. Haz lo que ejecuta esa línea (por ejemplo, hacer scroll en la galería, para
+   `onScroll()`). VS Code se detiene.
+6. Mira los valores y avanza con los controles.
+
+### Controles y paneles
+
+| Tecla | Acción | Qué hace |
+| ----- | ------ | -------- |
+| `F5` | Continue | Sigue hasta el próximo breakpoint |
+| `F10` | Step over | Ejecuta la línea y pasa a la siguiente, sin entrar en las funciones que llame |
+| `F11` | Step into | Entra a la función que se llama en esa línea |
+| `Shift+F11` | Step out | Termina la función actual y sale a quien la llamó |
+
+| Panel | Para qué sirve |
+| ----- | -------------- |
+| **Variables** | Los valores locales en el punto donde paró |
+| **Watch** | Expresiones que tú escribes y se reevalúan en cada parada |
+| **Call Stack** | La cadena de llamadas que llegó hasta aquí |
+| **Breakpoints** | La lista de todos (también para desactivarlos o borrarlos) |
+
+### Depurar signals
+
+Una señal es una **función**, así que en el panel *Variables* la verás como
+`[Function]` y no como su valor. Para verlo, agrega al panel **Watch** la
+**llamada**:
+
+```text
+this.gifService.trendingGifs()
+this.gifService.trendingGifsGroup().length
+this.scrollDivRef()?.nativeElement.scrollTop
+```
+
+Leer una señal desde *Watch* es inofensivo (no la cambia). Evita en cambio
+escribir ahí métodos como `loadTrendingGifs()`: se ejecutarían de verdad y
+pedirían datos a la API.
+
+### Cómo se ve cada estado del breakpoint
+
+| Se ve | Significa |
+| ----- | --------- |
+| Punto **rojo** | Enlazado y activo |
+| Punto **gris o hueco** | Desactivado, o sin sesión de depuración, o `webRoot` mal puesto |
+| Triángulo con aviso | VS Code no pudo asociarlo con el código compilado |
+
+### Alternativas
+
+- **DevTools del navegador:** `F12` → pestaña **Sources**. Sirve sin configurar
+  nada, y los breakpoints se ponen ahí.
+- **`debugger;`:** escrito en el código, detiene la ejecución si las
+  herramientas del navegador están abiertas. Hay que quitarlo antes de subir.
+- **`console.log`:** para ver valores sin detener nada. Útil, pero hay que
+  acordarse de quitarlos.
+
+### Errores comunes
+
+- **Poner breakpoints y ejecutar sólo `npm start`:** nada se detiene, porque no
+  hay una sesión de depuración.
+- **`webRoot` apuntando a la raíz del repositorio** en un repositorio con varios
+  proyectos: los breakpoints quedan grises.
+- **Abrir una carpeta y esperar el `launch.json` de otra:** VS Code lee el de la
+  carpeta que abriste.
+- **Usar `preLaunchTask: "npm: start"` desde la raíz:** no hay `package.json`
+  ahí, y la tarea falla. Se levanta el servidor a mano.
+- **Depurar una pestaña normal de Chrome:** la sesión de `launch` abre su propia
+  ventana; los breakpoints sólo valen en esa.
+- **Olvidar que el código se vuelve a compilar:** si cambias un archivo con la
+  sesión abierta, el navegador recarga y el breakpoint se vuelve a enlazar solo,
+  pero la ejecución parte de cero.
+
+### Resumen
+
+Un breakpoint sólo detiene la app cuando VS Code está conectado al navegador,
+y eso lo hace el `launch.json`. Si abres la carpeta del proyecto, el que
+generó Angular CLI funciona; si abres la raíz de un repositorio con varios
+proyectos, hay que crearlo y poner `webRoot` en la carpeta del proyecto, porque
+los *source maps* nombran los archivos de forma relativa a él. Las señales se
+inspeccionan añadiendo su **llamada** al panel Watch.
+
+### Preguntas de entrevista
+
+#### 1. Puse un breakpoint pero no se detiene y el punto está gris. ¿Qué miras?
+
+**Respuesta:**
+
+Primero, que haya una **sesión de depuración** activa (F5 con una
+configuración `launch` o `attach`): sin ella, el punto no se enlaza. Después,
+el `webRoot` del `launch.json`: debe apuntar a la carpeta donde viven los
+archivos fuente tal como los nombran los *source maps*. Con un repositorio de
+varios proyectos, suele estar apuntando a la raíz en vez de a la carpeta del
+proyecto.
+
+#### 2. ¿Para qué sirven los *source maps* al depurar?
+
+**Respuesta:**
+
+El navegador ejecuta JavaScript compilado, no tu TypeScript. Un *source map*
+es un archivo que relaciona cada línea del código compilado con su línea en el
+archivo original. Gracias a él, un breakpoint puesto en el `.ts` se traduce a
+la posición correcta del JavaScript y las variables se muestran con sus
+nombres originales.
+
+#### 3. ¿Cuál es la diferencia entre `F10` y `F11`?
+
+**Respuesta:**
+
+Ambos avanzan una línea. `F10` (*step over*) ejecuta la línea completa, aunque
+llame a funciones, y pasa a la siguiente. `F11` (*step into*) entra dentro de
+la función que se llama en esa línea para seguirla paso a paso. `Shift+F11`
+(*step out*) termina la función actual y vuelve a quien la llamó.
+
+#### 4. ¿Por qué una signal aparece como `[Function]` en el panel de variables?
+
+**Respuesta:**
+
+Porque en Angular una señal **es** una función: se lee llamándola (`miSignal()`).
+El depurador muestra el objeto que ve, la función, no su resultado. Para ver el
+valor hay que evaluar la llamada, añadiendo `miSignal()` al panel **Watch** o
+escribiéndola en la consola de depuración.
+
+<!-- /study-guide:section:gifs-g14-debug-vscode -->

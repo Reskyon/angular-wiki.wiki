@@ -20,6 +20,7 @@ wiki también como sitio web en
   - [Parte 1: TypeScript sin framework](01-typescript-intro)
   - [Parte 2: Angular](02-bases)
   - [Parte 3: GIFs App](03-gifs-app)
+  - [Parte 4: Country App](04-country-app)
 - [Hoja de atajos de Angular](cheatsheet): referencia rápida de sintaxis, con
   lo que es legacy y su forma actual.
 
@@ -30,3 +31,4 @@ wiki también como sitio web en
 | `01-typescript-intro/` | Introducción a TypeScript con Vite, sin framework        |
 | `02-bases/`            | Bases de Angular: crear el proyecto y primeros conceptos |
 | `03-gifs-app/`         | Aplicación de GIFs con SCSS y Tailwind CSS               |
+| `04-country-app/`      | Aplicación de países con Tailwind CSS y daisyUI          |
