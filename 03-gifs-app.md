@@ -2891,6 +2891,9 @@ Depende de qué carpeta tengas abierta en VS Code:
 | `03-gifs-app/` | El de `03-gifs-app/.vscode/`, que Angular CLI ya generó | Nada: la configuración `ng serve` arranca el servidor sola |
 | La **raíz** del repositorio | El de `<raíz>/.vscode/` | Crearlo y apuntar `webRoot` a la carpeta del proyecto |
 
+`.vscode/` está ignorado por git en todo el repositorio, así que cada
+`launch.json` es **local** de tu computadora: hay que crearlo en cada una.
+
 #### Configuración para la raíz del repositorio
 
 ```json
