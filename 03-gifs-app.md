@@ -1390,7 +1390,7 @@ export class GifsService {
   trendingGifs = signal<Gif[]>([])
   trendingGifsLoading = signal<boolean>(true)
 
-  params: GifParams = { api_key: environment.giphyApiKey, limit: '25' }
+  params: GifParams = { api_key: environment.giphyApiKey, limit: '20' }
 
   constructor() {
     this.loadTrendingGifs()
@@ -1420,6 +1420,11 @@ export class GifsService {
 La búsqueda (`searchGifs`) también vive en este servicio y reutiliza
 `handleError`; se explica en el
 [Módulo G10](03-gifs-app#módulo-g10-buscar-gifs-reutilizando-el-servicio).
+
+Más adelante, la pantalla *Trending* se convierte en una galería **masonry**
+([Módulo G12](03-gifs-app#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos)) con
+**scroll infinito** ([Módulo G13](03-gifs-app#módulo-g13-scroll-infinito-con-paginación-por-offset)):
+el servicio deja de cargar una sola vez y pide más páginas a medida que se baja.
 
 - `signal<Gif[]>([])` arranca con una **lista vacía**: es el valor inicial, lo
   que se ve mientras llega la respuesta.
@@ -1468,7 +1473,7 @@ export default class TrendingPageComponent {
 La página **no declara nada**: inyecta el servicio y la plantilla lee su señal
 con paréntesis. Los dos componentes de abajo no cambian respecto al
 [Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal), sólo
-que ahora la lista es de `Gif[]` y cada ítem recibe `gif.url`:
+que ahora la lista es de `Gif[]` y cada ítem recibe `gif.url` y `gif.title` (para el tooltip):
 
 ```ts
 // gif-list.component.ts
@@ -1478,7 +1483,7 @@ public readonly gifs = input.required<Gif[]>()
 ```html
 <!-- gif-list.component.html -->
 @for (gif of gifs(); let idx = $index; track idx) {
-  <gif-list-item [imageUrl]="gif.url" />
+  <gif-list-item [imageUrl]="gif.url" [imageTitle]="gif.title" />
 }
 ```
 
@@ -1510,8 +1515,8 @@ TIEMPO ────────────────────────�
  5  Angular nota que trendingGifs cambió y marca la plantilla de
     TrendingPage como «hay que redibujar»
 
- 6  La plantilla vuelve a leer trendingGifs()  →  [25 gifs]
-    └─ <gif-list [gifs]=...>  →  input.required  →  @for  →  25 imágenes
+ 6  La plantilla vuelve a leer trendingGifs()  →  [20 gifs]
+    └─ <gif-list [gifs]=...>  →  input.required  →  @for  →  20 imágenes
 ```
 
 ### Quién depende de quién
@@ -1807,7 +1812,7 @@ export interface GifSearchParams extends GifParams {
 en el servicio:
 
 ```ts
-params: GifParams = { api_key: environment.giphyApiKey, limit: '25' }
+params: GifParams = { api_key: environment.giphyApiKey, limit: '20' }
 searchParams: GifSearchParams = { ...this.params, q: '' }
 ```
 
@@ -2238,3 +2243,607 @@ algo externo) y no devuelve un valor. Si necesitas un dato derivado, usa
 `computed`; si necesitas "hacer algo cuando cambie", `effect`.
 
 <!-- /study-guide:section:gifs-g11-historial -->
+
+---
+
+<!-- study-guide:section:gifs-g12-masonry -->
+## Módulo G12: Galería masonry con una cuadrícula y grupos
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para llevar la misma galería a otro proyecto de Angular.
+
+### El problema que resuelve
+
+Una cuadrícula normal (como la del
+[Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal))
+reparte las imágenes en filas del mismo alto. Cuando las imágenes tienen
+tamaños distintos, quedan huecos o hay que recortarlas. Un diseño **masonry**
+(como un muro de ladrillos o el tablero de Pinterest) apila las imágenes en
+columnas, cada una con su propio alto, y se ve más compacto.
+
+```text
+Cuadrícula normal            Masonry
+┌────┐ ┌────┐ ┌────┐        ┌────┐ ┌────┐ ┌────┐
+│ 1  │ │ 2  │ │ 3  │        │ 1  │ │ 2  │ │ 3  │
+└────┘ └────┘ └────┘        │    │ └────┘ └────┘
+┌────┐ ┌────┐ ┌────┐        └────┘ ┌────┐ ┌────┐
+│ 4  │ │ 5  │ │ 6  │        ┌────┐ │ 5  │ │ 6  │
+└────┘ └────┘ └────┘        │ 4  │ └────┘ └────┘
+                             └────┘
+```
+
+### La idea que se usa aquí
+
+En vez de una lista plana de GIFs, se trabaja con una **lista de grupos**, y
+cada grupo es una columna pequeña de tres imágenes apiladas:
+
+```text
+Lista plana:      [g1, g2, g3, g4, g5, g6, g7, g8, g9, ...]
+
+Lista de grupos:  [ [g1, g2, g3],  [g4, g5, g6],  [g7, g8, g9], ... ]
+                     └ grupo 1       └ grupo 2       └ grupo 3
+```
+
+Una cuadrícula de 2 o 4 columnas coloca esos grupos uno al lado del otro, y
+dentro de cada grupo las imágenes van una debajo de la otra. Es el mismo
+esquema de los ejemplos de la
+[galería masonry de Flowbite](https://flowbite.com/docs/components/gallery/):
+una cuadrícula externa con columnas, y dentro de cada columna otra cuadrícula
+con las imágenes.
+
+### Paso 1: agrupar los datos con un `computed`
+
+En el servicio, junto a la señal con la lista plana, se agrega un `computed`
+que la parte en grupos de tres:
+
+```ts
+// gifs.service.ts
+trendingGifs = signal<Gif[]>([])
+
+trendingGifsGroup = computed<Gif[][]>(() => {
+  const groups = []
+
+  for (let i = 0; i < this.trendingGifs().length; i += 3) {
+    groups.push(this.trendingGifs().slice(i, i + 3))
+  }
+  return groups
+})
+```
+
+Cómo funciona:
+
+1. El bucle avanza de **3 en 3** (`i += 3`).
+2. `slice(i, i + 3)` toma un trozo de tres elementos desde la posición `i`.
+3. Cada trozo se guarda en `groups`. Con 7 GIFs salen 3 grupos: dos de tres y
+   uno de uno.
+
+Se usa un `computed` y no una lista guardada aparte porque los grupos
+**dependen** de la lista plana: cuando llegan GIFs nuevos, los grupos se
+recalculan solos (es el caso de uso del `computed`: derivar un valor de otra
+señal, como se vio en el
+[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals)).
+
+### Paso 2: la plantilla con dos `@for` anidados
+
+```html
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 py-3.5">
+
+  @for (group of gifService.trendingGifsGroup(); track $index) {
+    <div class="grid gap-4">
+      @for (gif of group; track gif.id) {
+        <div>
+          <img class="h-full w-full rounded-base object-cover"
+               [src]="gif.url" [alt]="gif.title" [title]="gif.title">
+        </div>
+      }
+    </div>
+  }
+
+</div>
+```
+
+Se lee de fuera hacia dentro:
+
+| Nivel | Qué es | Qué hace |
+| ----- | ------ | -------- |
+| `div.grid.grid-cols-2.md:grid-cols-4` | Contenedor externo | Reparte los **grupos** en 2 columnas (4 desde pantallas medianas) |
+| Primer `@for` | Uno por grupo | Crea un `div` por cada grupo |
+| `div.grid.gap-4` | El grupo | Apila sus imágenes una debajo de otra, con separación |
+| Segundo `@for` | Uno por GIF | Dibuja cada imagen del grupo |
+
+### Paso 3: las clases de Tailwind
+
+| Clase | Para qué |
+| ----- | -------- |
+| `grid` | Activa el modo cuadrícula |
+| `grid-cols-2` | Dos columnas por defecto (móvil) |
+| `md:grid-cols-4` | Cuatro columnas desde el ancho `md` en adelante |
+| `gap-4` | Separación entre elementos |
+| `py-3.5` | Margen vertical dentro del contenedor |
+| `h-full w-full` | La imagen ocupa todo el ancho de su columna |
+| `object-cover` | La imagen se recorta para llenar su caja sin deformarse |
+| `rounded-base` | Bordes redondeados |
+
+Tailwind parte del móvil: `grid-cols-2` vale para todo, y el prefijo `md:` lo
+cambia **desde** ese ancho hacia arriba.
+
+### Paso 4: el `track` de cada nivel
+
+- En el `@for` de **grupos** se usa `track $index`: un grupo no tiene
+  identificador propio, y su posición alcanza.
+- En el `@for` de **imágenes** se usa `track gif.id`: cada GIF sí tiene un id,
+  y así Angular reconoce cada imagen aunque la lista crezca.
+
+### Paso 5 (opcional): el tooltip
+
+`[title]="gif.title"` hace que el navegador muestre el nombre del GIF al dejar
+el cursor encima. `[alt]` usa el mismo texto para lectores de pantalla y para
+cuando la imagen no carga.
+
+### Instructivo: llevarlo a otro proyecto
+
+1. Ten una **señal con la lista plana** de elementos (`signal<Item[]>([])`).
+2. Agrega un **`computed`** que la parta en grupos con el bucle de
+   `slice(i, i + N)`. `N` es cuántos elementos caben apilados en cada columna.
+3. En la plantilla, un **contenedor `grid`** con `grid-cols-2 md:grid-cols-4`
+   (o las columnas que quieras).
+4. Dentro, un `@for` por **grupo**, y en cada grupo un `div.grid.gap-4` con un
+   `@for` por **elemento**.
+5. En las imágenes, `h-full w-full object-cover` y un `[alt]` real.
+6. Para la lista plana, cualquier fuente sirve: una API, un archivo local, un
+   servicio. El `computed` no sabe de dónde vienen.
+
+### Una limitación que conviene conocer
+
+Este masonry se arma por **filas de grupos**: la cuadrícula externa alinea los
+grupos de una misma fila por arriba, y la siguiente fila empieza debajo del
+grupo **más alto** de la anterior. Si los grupos de una fila tienen alturas
+muy distintas, quedan huecos debajo de los más cortos. Es un masonry
+aproximado, suficiente para una galería.
+
+Si necesitas un masonry real, hay dos caminos:
+
+- **Columnas CSS:** en el contenedor, `columns-2 md:columns-4` y en cada imagen
+  `break-inside-avoid`. El navegador las reparte en columnas sin huecos, sin
+  `computed` ni `@for` anidado. El orden de lectura baja por cada columna en vez
+  de ir por filas.
+- **Repartir en columnas a mano:** agrupar los elementos en N columnas
+  (el elemento 0 a la columna 0, el 1 a la 1, y así), de modo que cada columna
+  sea una lista independiente.
+
+### Errores comunes
+
+- **Olvidar que `computed` es una señal:** en la plantilla se lee con
+  paréntesis, `gifService.trendingGifsGroup()`.
+- **Agrupar dentro de la plantilla:** hacer el cálculo en el HTML (con una
+  función llamada desde ahí) lo repite en cada ciclo de revisión. Va en el
+  `computed`.
+- **Mutar la lista plana** con `push`: la señal no avisa y los grupos no se
+  recalculan. Hay que escribir un arreglo nuevo (`update(list => [...list, ...])`).
+- **`track $index` en las imágenes:** funciona, pero al crecer la lista Angular
+  trata los elementos como "otros". Con el `id` los reconoce.
+- **No ponerle altura ni scroll al contenedor** cuando se quiere scroll
+  infinito: ver el
+  [Módulo G13](03-gifs-app#módulo-g13-scroll-infinito-con-paginación-por-offset).
+
+### Resumen
+
+Para hacer un masonry con una cuadrícula, se parte la lista plana en grupos con
+un `computed`, y la plantilla usa dos `@for` anidados: uno por grupo (una
+columna) y otro por imagen. La cuadrícula externa decide cuántas columnas hay,
+y Tailwind lo adapta al ancho de pantalla. Es aproximado: para un masonry sin
+huecos conviene `columns-*` de CSS.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué se agrupan los datos con un `computed` y no en la plantilla?
+
+**Respuesta:**
+
+Porque el agrupamiento es un valor **derivado** de la lista plana. Con un
+`computed` se calcula una vez y se recalcula sólo cuando esa lista cambia; si se
+hiciera en la plantilla con una función, se repetiría en cada revisión de la
+vista. Además, el servicio queda con la lógica de datos y la plantilla sólo
+dibuja.
+
+#### 2. ¿Por qué un `@for` anidado y no una sola cuadrícula plana?
+
+**Respuesta:**
+
+Porque cada grupo funciona como una columna que apila sus imágenes. Con una
+sola cuadrícula plana, cada imagen sería una celda y se alinearían en filas del
+mismo alto, que es justo lo que el masonry quiere evitar. El segundo `@for` es
+lo que permite que cada columna tenga su propio alto.
+
+#### 3. ¿Qué limitación tiene este enfoque frente a un masonry real?
+
+**Respuesta:**
+
+Los grupos de una misma fila se alinean por arriba, y la fila siguiente
+empieza debajo del grupo más alto. Si las alturas son muy distintas, quedan
+huecos. Un masonry real reparte cada elemento en la columna más corta, o usa
+columnas CSS (`columns-*`), que el navegador equilibra solo.
+
+#### 4. ¿Qué es mejor aquí: `track $index` o `track gif.id`, y por qué?
+
+**Respuesta:**
+
+Para las imágenes, `track gif.id`: Angular identifica cada elemento por su id y,
+si la lista crece o se reordena, reutiliza el DOM de las imágenes que ya
+existían en vez de reconstruirlas. Para los grupos, `$index` es suficiente
+porque no tienen un identificador propio.
+
+#### 5. ¿Por qué `md:grid-cols-4` y no `grid-cols-4` con una media query?
+
+**Respuesta:**
+
+Porque Tailwind trabaja "desde el móvil": `grid-cols-2` aplica a todos los
+anchos y el prefijo `md:` lo sobrescribe a partir de cierto ancho. Evita
+escribir CSS aparte y deja claro, en el propio HTML, cuántas columnas hay en
+cada tamaño.
+
+<!-- /study-guide:section:gifs-g12-masonry -->
+
+---
+
+<!-- study-guide:section:gifs-g13-scroll-infinito -->
+## Módulo G13: Scroll infinito con paginación por offset
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para llevarlo a otro proyecto de Angular. Se apoya en el
+[Módulo G12](03-gifs-app#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos),
+pero funciona con cualquier lista.
+
+### El problema que resuelve
+
+La API devuelve los GIFs de tendencia por **páginas** (aquí, 20 cada vez). Hay
+dos formas de mostrar más: un botón "Cargar más", o que la lista **siga
+creciendo sola** cuando el usuario baja y se acerca al final. Eso es el scroll
+infinito.
+
+### Las tres piezas
+
+```text
+1. Paginación       El servicio sabe pedir "20 más, a partir de la posición N"
+2. Detección        El componente avisa cuando el usuario está cerca del final
+3. Anexar y cuidar  El servicio AGREGA los nuevos y evita pedidos repetidos
+```
+
+### Pieza 1: pedir por páginas con `offset`
+
+Giphy (como muchas APIs) acepta dos parámetros: `limit` (cuántos) y `offset`
+(desde cuál). Con ellos, "la página 3" es `offset = 3 × 20`:
+
+```text
+Página 0 → offset 0   (GIFs 0 a 19)
+Página 1 → offset 20  (GIFs 20 a 39)
+Página 2 → offset 40  (GIFs 40 a 59)
+```
+
+En el servicio:
+
+```ts
+const PAGE_SIZE = 20
+
+private params: GifParams = { api_key: environment.giphyApiKey, limit: PAGE_SIZE.toString() }
+private trendingPage = signal<number>(0)
+```
+
+- `PAGE_SIZE` es una constante: así el tamaño de la página y el cálculo del
+  `offset` usan el mismo número.
+- `trendingPage` es la página que **toca pedir**. Empieza en 0.
+
+### Pieza 2: anexar y evitar pedidos repetidos
+
+```ts
+loadTrendingGifs(): void {
+  // 1) Si ya hay un pedido en camino, no se hace otro.
+  if (this.trendingGifsLoading()) return
+  this.trendingGifsLoading.set(true)
+
+  this.http.get<GiphyResponse>(`${this.apiUrl}/gifs/trending`, {
+    // 2) El offset sale de la página actual.
+    params: { ...this.params, offset: this.trendingPage() * PAGE_SIZE },
+  }).subscribe({
+    next: (response) => {
+      const gifs = GifMapper.mapGiphyItemsToArray(response.data)
+
+      // 3) Se AGREGAN a los que ya había (no se reemplazan).
+      this.trendingGifs.update((currentGifs) => [...currentGifs, ...gifs])
+      this.trendingGifsLoading.set(false)
+
+      // 4) Sólo al terminar bien se avanza a la página siguiente.
+      this.trendingPage.update((currentPage) => currentPage + 1)
+    },
+    error: (error) => this.handleError(error, this.trendingGifsLoading),
+  })
+}
+```
+
+Los cuatro números del código:
+
+1. **La guarda** `if (loading) return`: mientras el scroll dispara muchos
+   eventos por segundo, sólo el primero hace el pedido.
+2. **El `offset`** se calcula a partir de la página.
+3. **`update` con spread** (`[...currentGifs, ...gifs]`) crea un arreglo nuevo
+   con los anteriores más los nuevos. Si se usara `set(gifs)`, cada página
+   reemplazaría a la anterior.
+4. **La página avanza sólo en éxito.** Si el pedido falla, la próxima vez se
+   vuelve a intentar la **misma** página y no se salta ninguna.
+
+#### Por qué `trendingGifsLoading` empieza en `false`
+
+Antes empezaba en `true` porque el servicio cargaba una sola vez al crearse.
+Ahora la guarda `if (loading) return` lo usa como **candado**: si empezara en
+`true`, la primera llamada del constructor ya saldría sin pedir nada. Empieza
+en `false`, y cada pedido lo cierra al empezar y lo abre al terminar.
+
+### Pieza 3: el contenedor con scroll
+
+El scroll infinito necesita un elemento que **tenga su propio scroll**: con
+altura fija y `overflow-y-scroll`.
+
+```html
+<div
+  class="h-screen overflow-y-scroll grid grid-cols-2 md:grid-cols-4 gap-4 py-3.5"
+  (scroll)="onScroll($event)" #groupDiv>
+  ...
+</div>
+```
+
+| Parte | Para qué |
+| ----- | -------- |
+| `h-screen` | Altura fija (la de la pantalla). Sin ella el div crece con el contenido y nunca hace scroll |
+| `overflow-y-scroll` | Activa el scroll vertical dentro del div |
+| `(scroll)="onScroll($event)"` | Llama al método cada vez que el usuario hace scroll |
+| `#groupDiv` | Nombre para poder pedir este elemento desde el componente |
+
+### Pieza 4: detectar que se llegó (casi) al final
+
+```ts
+scrollDivRef = viewChild<ElementRef<HTMLDivElement>>('groupDiv')
+
+onScroll(event: Event) {
+  const scrollDiv = this.scrollDivRef()?.nativeElement
+  if (!scrollDiv) return
+
+  const scrollTop = scrollDiv.scrollTop
+  const scrollHeight = scrollDiv.scrollHeight
+  const clientHeight = scrollDiv.clientHeight
+  const margin = 300
+
+  const isAtBottom = scrollTop + clientHeight >= scrollHeight - margin
+
+  if (isAtBottom) {
+    this.gifService.loadTrendingGifs()
+  }
+}
+```
+
+Tres medidas del elemento:
+
+```text
+┌──────────────────────┐ ─┐
+│ parte ya recorrida   │  │ scrollTop      cuánto se ha bajado
+├──────────────────────┤ ─┘
+│ ┌──────────────────┐ │
+│ │ parte VISIBLE    │ │    clientHeight   lo que se ve en pantalla
+│ └──────────────────┘ │
+│ parte por recorrer   │
+└──────────────────────┘    scrollHeight   alto TOTAL del contenido
+```
+
+La condición `scrollTop + clientHeight >= scrollHeight - margin` dice: "lo que
+ya bajé más lo que veo llega hasta el final, menos un margen". El **margen** (300
+px) hace que el pedido salga **antes** de tocar el fondo, para que el usuario
+casi nunca vea el final de la lista.
+
+Dos detalles:
+
+- `viewChild()` devuelve una **señal**: se lee con paréntesis
+  (`this.scrollDivRef()`), y es `undefined` hasta que la vista está dibujada.
+  Por eso el `if (!scrollDiv) return`.
+- Se tipa como `ElementRef<HTMLDivElement>` para que el editor sugiera
+  `scrollTop`, `scrollHeight` y `clientHeight`.
+
+### Pieza 5: recordar la posición al volver
+
+Si el usuario sale de *Trending* (por ejemplo, a *Search*) y vuelve, Angular
+**destruye y vuelve a crear** el componente: el scroll se pierde y la lista
+parece empezar de cero, aunque los datos sigan en el servicio.
+
+La solución es guardar la posición en un servicio, que **no** se destruye:
+
+```ts
+// scroll-state.service.ts
+@Injectable({ providedIn: 'root' })
+export class ScrollStateService {
+  trendingScrollState = signal<number>(0)
+}
+```
+
+```ts
+// trending-page.component.ts
+scrollStateService = inject(ScrollStateService)
+
+onScroll(event: Event) {
+  ...
+  // Guardar la posición en cada scroll.
+  this.scrollStateService.trendingScrollState.set(scrollTop)
+  ...
+}
+
+ngAfterViewInit(): void {
+  // Restaurarla cuando la vista ya existe.
+  const scrollDiv = this.scrollDivRef()?.nativeElement
+  if (!scrollDiv) return
+  scrollDiv.scrollTop = this.scrollStateService.trendingScrollState()
+}
+```
+
+- **Por qué en un servicio:** el componente se destruye al navegar, pero un
+  servicio `providedIn: 'root'` vive mientras viva la aplicación.
+- **Por qué `ngAfterViewInit`:** el `div` con scroll sólo existe cuando la vista
+  ya se dibujó. En el constructor o en `ngOnInit` todavía no está.
+- **Por qué funciona la restauración:** los GIFs ya cargados siguen en
+  `trendingGifs` (también vive en el servicio), así que el contenido está
+  completo cuando se asigna `scrollTop`.
+
+### El flujo completo
+
+```text
+usuario baja ──► (scroll) ──► onScroll()
+                                 │
+                 guarda scrollTop en ScrollStateService
+                                 │
+              ¿scrollTop + clientHeight >= scrollHeight - 300?
+                      │ no               │ sí
+                      ▼                  ▼
+                   (nada)       gifService.loadTrendingGifs()
+                                         │
+                       ¿ya hay un pedido? ── sí ──► return
+                                         │ no
+                              loading = true
+                              GET trending?offset = página × 20
+                                         │
+                              llegan 20 GIFs más
+                                         │
+                       trendingGifs.update([...anteriores, ...nuevos])
+                       página + 1, loading = false
+                                         │
+                       computed (grupos) se recalcula ──► la lista crece
+```
+
+### Instructivo: llevarlo a otro proyecto
+
+**En el servicio**
+
+1. Una constante `PAGE_SIZE` y una señal `page = signal(0)`.
+2. Una señal con la lista (`items`) y otra con el candado (`loading`, en `false`).
+3. Un método `loadMore()` que:
+   1. sale si `loading()` es `true`;
+   2. pone `loading` en `true`;
+   3. pide con `limit: PAGE_SIZE` y `offset: page() * PAGE_SIZE`;
+   4. en éxito: `items.update(c => [...c, ...nuevos])`, `page` + 1 y
+      `loading` en `false`;
+   5. en error: `loading` en `false` (sin avanzar la página).
+4. Llamar a `loadMore()` una vez al inicio (en el constructor).
+
+**En el componente**
+
+5. Un contenedor con **altura fija y `overflow-y-scroll`**, con
+   `(scroll)="onScroll($event)"` y una variable de referencia (`#miDiv`).
+6. `viewChild<ElementRef<HTMLDivElement>>('miDiv')` y, en `onScroll`, la
+   condición `scrollTop + clientHeight >= scrollHeight - margin` para llamar a
+   `loadMore()`.
+
+**Para recordar la posición (opcional)**
+
+7. Un servicio con una señal numérica; guardar `scrollTop` en cada scroll y
+   restaurarlo en `ngAfterViewInit`.
+
+### Qué mejorar después
+
+- **Detectar el final de verdad.** La respuesta trae
+  `pagination.total_count` (el total de resultados). Si la lista ya alcanzó ese
+  número, no hay más que pedir: conviene dejar de llamar y, quizá, mostrar un
+  mensaje.
+- **Un indicador de carga** visible al final de la lista, usando
+  `trendingGifsLoading()`.
+- **`IntersectionObserver`** en vez del evento `scroll`: en lugar de calcular
+  medidas en cada scroll, se observa un elemento "centinela" al final de la
+  lista y el navegador avisa cuando entra en pantalla. Es menos código en el
+  componente y no dispara tantos eventos.
+- **Reiniciar** la página y la lista si cambian los filtros o la búsqueda.
+
+### Errores comunes
+
+- **Contenedor sin altura:** si el `div` no tiene altura fija, crece con su
+  contenido, no hay scroll interno y el evento `scroll` nunca ocurre.
+- **Olvidar la guarda de `loading`:** el evento `scroll` se dispara muchas
+  veces por segundo y se lanzarían decenas de pedidos de la misma página.
+- **Reemplazar en vez de anexar:** con `set(gifs)` cada página borra la
+  anterior. Hay que usar `update` con el spread.
+- **Avanzar la página antes de tiempo:** si se incrementa antes de la respuesta
+  y el pedido falla, se salta una página.
+- **Leer `viewChild` sin paréntesis:** `this.scrollDivRef.nativeElement` es un
+  error de tipos; es `this.scrollDivRef()?.nativeElement`.
+- **Restaurar el scroll en el constructor:** el elemento aún no existe. Va en
+  `ngAfterViewInit`.
+- **Guardar el estado dentro del componente:** se pierde al navegar. Debe vivir
+  en un servicio.
+- **Un margen de 0:** el usuario llega al fondo, ve el final y recién entonces
+  empieza a cargar. Un margen de varios cientos de píxeles lo evita.
+
+### Resumen
+
+El scroll infinito son tres cosas coordinadas: un servicio que pide por páginas
+con `limit` y `offset` y **agrega** los resultados con una guarda contra pedidos
+repetidos; un contenedor con scroll propio cuyo evento calcula si el usuario
+está cerca del final; y, para volver donde se estaba, un servicio que guarda la
+posición y la restaura en `ngAfterViewInit`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué es el `offset` y cómo se calcula la página siguiente?
+
+**Respuesta:**
+
+Es la posición desde la que la API empieza a devolver resultados. Con un
+`limit` fijo (20), la página `n` se pide con `offset = n × 20`. El servicio
+guarda el número de página y lo incrementa sólo cuando una respuesta llega bien.
+
+#### 2. ¿Por qué hace falta la guarda `if (loading) return`?
+
+**Respuesta:**
+
+Porque el evento `scroll` se dispara muchas veces por segundo y, mientras el
+usuario esté cerca del final, la condición se cumple en todas. Sin la guarda se
+lanzarían varios pedidos de la misma página a la vez y se duplicarían los
+resultados. La señal `loading` actúa como candado.
+
+#### 3. ¿Por qué se agrega con `update` y un spread y no con `set`?
+
+**Respuesta:**
+
+`set(gifs)` reemplazaría la lista por los 20 nuevos y se perderían los
+anteriores. `update((current) => [...current, ...gifs])` crea un arreglo nuevo
+con los anteriores más los nuevos; además, al ser un arreglo nuevo, la señal
+avisa del cambio a quien la lee.
+
+#### 4. ¿Qué miden `scrollTop`, `clientHeight` y `scrollHeight`?
+
+**Respuesta:**
+
+`scrollTop` es cuántos píxeles se ha bajado; `clientHeight` es el alto de la
+parte visible; `scrollHeight` es el alto total del contenido. Se llegó al final
+cuando `scrollTop + clientHeight` iguala (o supera) a `scrollHeight`. Para
+anticiparse se resta un margen.
+
+#### 5. ¿Por qué la posición del scroll se guarda en un servicio?
+
+**Respuesta:**
+
+Porque al navegar a otra ruta Angular destruye el componente y al volver crea
+uno nuevo, con su estado vacío. Un servicio `providedIn: 'root'` vive mientras
+viva la aplicación, así que conserva la posición y se puede restaurar cuando
+la vista nueva está lista.
+
+#### 6. ¿Por qué se restaura el scroll en `ngAfterViewInit` y no en el constructor?
+
+**Respuesta:**
+
+Porque el elemento con scroll sólo existe cuando la vista ya se dibujó. En el
+constructor, `viewChild` todavía es `undefined`. `ngAfterViewInit` se ejecuta
+una vez que la plantilla está en el DOM y el elemento ya se puede usar.
+
+#### 7. ¿Qué ventaja tiene `IntersectionObserver` frente al evento `scroll`?
+
+**Respuesta:**
+
+Con `scroll` se ejecuta código y se leen medidas del DOM en cada movimiento. Con
+`IntersectionObserver` se observa un elemento al final de la lista y el
+navegador avisa una sola vez cuando entra en pantalla, sin cálculos continuos.
+Es más eficiente y suele requerir menos código.
+
+<!-- /study-guide:section:gifs-g13-scroll-infinito -->

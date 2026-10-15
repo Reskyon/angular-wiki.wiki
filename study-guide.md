@@ -70,6 +70,8 @@ angular-ufh/
                                 Módulo G9: del servicio a la pantalla con signals
                                 Módulo G10: buscar GIFs reutilizando el servicio
                                 Módulo G11: historial de búsquedas: menú, ruta y persistencia
+                                Módulo G12: galería masonry con una cuadrícula y grupos
+                                Módulo G13: scroll infinito con paginación por offset
 ```
 
 ## Ruta recomendada
@@ -118,3 +120,5 @@ angular-ufh/
 | G9    | Del servicio a la pantalla     | Seguir un dato: servicio, signal, página y lista  |
 | G10   | Buscar GIFs                    | Reutilizar el servicio y tipar los parámetros     |
 | G11   | Historial de búsquedas         | Menú dinámico, ruta con parámetro y persistencia  |
+| G12   | Galería masonry                | Armar columnas con un `computed` y `@for` anidados |
+| G13   | Scroll infinito                | Paginar con offset y detectar el final del scroll |
