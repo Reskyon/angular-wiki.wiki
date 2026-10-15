@@ -77,6 +77,7 @@ angular-ufh/
 └── 04-country-app/             Parte 4: Country App               → página 04-country-app
                                 Módulo C1: instalar Tailwind CSS y daisyUI
                                 Módulo C2: elegir y cambiar el tema de daisyUI
+                                Módulo C3: rutas por funcionalidad con loadChildren
 ```
 
 ## Ruta recomendada
@@ -135,3 +136,4 @@ angular-ufh/
 | ----- | ------------------------------ | ------------------------------------------------- |
 | C1    | Instalar Tailwind CSS y daisyUI | Usar clases de componentes como `btn` en Angular  |
 | C2    | Temas de daisyUI                | Elegir un tema y cambiarlo mientras la app corre  |
+| C3    | Rutas por funcionalidad         | Dividir las rutas con `loadChildren` y carga perezosa |

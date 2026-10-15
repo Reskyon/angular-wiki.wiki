@@ -395,3 +395,256 @@ una app con selector de tema suele fijar el atributo, y una que sólo quiere
 respetar al sistema deja que actúen las banderas.
 
 <!-- /study-guide:section:country-c2-temas -->
+
+---
+
+<!-- study-guide:section:country-c3-rutas-por-feature -->
+## Módulo C3: Rutas por funcionalidad con `loadChildren`
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para organizar las rutas de otro proyecto de la misma forma.
+
+### El problema que resuelve
+
+Al principio, todas las rutas viven en un solo archivo, `app.routes.ts`. Con
+dos o tres pantallas no pasa nada, pero a medida que la app crece ese archivo
+se llena de rutas de países, de usuarios, de pedidos... y cualquiera que lo
+abra tiene que leer todo para encontrar lo suyo.
+
+La solución es que **cada funcionalidad (*feature*) tenga su propio archivo de
+rutas**, y que el archivo principal sólo diga "todo lo que empiece por
+`country` se resuelve allá".
+
+```text
+Antes (ejemplo)                Después
+app.routes.ts                  app.routes.ts          ← sólo lo general
+ ├─ ''                          ├─ ''                  (inicio)
+ ├─ country                     ├─ country  ──────┐    "esto lo resuelve
+ ├─ country/by-capital          └─ **             │     otro archivo"
+ ├─ country/by-region                              ▼
+ ├─ country/by-name            country/country.routes.ts
+ └─ **                          ├─ ''
+                                ├─ by-capital
+                                └─ by-region
+```
+
+### Las piezas del proyecto
+
+```text
+src/app/
+├── app.routes.ts                       rutas generales (inicio, comodín)
+├── app.html                            <router-outlet />
+├── shared/pages/home-page/             pantalla de inicio
+└── country/
+    ├── country.routes.ts               rutas de la funcionalidad "country"
+    └── pages/by-capital/               pantalla "por capital"
+```
+
+### Paso 1: las rutas generales
+
+```ts
+// app.routes.ts
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () => import('./shared/pages/home-page/home-page.component'),
+  },
+  {
+    path: 'country',
+    loadChildren: () => import('./country/country.routes'),
+  },
+  {
+    path: '**',
+    redirectTo: '',
+  },
+]
+```
+
+| Ruta | Qué hace |
+| ---- | -------- |
+| `path: ''` + `loadComponent` | La pantalla de inicio. Se carga **sólo cuando se visita** |
+| `path: 'country'` + `loadChildren` | Delega: todo lo que empiece por `/country` lo resuelve otro archivo de rutas, que también se carga **cuando hace falta** |
+| `path: '**'` + `redirectTo: ''` | Comodín: cualquier dirección que no coincida con nada manda al inicio |
+
+El orden importa: Angular prueba las rutas **de arriba hacia abajo** y se queda
+con la primera que coincide. Por eso el comodín `**` va siempre al final.
+
+### Paso 2: las rutas de la funcionalidad
+
+```ts
+// country/country.routes.ts
+import { Routes } from '@angular/router'
+import { ByCapitalComponent } from './pages/by-capital/by-capital.component'
+
+export const countryRoutes: Routes = [
+  {
+    path: '',
+    component: ByCapitalComponent,
+  },
+]
+
+export default countryRoutes
+```
+
+- Aquí `path: ''` significa **"justo `/country`"**, porque este archivo ya está
+  colgado de `country`: las rutas de un archivo hijo se suman a la ruta
+  del padre.
+- En el proyecto, el arreglo todavía no lleva el tipo (`countryRoutes = [...]`);
+  con `: Routes` el editor autocompleta y avisa de errores, por eso se muestra
+  tipado.
+- El archivo termina con `export default`: es lo que permite escribir
+  `import('./country/country.routes')` en el padre sin indicar el nombre de
+  nada.
+
+### Cómo se arman las direcciones
+
+```text
+/               →  app.routes: path ''                    → HomePage
+/country        →  app.routes: 'country'
+                      └─ country.routes: ''               → ByCapital
+/country/otra   →  'country' coincide, pero no hay hija 'otra'
+                      └─ cae en '**' de app.routes        → redirige a '/'
+/lo-que-sea     →  '**'                                   → redirige a '/'
+```
+
+Esto se comprobó abriendo la app en el navegador: `/` muestra el inicio,
+`/country` muestra la pantalla de capital, y tanto `/lo-que-sea` como
+`/country/otra` terminan en el inicio.
+
+### Paso 3: el lugar donde se dibuja
+
+```html
+<!-- app.html -->
+<router-outlet />
+```
+
+`<router-outlet />` es el hueco donde Angular pone el componente de la ruta
+activa. Al cambiar de dirección, cambia lo que hay en ese hueco; el resto de la
+plantilla, si lo hubiera, no se toca.
+
+### `export default` y `export class`: cuándo cada uno
+
+| Archivo | Cómo se carga | Exportación |
+| ------- | ------------- | ----------- |
+| `HomePageComponent` | `loadComponent: () => import(...)` (perezosa) | `export default class` |
+| `country.routes.ts` | `loadChildren: () => import(...)` (perezosa) | `export default` del arreglo |
+| `ByCapitalComponent` | `import { ByCapitalComponent } from ...` (normal) | `export class` con nombre |
+
+La regla del proyecto: **`export default` sólo para lo que se carga con
+`import()` desde una ruta**. Lo que se usa con un `import` normal (como
+`ByCapitalComponent`, que ya viaja dentro del archivo de rutas) lleva
+`export class` con nombre.
+
+### Lo que se gana: carga perezosa
+
+Al compilar, Angular genera un archivo separado por cada `import()` de una ruta:
+
+```text
+Lazy chunk files    | Names
+chunk-….js          | country-routes
+chunk-….js          | home-page-component
+```
+
+El código de `country` **no se descarga** hasta que el usuario entra en
+`/country`. En una app grande, eso hace que la primera carga sea mucho más
+liviana.
+
+### Instructivo: organizar otra app así
+
+1. Crea una carpeta por funcionalidad (`country/`, `users/`...), con sus
+   páginas dentro (`pages/`).
+2. En cada una, un archivo `<feature>.routes.ts` con un arreglo tipado como
+   `Routes`, y `export default` de ese arreglo.
+3. En `app.routes.ts`, una entrada por funcionalidad:
+   `{ path: 'country', loadChildren: () => import('./country/country.routes') }`.
+4. Las pantallas sueltas que no pertenecen a una funcionalidad (inicio) van en
+   `shared/pages/` con `loadComponent`.
+5. El comodín `**` con `redirectTo` va **al final** de `app.routes.ts`.
+6. En la plantilla raíz, un `<router-outlet />`.
+7. Para añadir una pantalla nueva a la funcionalidad, se agrega una entrada en
+   su `*.routes.ts` (por ejemplo `{ path: 'by-region', component: ... }`) y no se
+   toca `app.routes.ts`.
+
+### Errores comunes
+
+- **Poner el comodín `**` antes que otras rutas:** como Angular se queda con la
+  primera que coincide, todo lo que esté debajo deja de alcanzarse.
+- **Escribir `path: '/country'` con barra inicial:** Angular rechaza la
+  configuración al arrancar. Los `path` van sin barra al principio.
+- **Repetir el prefijo en la ruta hija:** si el padre ya es `country`, la hija
+  es `path: 'by-capital'`, no `path: 'country/by-capital'`.
+- **Olvidar el `export default` en el archivo de rutas:** `import('./...')` no
+  encuentra qué usar y la ruta falla al cargarse.
+- **No tipar el arreglo como `Routes`:** funciona, pero se pierde el autocompletado
+  y el aviso de errores en las propiedades (`pth` en vez de `path` pasaría
+  desapercibido).
+- **Olvidar `<router-outlet />`:** la ruta cambia en la barra de direcciones,
+  pero no se dibuja nada.
+- **Usar `export default` en componentes que no se cargan con `import()`:** al
+  importarlos con llaves en otra plantilla, Angular dice que el elemento no se
+  conoce.
+
+### Resumen
+
+Cada funcionalidad tiene su propio archivo de rutas, y `app.routes.ts` sólo
+la enlaza con `loadChildren`, de modo que el archivo principal se mantiene
+corto y el código de cada funcionalidad se descarga cuando se usa. Las rutas
+hijas se suman a la del padre (`''` dentro de `country` es `/country`), el
+comodín va al final, y `export default` se usa sólo para lo que se carga con
+`import()` desde una ruta.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué diferencia hay entre `loadComponent` y `loadChildren`?
+
+**Respuesta:**
+
+`loadComponent` carga **un componente** de forma perezosa, para una sola
+pantalla. `loadChildren` carga **un conjunto de rutas** (con sus propias
+pantallas y subrutas) cuando se visita el prefijo indicado. En ambos casos el
+código no se descarga hasta que hace falta; la diferencia es el tamaño de lo
+que se delega.
+
+#### 2. ¿Qué significa `path: ''` dentro de `country.routes.ts`?
+
+**Respuesta:**
+
+Que la ruta coincide **justo con el prefijo del padre**: como el archivo está
+colgado de `country`, `path: ''` equivale a `/country`. Las rutas de un archivo
+hijo se suman a la del padre, así que no hay que repetir `country` en ellas.
+
+#### 3. ¿Por qué el comodín `**` va al final?
+
+**Respuesta:**
+
+Porque el enrutador recorre las rutas en orden y se queda con la **primera**
+que coincide. `**` coincide con cualquier dirección: si estuviera antes, taparía
+a todas las que están debajo y nunca se alcanzarían.
+
+#### 4. ¿Qué pasa con `/country/otra` si `country.routes.ts` sólo define `''`?
+
+**Respuesta:**
+
+El prefijo `country` coincide, pero no hay ninguna hija para `otra`. El
+enrutador sigue buscando en el resto de las rutas de `app.routes.ts` y termina
+en el comodín `**`, que redirige al inicio. Se comprobó en el navegador: la
+dirección acaba mostrando la pantalla de inicio.
+
+#### 5. ¿Para qué sirve el `export default` en un archivo de rutas?
+
+**Respuesta:**
+
+Para poder escribir `loadChildren: () => import('./country/country.routes')`
+sin nombrar la exportación: Angular toma la exportación por defecto del módulo
+cargado. Sin ella habría que indicar el nombre con un `.then(m => m.countryRoutes)`.
+
+#### 6. ¿Qué se gana al dividir las rutas por funcionalidad?
+
+**Respuesta:**
+
+Dos cosas: **orden** (cada funcionalidad tiene sus rutas en un solo sitio y
+`app.routes.ts` no crece) y **rendimiento** (con `loadChildren`, Angular genera
+un archivo aparte por funcionalidad y sólo lo descarga cuando el usuario entra,
+por lo que la carga inicial es menor).
+
+<!-- /study-guide:section:country-c3-rutas-por-feature -->
