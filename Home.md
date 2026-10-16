@@ -7,10 +7,17 @@ La wiki se escribe en el repositorio privado `github.com/Reskyon/angular-ufh` y 
 sola a [github.com/Reskyon/angular-wiki](https://github.com/Reskyon/angular-wiki/wiki),
 que es pública y de sólo lectura.
 
-La aplicación de ejemplo de la Parte 2 (`02-bases/`) está publicada en
-[angular-basics.reskyon.com](https://angular-basics.reskyon.com/), y esta
-wiki también como sitio web en
-[angular-wiki.reskyon.com](https://angular-wiki.reskyon.com/).
+Las aplicaciones de ejemplo de cada proyecto están publicadas con Coolify:
+
+| Parte                | Proyecto          | Sitio publicado                                                    |
+| -------------------- | ----------------- | ------------------------------------------------------------------ |
+| Parte 2: Angular     | `02-bases/`       | [angular-basics.reskyon.com](https://angular-basics.reskyon.com/)  |
+| Parte 3: GIFs App    | `03-gifs-app/`    | [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/)      |
+| Parte 4: Country App | `04-country-app/` | [angular-country.reskyon.com](https://angular-country.reskyon.com/) |
+
+La Parte 1 (`01-typescript-intro/`) no se publica: sus resultados se ven en la
+consola del navegador al ejecutarla en local. Esta wiki también está como
+sitio web en [angular-wiki.reskyon.com](https://angular-wiki.reskyon.com/).
 
 ## Navegación
 
