@@ -1269,7 +1269,7 @@ Antes                                   Después
 
 ```text
 src/app/country/
-├── interfaces/country.interfaces.ts   la FORMA de una opción  (TopMenuOption)
+├── interfaces/top-menu.interfaces.ts  la FORMA de una opción  (TopMenuOption)
 ├── constants/country.constants.ts     los DATOS               (menuOptions)
 ├── utils/country.utils.ts             una función auxiliar    (hyphenatedToTitleCase)
 └── components/top-menu/               el componente que los muestra
@@ -1284,7 +1284,7 @@ src/app/country/
 ### Paso 1: la interfaz
 
 ```ts
-// country/interfaces/country.interfaces.ts
+// country/interfaces/top-menu.interfaces.ts
 export type Target = '_self' | '_blank'
 
 export interface TopMenuOption {
@@ -1374,7 +1374,7 @@ trozo y el resto de pasos funciona igual.
 ```ts
 // top-menu.component.ts
 import { menuOptions } from '../../constants/country.constants'
-import { TopMenuOption } from '../../interfaces/country.interfaces'
+import { TopMenuOption } from '../../interfaces/top-menu.interfaces'
 
 export class TopMenuComponent {
   menuOptions: TopMenuOption[] = menuOptions
@@ -1423,23 +1423,13 @@ Se comprobó en el navegador: el menú muestra cuatro opciones (*By Capital*,
 *By Country*, *By Region* y *Wiki*), cada icono con su trazo, con tamaño 18 y el
 `viewBox` fijo en `0 0 24 24`.
 
-### Estado actual: `route` y `target` todavía no se usan
+### Qué falta: que el enlace use `route` y `target`
 
-Esto es importante para no confundirse: las opciones ya traen `route` y
-`target`, pero la etiqueta `<a>` de la plantilla **todavía no los usa**. Se
-comprobó en el navegador: ninguno de los cuatro enlaces tiene `href`,
-`routerLink` ni `target`, así que hacer clic no navega.
-
-El paso siguiente depende del tipo de destino:
-
-| Destino | Cómo enlazarlo |
-| ------- | -------------- |
-| **Interno** (`by-capital`, una ruta de la app) | `[routerLink]="option.route"`: navega sin recargar la página y resuelve la ruta relativa desde donde está el componente |
-| **Externo** (`https://…`, como la *Wiki*) | `[attr.href]="option.route"` con `[attr.target]="option.target"` y `rel="noopener"` |
-
-`routerLink` sólo sirve para rutas **de la aplicación**: una dirección externa
-necesita un `href` normal. Y al abrir una pestaña nueva (`_blank`), `rel="noopener"`
-evita que la página abierta pueda acceder a la ventana que la abrió.
+Los datos ya traen `route` y `target`; lo que falta es que la etiqueta `<a>` los
+use, y ahí hay una trampa: una de las opciones (la *Wiki*) es un sitio externo y
+`routerLink` no sirve para eso. Cómo resolverlo, con la plantilla compartida y
+las dos ramas, está en el
+[Módulo C8](04-country-app#módulo-c8-enlaces-internos-y-externos-en-un-menú).
 
 Además, hoy sólo existe la ruta hija `by-capital`; `by-country` y `by-region`
 todavía no están en `country.routes.ts`, y el comodín las llevaría de vuelta a
@@ -1483,8 +1473,8 @@ Para evitar un HTML repetido, se separan los datos de la estructura: una
 **interfaz** describe cada opción, un **arreglo tipado** en `constants/` las
 contiene, una **función** en `utils/` deriva lo que se puede derivar, el
 componente asigna el arreglo a una propiedad y la plantilla lo recorre con un
-`@for`. Agregar una opción pasa a ser agregar un objeto. En el estado actual,
-`route` y `target` ya están en los datos pero el enlace todavía no los usa.
+`@for`. Agregar una opción pasa a ser agregar un objeto. Cómo enlazar cada
+opción, interna o externa, se ve en el Módulo C8.
 
 ### Preguntas de entrevista
 
@@ -1526,3 +1516,263 @@ conviene añadir `rel="noopener"`. Usar `routerLink` con una URL externa no
 funciona, porque se interpreta como una ruta interna.
 
 <!-- /study-guide:section:country-c7-menu-datos -->
+
+---
+
+<!-- study-guide:section:country-c8-enlaces -->
+## Módulo C8: Enlaces internos y externos en un menú
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para un menú que mezcla rutas de la app con direcciones de otros sitios.
+
+### El problema que resuelve
+
+En el [Módulo C7](04-country-app#módulo-c7-un-menú-dirigido-por-datos) el menú
+ya sale de un arreglo, y una de sus opciones es la *Wiki*, cuya dirección es un
+sitio externo (`https://angular-wiki.reskyon.com/`). La primera idea es usar
+`routerLink` para todas:
+
+```html
+<a [routerLink]="option.route" [target]="option.target">
+```
+
+Con las rutas de la app funciona. Con la *Wiki* no. `routerLink` sólo conoce
+**rutas de la aplicación**, así que trata la dirección completa como una ruta
+relativa más. Midiendo el `href` que genera:
+
+| Opción | `href` generado |
+| ------ | --------------- |
+| By Capital | `/country/by-capital` (bien) |
+| Wiki | `/country/https:/angular-wiki.reskyon.com` (mal) |
+
+Al hacer clic se abre otra pestaña de **la propia app** en esa ruta inventada;
+el comodín la manda a `by-capital` y nunca se llega a la wiki.
+
+### Un intento que parece lógico y no funciona
+
+Un solo `<a>` que use `routerLink` o `href` según el caso:
+
+```html
+<a
+  [routerLink]="isExternal(option) ? null : option.route"
+  [attr.href]="isExternal(option) ? option.route : null"
+>
+```
+
+Se probó: la opción externa queda **sin `href`**. `routerLink` también escribe
+el atributo `href` y su valor gana sobre el enlace propio. La salida es usar
+**dos etiquetas `<a>` distintas**, una para cada tipo.
+
+### La solución: dos ramas y una plantilla compartida
+
+El problema de usar dos `<a>` es repetir el icono y el texto en las dos. Se
+evita guardando ese contenido en un `<ng-template>` y pidiendo a cada `<a>` que
+lo dibuje con `NgTemplateOutlet`.
+
+```ts
+// top-menu.component.ts
+import { NgTemplateOutlet } from '@angular/common'
+import { RouterLink } from '@angular/router'
+
+@Component({
+  selector: 'country-top-menu',
+  imports: [RouterLink, NgTemplateOutlet],
+  templateUrl: './top-menu.component.html',
+})
+export class TopMenuComponent {
+  menuOptions: TopMenuOption[] = menuOptions
+
+  // An absolute URL (http or https) is an external link, anything else is a route of this app.
+  isExternal(option: TopMenuOption): boolean {
+    return option.route.startsWith('http')
+  }
+}
+```
+
+```html
+<!-- top-menu.component.html -->
+@for (option of menuOptions; track option.route) {
+  <li>
+    @if (isExternal(option)) {
+      <a [attr.href]="option.route" [attr.target]="option.target" rel="noopener noreferrer">
+        <ng-container
+          [ngTemplateOutlet]="content"
+          [ngTemplateOutletContext]="{ $implicit: option }"
+        />
+      </a>
+    } @else {
+      <a [routerLink]="option.route">
+        <ng-container
+          [ngTemplateOutlet]="content"
+          [ngTemplateOutletContext]="{ $implicit: option }"
+        />
+      </a>
+    }
+  </li>
+}
+
+<ng-template #content let-option>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    [attr.width]="iconSize"
+    [attr.height]="iconSize"
+    [attr.viewBox]="viewBox"
+  >
+    <path d="M0 0h24v24H0z" fill="none" />
+    <path fill="none" stroke="currentColor" [attr.d]="option.iconPath" />
+  </svg>
+
+  {{ option.label }}
+</ng-template>
+```
+
+### Cómo funciona cada pieza
+
+| Pieza | Qué hace |
+| ----- | -------- |
+| `isExternal(option)` | Decide por la dirección: si empieza por `http`, es externa; si no, es una ruta de la app |
+| `@if … @else` | Dibuja una etiqueta `<a>` distinta según el caso |
+| `<ng-template #content>` | Guarda el contenido (icono y texto) **sin dibujarlo**: una plantilla es una receta, no un elemento |
+| `<ng-container>` | Un contenedor que **no genera ningún elemento** en el HTML; sólo sirve de lugar para algo |
+| `[ngTemplateOutlet]="content"` | Pide que se dibuje esa plantilla justo ahí |
+| `[ngTemplateOutletContext]="{ $implicit: option }"` | Le pasa datos: `$implicit` es el valor por defecto |
+| `let-option` | Recibe ese valor `$implicit` y lo llama `option` dentro de la plantilla |
+
+La razón de la plantilla **no** es que el contenido sea distinto en cada caso:
+el icono y el texto son idénticos. Lo que cambia es la etiqueta `<a>` que los
+envuelve. La plantilla compartida evita repetir el `<svg>`.
+
+### Por qué cada atributo del enlace externo
+
+```html
+<a [attr.href]="option.route" [attr.target]="option.target" rel="noopener noreferrer">
+```
+
+- **`href`** es la dirección: un enlace normal, que el navegador carga entero.
+- **`target`** viene de los datos: `_blank` abre otra pestaña. Si una opción no
+  trae `target`, el enlace se abre en la misma.
+- **`rel="noopener noreferrer"`** protege al abrir una pestaña nueva: evita que
+  la página abierta pueda controlar la ventana desde la que se abrió, y que se
+  le envíe la dirección de origen.
+
+Se enlazan con `[attr.…]` por la misma razón que en el
+[Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding): se escribe el
+**atributo** del HTML directamente.
+
+### Resultado medido
+
+Con esa plantilla se abrió la app y se leyeron los cuatro enlaces:
+
+| Opción | `href` | `target` |
+| ------ | ------ | -------- |
+| By Capital, By Country, By Region | `/country/by-…` | (ninguno: misma pestaña) |
+| Wiki | `https://angular-wiki.reskyon.com/` | `_blank`, con `rel="noopener noreferrer"` |
+
+Cada enlace conserva su icono y su texto, y el tipo compila sin errores.
+
+### Alternativas para decidir si es externa
+
+| Opción | Cómo | Cuándo |
+| ------ | ---- | ------ |
+| Por la dirección (la usada) | `option.route.startsWith('http')` | Lo más corto; vale mientras todas las externas sean `http(s)` |
+| Un campo en los datos | `external?: boolean` en `TopMenuOption` | Cuando se prefiere que sea explícito, sin deducirlo |
+| Por `target` | `option.target === '_blank'` | **No recomendada**: una ruta interna también podría abrirse en otra pestaña |
+
+### Dos detalles de la plantilla
+
+- El `<ng-template #content>` queda dentro del `<ul>`, pero **no se dibuja**: sólo
+  se dibuja donde un `ngTemplateOutlet` lo pida.
+- `let-option` no tiene tipo: dentro de la plantilla, `option` es de tipo
+  `any`. Es una limitación conocida de las plantillas con contexto.
+
+### Qué falta
+
+Las rutas `by-country` y `by-region` generan su enlace bien, pero **todavía no
+existen** en `country.routes.ts`: el comodín las devuelve a `by-capital`. No es
+un fallo del enlace.
+
+### Instructivo: un menú con enlaces internos y externos
+
+1. En los datos, cada opción trae `route` y, si hace falta, `target`.
+2. En la clase, un método `isExternal(option)` que decide si la dirección es
+   externa.
+3. En la plantilla, un `@if (isExternal(option)) { … } @else { … }` con **dos**
+   etiquetas `<a>`.
+4. En la externa, `[attr.href]`, `[attr.target]` y `rel="noopener noreferrer"`.
+5. En la interna, `[routerLink]`, sin `href`.
+6. El contenido común (icono, texto) en un `<ng-template #nombre let-x>` al final
+   del archivo, y en cada `<a>` un
+   `<ng-container [ngTemplateOutlet]="nombre" [ngTemplateOutletContext]="{ $implicit: x }" />`.
+7. Importar `RouterLink` y `NgTemplateOutlet` en el `imports` del componente.
+
+### Errores comunes
+
+- **Usar `routerLink` con una dirección externa:** se convierte en una ruta de la
+  app y no lleva al sitio.
+- **Un solo `<a>` con `routerLink` y `[attr.href]` condicionales:** `routerLink`
+  gana y el `href` externo desaparece.
+- **Olvidar `NgTemplateOutlet` en `imports`:** la plantilla compartida no se
+  dibuja.
+- **Olvidar `$implicit` en el contexto:** `let-option` queda vacío y el icono y
+  el texto salen en blanco.
+- **Abrir en otra pestaña sin `rel="noopener noreferrer"`:** la página abierta
+  puede acceder a la ventana de origen.
+- **Repetir el `<svg>` en las dos ramas:** funciona, pero obliga a cambiarlo en
+  dos sitios.
+
+### Resumen
+
+`routerLink` sólo sirve para rutas de la app: una dirección externa necesita un
+`<a>` con `href`. Como no se puede combinar en una sola etiqueta, se usan dos
+ramas (`@if … @else`) y el contenido común va en un `<ng-template>` que cada
+rama dibuja con `NgTemplateOutlet`. El enlace externo lleva el `target` de los
+datos y `rel="noopener noreferrer"`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué `routerLink` no sirve para un enlace a otro sitio?
+
+**Respuesta:**
+
+Porque `routerLink` navega **dentro de la aplicación**: convierte lo que recibe
+en una ruta del enrutador. Si recibe `https://otro-sitio.com`, la trata como una
+ruta relativa más y genera una dirección inexistente de la propia app. Para
+salir a otro sitio hace falta un `<a>` normal con `href`.
+
+#### 2. ¿Para qué sirve `NgTemplateOutlet`?
+
+**Respuesta:**
+
+Para dibujar una plantilla (`<ng-template>`) en el lugar que se indique, y
+poder reutilizarla en varios sitios o ramas. Aquí evita repetir el icono y el
+texto en la rama interna y en la externa. Se le pasan datos con el contexto, y
+dentro de la plantilla se leen con `let-`.
+
+#### 3. ¿Qué hace `$implicit` en el contexto de una plantilla?
+
+**Respuesta:**
+
+Es el valor por defecto del contexto. `{ $implicit: option }` entrega `option`
+como valor implícito, y `let-option` (sin indicar nombre de propiedad) lo recibe.
+Si el contexto tuviera más propiedades, se leerían con `let-nombre="propiedad"`.
+
+#### 4. ¿Por qué los enlaces externos llevan `rel="noopener noreferrer"`?
+
+**Respuesta:**
+
+Cuando un enlace abre una pestaña nueva, esa página podría acceder a la ventana
+que la abrió. `noopener` lo impide, y `noreferrer` evita además enviar la
+dirección de origen. Es una medida básica de seguridad al enlazar a sitios que
+no controlas.
+
+#### 5. ¿Qué diferencia hay entre `<ng-template>` y `<ng-container>`?
+
+**Respuesta:**
+
+`<ng-template>` guarda un trozo de plantilla **sin dibujarlo**: sólo se dibuja
+cuando alguien lo pide (por ejemplo, con `ngTemplateOutlet`).
+`<ng-container>` **sí se procesa**, pero no genera ningún elemento en el HTML:
+sirve para agrupar o para ser el lugar donde se dibuja algo, sin añadir una
+etiqueta de más.
+
+<!-- /study-guide:section:country-c8-enlaces -->
