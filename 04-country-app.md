@@ -1102,9 +1102,20 @@ Los campos de una clase se inicializan **en orden**. `viewBox` usa `iconSize`,
 así que debe ir después. Si se escribieran al revés, `iconSize` valdría
 `undefined` en ese momento y TypeScript lo marca.
 
-Si en el futuro `iconSize` pasa a ser una entrada (`input()`) o una señal, el
-`viewBox` debe ser un `computed`, para que se recalcule cuando el tamaño
-cambie.
+Si `iconSize` pasa a ser una entrada (`input()`) o una señal, el `viewBox` **no**
+tiene por qué cambiar: sólo `width` y `height` leen la señal
+(`[attr.width]="iconSize()"`). Un `computed` para el `viewBox` sólo tiene
+sentido si lo que varía es la **cuadrícula original** del icono (16, 20 o 24),
+no el tamaño con que se muestra:
+
+```ts
+iconGrid = signal(24)                        // cuadrícula en la que se dibujó
+iconSize = signal(32)                        // tamaño en pantalla
+viewBox = computed(() => `0 0 ${this.iconGrid()} ${this.iconGrid()}`)
+```
+
+La regla para recordarlo: el `viewBox` depende del **dibujo**; `width` y
+`height`, de **dónde se muestra**.
 
 ### Color: `currentColor`
 
