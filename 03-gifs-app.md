@@ -38,9 +38,11 @@ lees: cada módulo describe algo que se puede ver ahí.
   galería masonry ([Módulo G12](#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos))
   y scroll infinito con paginación
   ([Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset)).
-- **Herramientas.** Publicar en Coolify pasando la clave sin subirla a git
-  ([Módulo G8](#módulo-g8-desplegar-en-coolify)) y depurar con breakpoints en
-  VS Code ([Módulo G14](#módulo-g14-depurar-con-vs-code)).
+- **Herramientas.** Publicar en Coolify
+  ([Módulo G8](#módulo-g8-desplegar-en-coolify)), depurar con breakpoints en
+  VS Code ([Módulo G14](#módulo-g14-depurar-con-vs-code)) y esconder la clave
+  de la API detrás de un proxy para que nunca llegue al navegador
+  ([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -561,6 +563,13 @@ estado y siendo mucho más rápido.
 
 <!-- study-guide:section:gifs-g5-environments -->
 ## Módulo G5: Environments y path alias
+
+> **Actualización.** La parte de este módulo sobre `.env`, `set-env.mjs` y
+> `secrets.ts` describe cómo se hizo en el curso: la clave quedaba fuera de git
+> pero viajaba en el JavaScript del navegador. Después se reemplazó por un
+> proxy, y esas piezas ya no están en el proyecto. La forma actual está en el
+> [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy). Lo de los
+> environments y el alias sigue vigente.
 
 ### El problema que resuelve
 
@@ -1252,6 +1261,13 @@ flexibilidad.
 
 <!-- study-guide:section:gifs-g8-deploy-coolify -->
 ## Módulo G8: Desplegar en Coolify
+
+> **Actualización.** Las variables de build con prefijo `NG_APP_` de este
+> módulo ya no se usan. Hoy la clave es una única variable de ejecución,
+> `GIPHY_API_KEY`, que lee Nginx al arrancar el contenedor; el build no
+> necesita ninguna clave. Está explicado en el
+> [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy). El resto del
+> módulo (Dockerfile, Nginx, Coolify) sigue igual.
 
 Este módulo cuenta cómo se publicó `03-gifs-app` en
 **https://angular-gifs.reskyon.com**. La receta es la misma que la de
@@ -3102,3 +3118,235 @@ valor hay que evaluar la llamada, añadiendo `miSignal()` al panel **Watch** o
 escribiéndola en la consola de depuración.
 
 <!-- /study-guide:section:gifs-g14-debug-vscode -->
+---
+
+<!-- study-guide:section:gifs-g15-api-key-proxy -->
+## Módulo G15: La clave de Giphy detrás de un proxy
+
+### El problema que resuelve
+
+Hasta el Módulo G8 la clave de Giphy se mantenía fuera de git, pero viajaba
+igual en el JavaScript de la aplicación: cualquiera que abriera la pestaña
+*Network* del navegador en `angular-gifs.reskyon.com` la veía en cada
+petición (`?api_key=…`). Para una clave de Giphy el daño es pequeño (alguien
+podría gastar la cuota), pero la costumbre es mala: con una clave de OpenAI o
+de una base de datos sería un problema de verdad.
+
+Lo ideal sería decirle a Giphy «esta clave sólo vale desde mi dominio», como
+permite Google con sus claves. Giphy no ofrece esa opción. Entonces la
+protección se hace de nuestro lado.
+
+### Definición simple
+
+Un **proxy** es un intermediario: el navegador le pide los datos a nuestro
+propio servidor, y nuestro servidor, que es el único que conoce la clave, se
+los pide a Giphy y devuelve la respuesta. La clave nunca sale del servidor.
+
+```text
+Antes:    navegador --(api_key en la URL)--> api.giphy.com
+
+Después:  navegador --> nuestro servidor /api/giphy/... --(+ api_key)--> api.giphy.com
+```
+
+### Cómo queda en el código
+
+En la aplicación cambian dos cosas: la URL pasa a ser relativa y la petición
+ya no lleva la clave.
+
+```ts
+// environment.ts y environment.development.ts
+giphyApiUrl: '/api/giphy/v1'
+
+// gifs.service.ts
+private params: GifParams = { limit: PAGE_SIZE.toString() }
+```
+
+Una URL relativa (`/api/giphy/v1/gifs/trending`) va al mismo servidor que
+sirvió la página. Quien reciba esa petición tiene que hacer de proxy, y eso
+depende de dónde corre la aplicación.
+
+### En desarrollo: el proxy del servidor de Angular
+
+En local no hay Nginx: `ng serve` es el servidor. Angular CLI trae un proxy
+para esto, que se configura con un archivo y se registra en `angular.json`:
+
+```json
+"serve": {
+  "options": { "proxyConfig": "proxy.conf.mjs" }
+}
+```
+
+```js
+// proxy.conf.mjs
+const apiKey = process.env.GIPHY_API_KEY ?? env.GIPHY_API_KEY // env: el .env parseado
+
+export default {
+  '/api/giphy': {
+    target: 'https://api.giphy.com',
+    changeOrigin: true,
+    rewrite: (path) => {
+      const url = new URL(path.replace(/^\/api\/giphy/, ''), 'https://api.giphy.com')
+      url.searchParams.set('api_key', apiKey)
+      return url.pathname + url.search
+    },
+  },
+}
+```
+
+- `target`: a dónde reenviar lo que empiece por `/api/giphy`.
+- `rewrite`: recibe la ruta pedida por el navegador y devuelve la que se le
+  manda a Giphy: sin el prefijo `/api/giphy` y con `api_key` agregada.
+- `changeOrigin`: le dice a Giphy que la petición es para `api.giphy.com` y
+  no para `localhost`.
+
+Es un archivo `.mjs` y no `.json` porque necesita código: leer `.env` y
+modificar la URL. Corre en Node, dentro de `ng serve`, así que la clave se
+queda ahí. Si falta, el proxy detiene el arranque con un mensaje.
+
+### En producción: Nginx como proxy
+
+En el contenedor, el servidor es Nginx, y Nginx sabe hacer de proxy. La
+configuración pasa a ser una plantilla, `nginx.conf.template`, con un bloque
+nuevo:
+
+```nginx
+location ^~ /api/giphy/ {
+    valid_referers server_names;
+    if ($invalid_referer) {
+        return 403;
+    }
+
+    limit_req zone=giphy burst=20 nodelay;
+
+    set $args $args&api_key=${GIPHY_API_KEY};
+    proxy_pass https://api.giphy.com/;
+    proxy_set_header Host api.giphy.com;
+    proxy_ssl_server_name on;
+}
+```
+
+Leído de arriba abajo:
+
+1. **`valid_referers`**: sólo acepta peticiones cuyo encabezado `Referer` sea
+   una página nuestra. El navegador pone ese encabezado solo cuando la página
+   hace una petición, y no deja cambiarlo. Si viene de otro sitio o sin
+   `Referer`, responde 403.
+2. **`limit_req`**: como máximo 5 peticiones por segundo por dirección IP
+   (la zona `giphy` se define arriba del bloque `server`). Es la red de
+   seguridad para quien falsifique el `Referer` con un script.
+3. **`set $args`**: agrega `api_key` a los parámetros que ya traía la
+   petición (`limit`, `offset`, `q`).
+4. **`proxy_pass`**: reenvía a Giphy. Como la `location` termina en `/` y
+   `proxy_pass` también, Nginx quita el prefijo `/api/giphy/` y manda el
+   resto: `/api/giphy/v1/gifs/trending` llega como `/v1/gifs/trending`.
+
+**De dónde sale `${GIPHY_API_KEY}`.** Nginx no lee variables de entorno, pero
+la imagen oficial de Docker sí: al arrancar, toma los archivos de
+`/etc/nginx/templates/`, reemplaza las variables de entorno que encuentre y
+deja el resultado en `/etc/nginx/conf.d/`. Por eso el `Dockerfile` copia la
+plantilla ahí y no a `conf.d/` directamente. Las variables propias de Nginx
+(`$args`, `$uri`) no se tocan, porque no son variables de entorno.
+
+En Coolify la clave se crea como variable **de ejecución** (sin marcar
+*Available at Buildtime*): la usa Nginx cuando el contenedor arranca, no el
+build. De hecho, el build ya no necesita ninguna clave.
+
+### Lo que desaparece
+
+Con el proxy, la clave no tiene que entrar a la aplicación, así que se quitan
+las piezas que la metían: el script `set-env.mjs`, el archivo generado
+`secrets.ts`, los scripts `prestart`/`prebuild`/`pretest` y el prefijo
+`NG_APP_`. Queda un único `.env` con `GIPHY_API_KEY`, que lee el proxy de
+desarrollo. Menos piezas, y la clave en un solo lugar.
+
+### Qué protege y qué no
+
+| Medida                 | Protege de...                                   | No protege de...                          |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------- |
+| Proxy                  | Que la clave se vea en el navegador o en git    | Nada: es la base de todo lo demás         |
+| `valid_referers`       | Que otro sitio web use nuestro proxy desde un navegador | Un script o `curl` que falsifique el encabezado |
+| `limit_req`            | Que un script gaste la cuota a toda velocidad   | Un abuso lento, repartido entre muchas IPs |
+
+Lo importante es la primera fila. Las otras dos ponen el abuso tan caro que no
+vale la pena para una API gratuita.
+
+### Comparación con una clave secreta
+
+Esta receta es exactamente la que necesita una clave secreta (OpenAI, Stripe,
+una base de datos). La diferencia es que ahí no es una buena práctica: es
+obligatoria. La prueba mental: «si esta clave aparece en Twitter mañana, ¿qué
+pierdo?». Si la respuesta es «cuota», la clave es pública y el proxy es
+opcional. Si es «dinero o datos», es secreta y el proxy (o un backend) es la
+única opción.
+
+### Errores comunes
+
+- Esconder la clave de git y creer que está protegida. Si va en el JavaScript,
+  está en el navegador.
+- Marcar `GIPHY_API_KEY` como variable de build en Coolify. No falla, pero
+  Nginx no la ve en ejecución y Giphy responde 401 a todo.
+- Olvidar el `/` final en `proxy_pass https://api.giphy.com/`. Sin él, Nginx
+  manda la ruta completa (`/api/giphy/v1/...`) y Giphy responde 404.
+- Probar el proxy con `curl` sin `Referer` y pensar que está roto: el 403 es
+  la protección funcionando.
+
+### Resumen
+
+La clave vive en el servidor y nunca en el navegador: la aplicación llama a
+`/api/giphy`, y un proxy agrega la clave y reenvía a Giphy. En desarrollo el
+proxy es `ng serve` con `proxy.conf.mjs`; en producción es Nginx con una
+plantilla que la imagen rellena al arrancar. `valid_referers` y `limit_req`
+hacen que abusar del proxy no valga la pena.
+
+### Preguntas de entrevista (senior)
+
+#### 1. Una clave de API «pública de cliente» está en `.env` y fuera de git. ¿Está protegida?
+
+**Respuesta:**
+
+No. Fuera de git sólo evita que quede en el historial del repositorio. Si la
+aplicación la pone en una petición desde el navegador, cualquiera la ve en la
+pestaña *Network*. Lo que protege de verdad es que la clave no salga del
+servidor: un proxy o un backend la agrega a la petición. Para una clave que
+sólo gasta cuota es una buena práctica; para una que cobra o lee datos
+privados, es obligatorio.
+
+#### 2. ¿Por qué el proxy de desarrollo y el de producción son distintos, y cómo evitas que la aplicación se entere?
+
+**Respuesta:**
+
+Porque el servidor es distinto: en local `ng serve` (Node) y en producción
+Nginx. La aplicación no se entera porque en los dos casos llama a la misma
+URL relativa (`/api/giphy/v1`), y quien sirve la página es quien hace de
+proxy. Así los `environment` no cambian entre modos y el código del servicio
+es uno solo. El precio es mantener dos configuraciones de proxy que tienen
+que hacer lo mismo; conviene probar las dos con una misma petición.
+
+#### 3. ¿Qué garantiza y qué no garantiza revisar el encabezado `Referer`?
+
+**Respuesta:**
+
+Garantiza que un navegador no pueda usar el proxy desde otra página web,
+porque el navegador escribe ese encabezado solo y el JavaScript de la página
+no puede cambiarlo. No garantiza nada frente a un cliente que no es un
+navegador: `curl` o un script ponen el `Referer` que quieran. Por eso se
+combina con un límite de peticiones por IP, que hace que el abuso sea lento y
+poco rentable, y en servicios que importan, con autenticación de usuarios.
+También hay que saber que algunos navegadores o extensiones de privacidad
+recortan el `Referer`; con la política por defecto de los navegadores, una
+petición al mismo origen lo manda completo, así que la aplicación no se ve
+afectada.
+
+#### 4. La imagen de Nginx rellena `${GIPHY_API_KEY}` en la plantilla. ¿Qué pasaría con `$args` o `$uri`, y cómo lo evita?
+
+**Respuesta:**
+
+Si la sustitución reemplazara cualquier `$nombre`, destruiría las variables
+propias de Nginx y la configuración dejaría de funcionar. El script de
+arranque de la imagen sólo sustituye las variables de entorno que existen en
+el contenedor, así que `$args` y `$uri` quedan intactos salvo que alguien
+defina una variable de entorno con ese nombre. Si hiciera falta, la imagen
+permite acotar la sustitución a un prefijo con `NGINX_ENVSUBST_FILTER`, por
+ejemplo a las variables que empiezan por `GIPHY_`.
+
+<!-- /study-guide:section:gifs-g15-api-key-proxy -->
