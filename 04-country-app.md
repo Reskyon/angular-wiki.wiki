@@ -1,13 +1,49 @@
 # Parte 4: Country App
 
-Esta página es una parte de la [guía de estudio](study-guide); allí están el
-mapa general y la ruta recomendada. La Parte 3, con la app de GIFs, está en
-[03-gifs-app](03-gifs-app). Proyecto: `04-country-app/`.
+Segunda aplicación completa: un buscador de países. Es una aplicación Angular
+22 creada con `ng new`, con Tailwind CSS para las clases de utilidad y daisyUI
+para los componentes ya diseñados (botones, tarjetas, barras de navegación).
+Si la Parte 3 enseñó a pedir y mostrar datos, esta parte se concentra en cómo
+**organizar una aplicación que crece**: rutas por funcionalidad, un layout
+compartido, qué componentes son comunes y cuáles propios de cada pantalla, y
+piezas reutilizables que se comunican entre sí.
 
-Es una aplicación Angular 22 creada con `ng new`, con Tailwind CSS para las
-clases de utilidad y daisyUI para los componentes ya diseñados (botones,
-tarjetas, barras de navegación). Esta página va creciendo: cada módulo nuevo
-se agrega al final.
+**Proyecto:** `04-country-app/`. **Sitio publicado:**
+[angular-country.reskyon.com](https://angular-country.reskyon.com/). Ábrelo
+mientras lees: cada módulo describe algo que se puede ver ahí.
+
+Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
+cubre el armazón de la aplicación, desde los estilos hasta los componentes de
+búsqueda y lista.
+
+**Qué vas a aprender:**
+
+- **Estilos con componentes ya diseñados.** Instalar Tailwind CSS y daisyUI
+  ([Módulo C1](#módulo-c1-instalar-tailwind-css-y-daisyui)) y elegir y cambiar
+  el tema mientras la aplicación corre
+  ([Módulo C2](#módulo-c2-elegir-y-cambiar-el-tema-de-daisyui)).
+- **Rutas que escalan.** Un archivo de rutas por funcionalidad con
+  `loadChildren` ([Módulo C3](#módulo-c3-rutas-por-funcionalidad-con-loadchildren))
+  y un layout con menú compartido y rutas hijas
+  ([Módulo C4](#módulo-c4-un-layout-con-rutas-hijas)).
+- **Componentes bien ubicados.** Qué va en `shared/` y qué en cada
+  funcionalidad ([Módulo C5](#módulo-c5-componentes-compartidos-y-de-funcionalidad)),
+  iconos SVG enlazados con datos
+  ([Módulo C6](#módulo-c6-iconos-svg-con-data-binding)), un menú dirigido por
+  datos ([Módulo C7](#módulo-c7-un-menú-dirigido-por-datos)) y enlaces
+  internos y externos en ese menú
+  ([Módulo C8](#módulo-c8-enlaces-internos-y-externos-en-un-menú)).
+- **Piezas que se hablan.** Una búsqueda y una lista reutilizables que se
+  comunican con `input()` y `output()`
+  ([Módulo C9](#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan)).
+
+Cada módulo sigue el mismo orden: el problema que resuelve, el código del
+repositorio, cómo funciona por dentro, errores comunes y preguntas de
+entrevista con su respuesta.
+
+Esta página es una parte de la [guía de estudio](study-guide); allí están el
+mapa general y la ruta recomendada. Conviene haber visto antes la
+[Parte 3: GIFs App](03-gifs-app).
 
 ---
 

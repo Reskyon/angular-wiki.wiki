@@ -1,12 +1,49 @@
 # Parte 2: Angular
 
-Esta página es una parte de la [guía de estudio](study-guide); allí están el
-mapa general y la ruta recomendada. La Parte 1, sobre TypeScript, está en
-[01-typescript-intro](01-typescript-intro). Proyecto: `02-bases/`.
+Aquí empieza Angular. Esta parte todavía no construye una aplicación «de
+verdad»: crea el proyecto base con `ng new`, lo recorre carpeta por carpeta y
+usa páginas de ejemplo pequeñas para practicar lo que hace falta en cualquier
+aplicación: navegar entre páginas, repetir listas, pasar datos entre
+componentes y guardar estado en un servicio. Termina publicando ese proyecto
+en internet, que es la misma receta que usan las partes siguientes.
 
-Desde aquí la guía sigue el curso de Angular. Los ejemplos están escritos y
-compilados con **Angular 22**, la versión actual. Las diapositivas del curso
-muestran Angular 20: donde algo cambió, la guía lo dice.
+**Proyecto:** `02-bases/`. **Sitio publicado:**
+[angular-basics.reskyon.com](https://angular-basics.reskyon.com/). Ábrelo
+mientras lees: cada módulo describe algo que se puede ver ahí.
+
+Los ejemplos están escritos y compilados con **Angular 22**, la versión
+actual. Las diapositivas del curso muestran Angular 20: donde algo cambió, la
+guía lo dice.
+
+**Qué vas a aprender:**
+
+- **Qué es Angular y qué no.** Por qué es un framework *opinionado*, qué hacen
+  los decoradores y qué mitos ya no son ciertos
+  ([Qué es Angular](#qué-es-angular) y [Mitos](#mitos-sobre-angular)); y los
+  seis bloques con los que se construye todo, con su forma actual y su forma
+  legacy ([Módulo A1](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales)).
+- **Crear y entender el proyecto.** Qué pregunta `ng new`, qué hay en
+  `angular.json` y en los tres `tsconfig`
+  ([Módulo A2](#módulo-a2-crear-un-proyecto-con-ng-new)), y qué hay en cada
+  carpeta, cómo arranca la aplicación y en qué se diferencian los estilos
+  globales de los de componente
+  ([Módulo A3](#módulo-a3-estructura-de-carpetas-por-defecto)).
+- **Las primeras funcionalidades.** Navegar con `routerLink`, repetir con
+  `@for`, mostrar con `@if`, pasar datos con `input()` y `output()`, guardar
+  estado en un servicio y persistirlo en `localStorage` con un `effect`
+  ([Módulo A4](#módulo-a4-temas-puntuales)).
+- **Publicar.** Cómo una SPA se convierte en archivos estáticos y cómo se
+  sirve con Docker, Nginx, Coolify y Cloudflare
+  ([Módulo A5](#módulo-a5-desplegar-en-coolify)).
+
+Cada módulo sigue el mismo orden: el problema que resuelve, el código del
+repositorio, cómo funciona por dentro, errores comunes y preguntas de
+entrevista con su respuesta.
+
+Esta página es una parte de la [guía de estudio](study-guide); allí están el
+mapa general y la ruta recomendada. Conviene haber visto antes la
+[Parte 1: TypeScript sin framework](01-typescript-intro). Cuando termines,
+sigue con la [Parte 3: GIFs App](03-gifs-app).
 
 ---
 

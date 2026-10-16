@@ -1,8 +1,50 @@
 # Parte 1: TypeScript sin framework
 
-Proyecto: `01-typescript-intro/`. Esta página es una parte de la
-[guía de estudio](study-guide); allí están el mapa general y la ruta
-recomendada. La Parte 2, sobre Angular, está en [02-bases](02-bases).
+Antes de tocar Angular hay que hablar su idioma. Angular está escrito en
+TypeScript, y todo lo que vas a escribir en él (componentes, servicios, rutas)
+es TypeScript. Esta parte lo enseña solo, sin framework de por medio, con un
+proyecto mínimo de Vite en el que cada lección es un archivo que imprime su
+resultado en la consola del navegador. Así, cuando llegue Angular, lo nuevo
+será Angular y no el lenguaje.
+
+**Proyecto:** `01-typescript-intro/`. Es la única parte que **no se publica en
+internet**: no es una página, es una colección de ejemplos. Se ejecuta en local
+con `npm run dev` y el resultado se ve en la consola del navegador (F12). Cómo
+instalarlo y correrlo está en el `README.md` del proyecto.
+
+**Qué vas a aprender:**
+
+- **Cómo funciona TypeScript y el proyecto.** Qué hace el compilador y qué
+  hace Vite, qué son Babel y los polyfills, y qué significan `package.json`,
+  `package-lock.json` y `tsconfig.json`:
+  [Introducción](#introducción-qué-es-typescript) y
+  [Configuración del proyecto](#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson).
+- **Describir datos.** Tipos básicos, uniones y literales
+  ([Módulo 1](#módulo-1-tipos-básicos-literales-y-uniones)), arrays e
+  interfaces ([Módulo 2](#módulo-2-arrays-tipados-e-interfaces)), interfaces
+  anidadas ([Módulo 4](#módulo-4-interfaces-anidadas-tarea)) y el repaso de
+  primitivos, tuplas y enums
+  ([Tipos de datos](#tipos-de-datos-de-los-primitivos-a-tuplas-y-enums)).
+- **Escribir funciones.** Parámetros y retornos
+  ([Módulo 3](#módulo-3-funciones-y-parámetros)), desestructuración
+  ([Módulo 5](#módulo-5-desestructuración-de-objetos-y-arrays)) y funciones
+  con muchas entradas o salidas
+  ([Módulo 6](#módulo-6-parámetro-objeto-y-tuplas-de-retorno)).
+- **Organizar el código.** Módulos con `import` y `export`
+  ([Módulo 7](#módulo-7-módulos-import-y-export)) y clases con `public` y
+  `private` ([Módulo 8](#módulo-8-clases-public-y-private)).
+- **Lo que Angular usa todo el tiempo.** Genéricos
+  ([Módulo 9](#módulo-9-genéricos)), decoradores
+  ([Módulo 10](#módulo-10-decoradores)) y encadenamiento opcional con `?.` y
+  `!` (Módulo 11).
+
+Cada módulo sigue el mismo orden: el problema que resuelve, el código del
+repositorio, cómo funciona por dentro, errores comunes y preguntas de
+entrevista con su respuesta.
+
+Esta página es una parte de la [guía de estudio](study-guide); allí están el
+mapa general y la ruta recomendada. Cuando termines, sigue con la
+[Parte 2: Angular](02-bases).
 
 ---
 

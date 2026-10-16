@@ -1,13 +1,55 @@
 # Parte 3: GIFs App
 
-Esta página es una parte de la [guía de estudio](study-guide); allí están el
-mapa general y la ruta recomendada. La Parte 2, sobre las bases de Angular, está
-en [02-bases](02-bases). Proyecto: `03-gifs-app/`.
+Primera aplicación completa del curso: un buscador de GIFs que usa la API de
+Giphy. Tiene un dashboard con menú lateral, una página de tendencias, una
+búsqueda, un historial que sobrevive a la recarga, una galería en columnas y
+scroll infinito. Es una aplicación Angular 22 creada con `ng new`, con SCSS
+para los estilos de cada componente y Tailwind CSS para las clases de
+utilidad. Casi todo lo que hace una aplicación real (pedir datos, guardarlos
+en señales, mostrarlos, reaccionar a lo que escribe la persona) aparece aquí
+por primera vez.
 
-Es una aplicación Angular 22 creada con `ng new`, con SCSS para los estilos de
-cada componente y Tailwind CSS para las clases de utilidad. Tiene un dashboard
-con menú lateral y dos pantallas: *Trending*, que muestra una lista de imágenes
-de prueba, y *Search*, que todavía es una página vacía.
+**Proyecto:** `03-gifs-app/`. **Sitio publicado:**
+[angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/). Ábrelo mientras
+lees: cada módulo describe algo que se puede ver ahí.
+
+**Qué vas a aprender:**
+
+- **Montar la base.** Tailwind CSS conviviendo con SCSS
+  ([Módulo G1](#módulo-g1-instalar-tailwind-css-en-un-proyecto-con-scss)),
+  rutas que se descargan al visitarlas
+  ([Módulo G2](#módulo-g2-rutas-con-carga-perezosa)), un dashboard partido en
+  componentes ([Módulo G3](#módulo-g3-dashboard-modular-con-componentes-anidados)),
+  un menú generado desde datos
+  ([Módulo G4](#módulo-g4-menú-dinámico-con-for-y-routerlink)) y las claves
+  fuera de git con environments y alias
+  ([Módulo G5](#módulo-g5-environments-y-path-alias)).
+- **De la API a la pantalla.** Pasar datos de padre a hijo con
+  `input.required` ([Módulo G6](#módulo-g6-lista-de-gifs-con-inputrequired-y-signal)),
+  por qué Angular usa `HttpClient` y no `fetch` ni Axios
+  ([Módulo G7](#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient)),
+  el recorrido completo servicio → señal → página → lista
+  ([Módulo G9](#módulo-g9-del-servicio-a-la-pantalla-con-signals)) y la
+  búsqueda reutilizando ese mismo servicio
+  ([Módulo G10](#módulo-g10-buscar-gifs-reutilizando-el-servicio)).
+- **Funcionalidades de aplicación real.** Historial con menú, ruta con
+  parámetro y persistencia
+  ([Módulo G11](#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia)),
+  galería masonry ([Módulo G12](#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos))
+  y scroll infinito con paginación
+  ([Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset)).
+- **Herramientas.** Publicar en Coolify pasando la clave sin subirla a git
+  ([Módulo G8](#módulo-g8-desplegar-en-coolify)) y depurar con breakpoints en
+  VS Code ([Módulo G14](#módulo-g14-depurar-con-vs-code)).
+
+Cada módulo sigue el mismo orden: el problema que resuelve, el código del
+repositorio, cómo funciona por dentro, errores comunes y preguntas de
+entrevista con su respuesta.
+
+Esta página es una parte de la [guía de estudio](study-guide); allí están el
+mapa general y la ruta recomendada. Conviene haber visto antes la
+[Parte 2: Angular](02-bases). Cuando termines, sigue con la
+[Parte 4: Country App](04-country-app).
 
 ---
 
