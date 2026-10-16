@@ -1642,6 +1642,90 @@ La razón de la plantilla **no** es que el contenido sea distinto en cada caso:
 el icono y el texto son idénticos. Lo que cambia es la etiqueta `<a>` que los
 envuelve. La plantilla compartida evita repetir el `<svg>`.
 
+### La receta y el plato: cómo se relacionan `ng-template` y `ng-container`
+
+Una forma de recordarlo es pensar en una **receta** y un **plato vacío**:
+
+```text
+<ng-template #content let-option>      →  la RECETA   (icono + texto; no se cocina sola)
+<ng-container>                         →  el PLATO    (un lugar vacío, sin elemento propio)
+ngTemplateOutlet                       →  "sirve ESTA receta en ESTE plato"
+ngTemplateOutletContext                →  los INGREDIENTES que se le pasan a la receta
+```
+
+1. **`<ng-template>` es la receta.** Guarda el icono y el texto, pero **no dibuja
+   nada** por sí misma: sólo se dibuja cuando alguien lo pide. `#content` es su
+   nombre (una *variable de referencia de plantilla*), y `let-option` es una
+   variable que la receta recibe al dibujarse.
+2. **`<ng-container>` es el plato vacío.** No crea ningún elemento en el HTML:
+   sólo marca un lugar donde se va a dibujar algo, como un marcador invisible.
+3. **`ngTemplateOutlet` es la directiva que los une.** Dice "dibuja *esta*
+   plantilla *aquí*". Su valor es la receta: `[ngTemplateOutlet]="content"`.
+4. **`ngTemplateOutletContext` son los datos que se le entregan a la receta.** Es
+   un objeto, y cada clave se convierte en un valor que la plantilla puede leer.
+
+### Qué significa cada valor
+
+```html
+<ng-container
+  [ngTemplateOutlet]="content"
+  [ngTemplateOutletContext]="{ $implicit: option }"
+/>
+```
+
+| Lo que se escribe | Qué significa |
+| ----------------- | ------------- |
+| `[ngTemplateOutlet]="content"` | "Dibuja la plantilla que se llama `content`" (la del `#content`) |
+| `[ngTemplateOutletContext]="{ … }"` | "Y entrégale este objeto como datos" |
+| `$implicit: option` | La clave especial `$implicit` es el valor **principal** (el que va por defecto): aquí, la opción actual del menú |
+| `let-option` (en el `<ng-template>`) | Recibe el valor `$implicit` y lo llama `option` dentro de la plantilla |
+
+Dicho de forma sencilla: *"dibuja la plantilla `content` aquí, dándole la opción
+actual"*.
+
+### Qué otros valores se les pueden dar
+
+Los valores salen de la definición de Angular. Además, en el navegador se comprobó
+que una plantilla se dibuja, que `null` en `ngTemplateOutlet` no dibuja nada y que
+una clave con nombre se lee con `let-…="clave"`:
+
+| Directiva | Valores que acepta | Qué pasa |
+| --------- | ------------------ | -------- |
+| `ngTemplateOutlet` | Una plantilla (`content`) | La dibuja |
+| | `null` o `undefined` | **No dibuja nada**: la opción quedó sin icono ni texto |
+| `ngTemplateOutletContext` | Un objeto con una sola clave `$implicit` | Se lee con `let-option` |
+| | Un objeto con **varias claves** | `$implicit` se lee con `let-option`; las demás, por su nombre |
+| | `null` o `undefined` | La plantilla se dibuja sin datos |
+
+Un ejemplo con más de una clave:
+
+```html
+<!-- al dibujar: se pasan dos datos -->
+<ng-container
+  [ngTemplateOutlet]="content"
+  [ngTemplateOutletContext]="{ $implicit: option, index: $index }"
+/>
+
+<!-- en la plantilla: el principal y uno con nombre -->
+<ng-template #content let-option let-position="index">
+  {{ position }}-{{ option.label }}
+</ng-template>
+```
+
+`let-position="index"` significa "llama `position` al valor de la clave `index`".
+Con eso, el menú mostró *0-By Capital*, *1-By Country*, *2-By Region*.
+
+Una tercera entrada, más avanzada, es `ngTemplateOutletInjector`: indica qué
+inyector (de dependencias) usa la plantilla al dibujarse, y acepta un inyector,
+el valor `'outlet'` (heredar el del lugar donde se dibuja), `null` o `undefined`.
+No hace falta para este menú.
+
+También existe la forma abreviada, con asterisco, que dice lo mismo:
+
+```html
+<ng-container *ngTemplateOutlet="content; context: { $implicit: option }" />
+```
+
 ### Por qué cada atributo del enlace externo
 
 ```html
@@ -1719,6 +1803,10 @@ un fallo del enlace.
   puede acceder a la ventana de origen.
 - **Repetir el `<svg>` en las dos ramas:** funciona, pero obliga a cambiarlo en
   dos sitios.
+- **Escribir un comentario `//` dentro de una etiqueta:** en una plantilla no es
+  un comentario. Los comentarios son `<!-- así -->`, y van **fuera** de la
+  etiqueta. Un `//` entre los atributos se lee como atributos sueltos; puede
+  compilar, pero no hace lo que se espera.
 
 ### Resumen
 
@@ -1774,5 +1862,16 @@ cuando alguien lo pide (por ejemplo, con `ngTemplateOutlet`).
 `<ng-container>` **sí se procesa**, pero no genera ningún elemento en el HTML:
 sirve para agrupar o para ser el lugar donde se dibuja algo, sin añadir una
 etiqueta de más.
+
+#### 6. ¿Qué valores aceptan `ngTemplateOutlet` y `ngTemplateOutletContext`?
+
+**Respuesta:**
+
+`ngTemplateOutlet` recibe una plantilla (`TemplateRef`); con `null` o
+`undefined` no dibuja nada. `ngTemplateOutletContext` recibe un objeto cuyas
+claves quedan disponibles para la plantilla: `$implicit` se lee con un
+`let-nombre` sin más, y cualquier otra clave se lee con `let-otro="clave"`. Existe
+además `ngTemplateOutletInjector`, para elegir el inyector con el que se dibuja
+la plantilla, que casi nunca hace falta.
 
 <!-- /study-guide:section:country-c8-enlaces -->
