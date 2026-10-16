@@ -14,15 +14,24 @@ entrevista o en una charla técnica.
 ### El problema que resuelve
 
 Hay dos repositorios, tres aplicaciones, una wiki privada, otra pública y un
-sitio web de la wiki. Si no se ve el conjunto, parece magia: se edita un archivo
+sitio web de la wiki. Si no ves el conjunto, parece magia: editas un archivo
 y minutos después cambia una página en internet. Este módulo pone todas las
 piezas en un solo dibujo.
+
+### Las tres herramientas, en una frase cada una
+
+- **GitHub Action**: un script que GitHub ejecuta solo cuando pasa algo en el
+  repositorio (aquí, cuando editas la wiki). No hay que lanzarlo a mano.
+- **Coolify**: un panel instalado en el servidor. Toma el código de un
+  repositorio, lo compila y lo deja publicado en un dominio.
+- **MkDocs**: un programa que convierte páginas Markdown (las de la wiki) en un
+  sitio web.
 
 ### Los dos repositorios
 
 | Repositorio | Visibilidad | Qué contiene |
 | ----------- | ----------- | ------------ |
-| `Reskyon/angular-ufh` | Privado | El **código** de los proyectos (`01-…` a `04-…`), la GitHub Action `mirror-wiki.yml` y su **wiki privada**, que es la fuente de verdad del contenido |
+| `Reskyon/angular-ufh` | Privado | El **código** de los proyectos (`01-…` a `04-…`), la GitHub Action `mirror-wiki.yml` y su **wiki privada**, que es la copia que manda (la *source of truth*): si las dos wikis difieren, vale esta |
 | `Reskyon/angular-wiki` | Público | Una **copia de sólo lectura** de la wiki, más lo necesario para construir el sitio web: `Dockerfile`, `wiki-ref` y la carpeta `site/` |
 
 ```text
@@ -81,6 +90,11 @@ Dos flujos independientes, que sólo comparten dónde viven los archivos:
    cambiar `wiki-ref`, Coolify reconstruye el sitio.
 
 ### Qué es CI y qué es CD aquí
+
+Haces `push` y, sin que toques nada, algo compila tu cambio y te avisa si está
+roto. Eso es integración continua (*continuous integration*, CI). Si además lo
+publica solo en internet, eso es despliegue continuo (*continuous deployment*,
+CD). En este proyecto pasan los dos, pero no completos: la tabla dice dónde.
 
 | Término | Qué es | Dónde ocurre en este proyecto |
 | ------- | ------ | ----------------------------- |
@@ -153,6 +167,13 @@ producción.
  6  Contenedor nuevo ──► angular-wiki.reskyon.com
         (si el build falla, queda publicada la versión anterior)
 ```
+
+Tres palabras del paso 5 que conviene tener claras. Una **imagen** (*Docker
+image*) es una caja cerrada con todo lo que un programa necesita para correr:
+el sistema base, las herramientas y los archivos. Un **contenedor** es esa caja
+en marcha. Construir en dos **etapas** significa usar una caja grande con
+herramientas (Python, git, MkDocs) para fabricar el sitio, y después copiar
+sólo el resultado a una caja pequeña que sólo sabe servirlo (Nginx).
 
 ### Piezas clave
 
@@ -264,11 +285,11 @@ cuadra, el build falla y el sitio anterior sigue en pie.
 
 **Respuesta:**
 
-Una GitHub Action (disparada por la edición de la wiki, por ejecución manual o
-por un cron diario) clona la wiki privada, la sube a la pública con
-`push --force` y escribe el commit resultante en el archivo `wiki-ref` del
-repositorio público. Ese commit a `main` dispara el redespliegue en Coolify, que
-construye el sitio a partir de ese commit exacto.
+Solo, con una GitHub Action. Al editar una página, GitHub lanza la Action
+(también se puede lanzar a mano, y un cron diario la repite por si acaso). Ella
+copia la wiki privada a la pública con `push --force` y anota el commit en
+`wiki-ref`. Ese archivo cambia, eso es un `push` a `main` del repositorio
+público, y Coolify reconstruye el sitio desde ese commit exacto.
 
 #### 2. ¿Para qué sirve `wiki-ref`?
 
@@ -327,14 +348,14 @@ reproducir el montaje o arreglarlo cuando falla.
 | ---------- | ----------- | ---------------- | ------- |
 | `02-bases` | `Reskyon/angular-ufh` | `/02-bases` | `angular-basics.reskyon.com` |
 | `03-gifs-app` | `Reskyon/angular-ufh` | `/03-gifs-app` | `angular-gifs.reskyon.com` |
-| `04-country-app` | `Reskyon/angular-ufh` | la carpeta del proyecto | `angular-country.reskyon.com` |
+| `04-country-app` | `Reskyon/angular-ufh` | `/04-country-app` | `angular-country.reskyon.com` |
 | Sitio de la wiki | `Reskyon/angular-wiki` | raíz del repositorio | `angular-wiki.reskyon.com` |
 
 Campos comunes de cada aplicación:
 
 | Campo en Coolify | Valor | Para qué |
 | ---------------- | ----- | -------- |
-| Repositorio / rama | `Reskyon/angular-ufh`, `main` | De dónde se clona |
+| Repositorio / rama | `Reskyon/angular-ufh`, `main` (el sitio de la wiki clona `Reskyon/angular-wiki`) | De dónde se clona |
 | *Build pack* | **Dockerfile** | Usa el `Dockerfile` del proyecto en vez de adivinar |
 | *Base directory* | La carpeta del proyecto | Hace que `COPY` y `npm ci` trabajen dentro de esa carpeta |
 | *Dockerfile location* | `/Dockerfile` | Relativa al *Base directory* |
@@ -362,7 +383,11 @@ etapa 2  nginx:alpine
 ```
 
 - **Dos etapas:** la imagen final no tiene Node, ni `node_modules`, ni el
-  código fuente: sólo archivos estáticos y Nginx.
+  código fuente: sólo archivos estáticos y Nginx. Es como un restaurante: en
+  la cocina (etapa 1) hay hornos, cuchillos e ingredientes; al comedor
+  (etapa 2) llega sólo el plato. Dónde falla la comparación: la cocina de un
+  restaurante sigue ahí; aquí la etapa 1 se descarta y sólo queda la imagen
+  pequeña.
 - **`nginx.conf` con `try_files … /index.html`:** sin él, recargar una ruta de
   Angular (`/country`) daría 404, porque en el servidor esa ruta no es un
   archivo.
@@ -434,8 +459,10 @@ Conocer los límites del montaje es parte de la respuesta:
   completo; la subcarpeta se indica en *Base directory*.
 - **Olvidar el puerto:** Coolify no sabe a qué puerto del contenedor enviar
   el tráfico.
-- **No marcar una variable como disponible en *build*:** existe, pero no llega
-  al `npm run build`.
+- **Marcar mal el momento de una variable:** una variable de *build* sólo
+  existe mientras se compila; una de ejecución, sólo cuando el contenedor
+  corre. Un valor que usa `npm run build` va en *build*; una clave que usa
+  Nginx va en ejecución, nunca en *build* ([Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
 - **Cambiar la carpeta de salida de `ng build`** (el nombre del proyecto de
   Angular) y no el `COPY` del `Dockerfile`: el build se corta porque no
   encuentra la carpeta.
@@ -463,10 +490,12 @@ clona el mismo repositorio, entra en esa subcarpeta y construye con su
 
 **Respuesta:**
 
-La primera etapa tiene todo lo necesario para **compilar** (Node, dependencias,
-código fuente). La segunda sólo lleva el resultado (archivos estáticos) y un
-servidor ligero. La imagen final es mucho más pequeña, arranca antes y tiene
-menos superficie de ataque, porque no incluye herramientas de desarrollo.
+Para que lo que se publica sea pequeño y no lleve nada de más. La primera etapa
+tiene todo lo necesario para **compilar** (Node, dependencias, código fuente).
+La segunda sólo lleva el resultado (archivos estáticos) y un servidor ligero.
+La imagen final es mucho más pequeña, arranca antes y, como no incluye
+herramientas de desarrollo, tiene menos cosas que un atacante pueda aprovechar
+(lo que en seguridad se llama *superficie de ataque*).
 
 #### 3. Una SPA de Angular da 404 al recargar `/country`. ¿Qué pasa y cómo se arregla?
 
@@ -494,8 +523,8 @@ Añadiría una etapa de CI antes de publicar (pruebas, `lint` y comprobación de
 formato en cada *pull request*), *Watch paths* por proyecto para no
 redesplegar todo con cada cambio, un *health check* para que sólo se cambie de
 contenedor cuando el nuevo responda, y un entorno de *preview* o *staging*. Y
-dejaría claro que las claves del front son públicas, y que los secretos reales
-necesitan un backend.
+para una API que cobre, pondría un backend con usuarios autenticados delante
+del proxy ([Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
 
 <!-- /study-guide:section:platform-p3-coolify -->
 
@@ -516,7 +545,8 @@ niveles de detalle.
 > wiki. Cada `push` a `main` lo despliega Coolify con un Dockerfile por
 > proyecto. La wiki se publica sola: una GitHub Action la copia a un
 > repositorio público y deja anotado el commit en un archivo, lo que hace que
-> Coolify reconstruya el sitio con MkDocs.
+> Coolify reconstruya el sitio con MkDocs. La clave de la API de GIFs nunca
+> llega al navegador: la agrega un proxy en el servidor.
 
 ### La versión de 2 minutos (con el dibujo)
 
@@ -527,8 +557,9 @@ niveles de detalle.
    Traefik y Cloudflare.
 3. **El contenido:** editar la wiki → GitHub Action → copia a la wiki pública y
    `wiki-ref` → Coolify → `prepare.py` + `mkdocs --strict` → Nginx.
-4. **Qué protege:** el build estricto (nada roto llega a producción) y que el
-   sitio sale de un commit concreto de la wiki.
+4. **Qué protege:** el build estricto (nada roto llega a producción), que el
+   sitio sale de un commit concreto de la wiki, y que la clave de la API vive
+   sólo en el servidor ([Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
 5. **Qué mejoraría:** pruebas en CI, *Watch paths* por proyecto y *health
    check*.
 
@@ -547,7 +578,7 @@ Dentro del build  wiki @ wiki-ref ──► prepare.py ──► docs/ ──►
 | Pregunta | Idea de la respuesta |
 | -------- | -------------------- |
 | "¿Qué es CI/CD en tu proyecto?" | CD: Coolify publica en cada `push`. CI: el build falla si algo está mal; falta añadir pruebas automáticas |
-| "¿Cómo manejas los secretos?" | En el front no hay secretos: todo es público. Lo que no se quiere en git entra por variables de *build*; un secreto real necesita un backend |
+| "¿Cómo manejas los secretos?" | La app no conoce la clave: llama a `/api/...` y un proxy en el servidor (Nginx) la agrega. En local la lee de `.env`; en producción, de una variable de ejecución en Coolify. Una clave que cueste dinero necesita además un backend con usuarios (Módulo P5) |
 | "¿Qué pasa si falla un despliegue?" | Coolify descarta el contenedor nuevo y sigue sirviendo el anterior; el log dice qué falló |
 | "¿Por qué Docker y no Nixpacks?" | Para fijar la versión de Node que exige Angular 22 y controlar cómo se construye |
 | "¿Cómo evitas que la copia de la wiki quede vieja?" | La Action se dispara con cada edición, y hay un cron diario como red de seguridad |
@@ -570,7 +601,9 @@ Dentro del build  wiki @ wiki-ref ──► prepare.py ──► docs/ ──►
 El montaje se explica con dos flujos (código y contenido), un archivo puente
 (`wiki-ref`) y un build estricto que protege producción. Lo que más suma en una
 entrevista es contarlo con un dibujo, reconocer las limitaciones (todavía no
-hay pruebas automáticas) y saber qué se mejoraría.
+hay pruebas automáticas) y saber qué se mejoraría. Queda una pieza que en una
+entrevista preguntan casi siempre: dónde viven las claves. Es el
+[Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy).
 
 ### Preguntas de entrevista
 
@@ -608,8 +641,8 @@ texto, y un texto puede terminar en tres lugares donde no debería: en git
 (cualquiera con acceso al repositorio la ve, para siempre, en el historial),
 en el navegador (cualquiera que abra las herramientas de desarrollo la ve) y
 en una imagen de Docker (cualquiera que descargue la imagen la ve). Este
-módulo explica cómo se evitan los tres con `03-gifs-app` de ejemplo, qué se
-logró, y en qué casos hace falta cada parte.
+módulo explica cómo evitas los tres, con lo que cambiaste en `03-gifs-app` de
+ejemplo, y en qué casos hace falta cada parte.
 
 Este es el módulo de referencia para reproducir la configuración. Los
 detalles de cómo quedó el código de la app están en el
@@ -630,11 +663,11 @@ Una clave puede vivir en tres sitios, de menos a más seguro:
 - **Variable de entorno**: un valor que el sistema le entrega a un programa
   al arrancar, sin que esté escrito en ningún archivo del proyecto. En Coolify
   se crean en el panel; en Docker se pasan con `-e`.
-- **Proxy**: un intermediario. El navegador le pide los datos a nuestro
-  servidor, y nuestro servidor, que es el único que conoce la clave, se los
+- **Proxy**: un intermediario. El navegador le pide los datos a tu
+  servidor, y tu servidor, que es el único que conoce la clave, se los
   pide a la API.
 
-### Lo que logramos
+### Lo que cambiaste en `03-gifs-app`
 
 `03-gifs-app` pasó del nivel 2 al nivel 3:
 
@@ -644,7 +677,7 @@ Una clave puede vivir en tres sitios, de menos a más seguro:
 | Dónde está en producción | Variable de **build** en Coolify → dentro del JavaScript | Variable de **ejecución** en Coolify → Nginx, dentro del contenedor |
 | ¿Está en git? | No | No |
 | ¿Está en el navegador? | **Sí**, en cada petición a Giphy | **No**: el navegador llama a `/api/giphy` |
-| ¿Quién puede usarla? | Cualquiera que la copie de la pestaña *Network* | Sólo páginas de nuestro dominio, con un límite por IP |
+| ¿Quién puede usarla? | Cualquiera que la copie de la pestaña *Network* | Sólo páginas de tu dominio, con un límite por IP |
 | Piezas | script `set-env.mjs`, `secrets.ts`, prefijo `NG_APP_` | `proxy.conf.mjs` y `nginx.conf.template` |
 
 ### En qué caso aplicarlo
@@ -656,7 +689,7 @@ Las dos reglas que conviene fijar para cuando la clave sí importe:
 - **Clave pública de cliente** (Giphy, Google Maps, Firebase): puede ir al
   navegador. Protégela con lo que ofrece el proveedor: restricción por dominio
   (*HTTP referrer*) y cuotas. Giphy, en el plan gratuito, no ofrece restricción
-  por dominio, y por eso la protección se hizo de nuestro lado.
+  por dominio, y por eso la protección se hizo de tu lado.
 - **Clave secreta** (OpenAI, Stripe, bases de datos, cualquier cosa que cobre
   o lea datos privados): **nunca** al front, ni siquiera por `.env`. Va en un
   backend pequeño que recibe la petición del navegador y la reenvía con la
@@ -737,9 +770,12 @@ Si la API pide la clave en un encabezado en lugar de en la URL, en Vite se
 usa `configure: (proxy) => proxy.on('proxyReq', (req) => req.setHeader('Authorization', `Bearer ${apiKey}`))`
 en lugar de `rewrite`.
 
-**4. El proxy de producción (Nginx).** Renombra `nginx.conf` a
-`nginx.conf.template` y agrega el bloque del proxy antes de las `location`
-que ya tenía:
+**4. El proxy de producción (Nginx).** Una pieza nueva: el navegador, al pedir
+algo, dice desde qué página lo pide en un encabezado llamado `Referer`. El
+bloque de abajo rechaza las peticiones que no vengan de tu propia página
+(`valid_referers`) y limita cuántas acepta por segundo desde una misma IP
+(`limit_req`). Renombra `nginx.conf` a `nginx.conf.template` y agrega el
+bloque del proxy antes de las `location` que ya tenía:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=nombre:1m rate=5r/s;
@@ -850,9 +886,10 @@ una secreta es la única opción.
 
 **Respuesta:**
 
-Una variable de build existe mientras se construye la imagen: sirve para
-decidir qué se compila, y todo lo que se use en ese momento queda grabado en
-la imagen o en el JavaScript. Una variable de ejecución se le entrega al
+La de ejecución, siempre. La diferencia es cuándo existe cada una. Una
+variable de build existe mientras se construye la imagen: sirve para decidir
+qué se compila, y todo lo que se use en ese momento queda grabado en la imagen
+o en el JavaScript. Una variable de ejecución se le entrega al
 contenedor al arrancar: no está en la imagen, y se puede cambiar sin
 reconstruir. Una clave de API va siempre en ejecución: la lee el proceso que
 hace la petición (Nginx o un backend), nunca el build. Si una clave se usa en
@@ -876,7 +913,7 @@ casos; sólo cambia quién hace de proxy.
 
 Porque el `Referer` lo pone el cliente. Un navegador lo escribe solo y no
 deja cambiarlo desde JavaScript, así que sirve para que otra página web no use
-nuestro proxy. Pero `curl` o un script envían el `Referer` que quieran. La
+tu proxy. Pero `curl` o un script envían el `Referer` que quieran. La
 revisión reduce el abuso casual, y el límite de peticiones por IP lo hace
 lento, pero si el recurso cuesta dinero hace falta autenticar a quien pide
 (usuarios con sesión o tokens) y, mejor aún, que el backend decida qué puede

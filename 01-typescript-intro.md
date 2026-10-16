@@ -38,6 +38,10 @@ instalarlo y correrlo está en el `README.md` del proyecto.
   ([Módulo 10](#módulo-10-decoradores)) y encadenamiento opcional con `?.` y
   `!` (Módulo 11).
 
+Cada módulo cierra con una «Comparación con Angular». Usa cosas que vas a ver
+en la Parte 2 (componentes, servicios, signals), con una explicación de una
+línea cada una; la primera vez quédate con la idea, no con la sintaxis.
+
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
 entrevista con su respuesta.
@@ -230,8 +234,10 @@ Agrega sólo los que necesiten los navegadores que de verdad quieres soportar.
 ### Comparación con Angular
 
 Angular está escrito en TypeScript y usa el mismo compilador, al que le suma
-el suyo propio para revisar también los templates HTML. Todo lo que aprendas
-aquí lo vas a usar tal cual en componentes, servicios y formularios.
+el suyo propio para revisar también los templates (el HTML que dibuja cada
+componente). Todo lo que aprendas aquí lo vas a usar tal cual en componentes
+(las piezas de pantalla: cada una es una clase con su template), servicios
+(clases con lógica y datos que varios componentes comparten) y formularios.
 
 ### Errores comunes
 
@@ -243,7 +249,9 @@ aquí lo vas a usar tal cual en componentes, servicios y formularios.
 ### Resumen
 
 TypeScript revisa antes de ejecutar y desaparece al ejecutar. `tsc` revisa,
-Vite compila.
+Vite compila. Un transpilador traduce sintaxis nueva a vieja; un polyfill
+agrega una función que al navegador le falta. TypeScript hace lo primero y
+nunca lo segundo.
 
 ### Preguntas de entrevista (senior)
 
@@ -252,8 +260,10 @@ Vite compila.
 **Respuesta:**
 
 No se puede con tipos solos. Hay que comprobar el dato cuando llega, justo en
-la entrada de la aplicación: con un *type guard* escrito a mano
-(`function isUser(x: unknown): x is User`) o con una librería de esquemas
+la entrada de la aplicación: con un *type guard* escrito a mano (una función
+que devuelve `true` o `false` y cuyo tipo de retorno, `x is User`, le dice a
+TypeScript «si devolví `true`, trata a `x` como `User`»:
+`function isUser(x: unknown): x is User`) o con una librería de esquemas
 (Zod, Valibot) que genere el tipo a partir del esquema, así el tipo y la
 validación nunca dicen cosas distintas. Una vez comprobado en la entrada, el
 resto de la aplicación puede confiar en el tipo.
@@ -822,6 +832,9 @@ Si mañana se agrega `'POISONED'` a `LifeStatus`, `s` deja de ser `never` en el
 
 **Respuesta:**
 
+En código nuevo, una unión de literales; `as const` si además necesitas la
+lista de valores en runtime; `enum` sólo donde ya se usa. El detalle:
+
 - Unión de literales: cero código en runtime, se lee bien, buen autocompletado.
   No da una lista de valores para iterar.
 - `enum`: genera un objeto real en runtime (se puede iterar), pero es sintaxis
@@ -852,8 +865,8 @@ declararlo (`string | null`) y estrecharlo antes de usarlo (`if (user)`,
 **Respuesta:**
 
 No. Una `interface` sólo describe objetos, y ni siquiera puede extender una
-unión: `interface X extends LifeStatus {}` da
-`An interface can only extend an object type or intersection of object types with statically known members.`
+unión: `interface X extends LifeStatus {}` da error, porque una interfaz sólo
+puede extender la forma de un objeto, y `LifeStatus` es una unión de textos.
 
 Sólo `type` puede nombrar:
 
@@ -928,9 +941,12 @@ propiedades de `Character` cuenta como un `Character`, aunque nunca se haya
 declarado así.
 
 ```text
-  Nominal (Java, C#)          Estructural (TypeScript)
-  "¿se declaró Character?"    "¿tiene name, hp, skills, hometown?"
+  Por nombre (nominal: Java, C#)    Por forma (estructural: TypeScript)
+  "¿se declaró Character?"          "¿tiene name, hp, skills, hometown?"
 ```
+
+En Java un objeto sólo es `Character` si se declaró como tal; en TypeScript
+basta con que tenga la forma.
 
 **Revisión de propiedades sobrantes.** Si escribes un objeto literal
 directamente donde se espera un `Character`, TypeScript rechaza propiedades
@@ -958,10 +974,14 @@ interface B { age: number | undefined } // la propiedad debe existir, aunque val
 ### Comparación con Angular
 
 En Angular las interfaces se usan para describir los datos: la respuesta de
-una API (`http.get<Character[]>(...)`), las entradas de un componente
-(`@Input() character!: Character` o `input<Character>()`) y los modelos de
-formularios. Recuerda que en `http.get<Character[]>` la interfaz no valida
-nada en runtime (ver la Introducción).
+una API (`http.get<Character[]>(...)`, donde `http` es `HttpClient`, la pieza
+de Angular que hace peticiones HTTP; los `< >` dicen qué tipo va adentro y se
+explican en el Módulo 9), las entradas de un componente
+(`@Input() character!: Character` o `input<Character>()`: así un componente
+recibe un dato de quien lo usa; la primera es la forma antigua y la segunda,
+la actual) y los modelos de formularios. Recuerda que en
+`http.get<Character[]>` la interfaz no valida nada en runtime (ver la
+Introducción).
 
 ### `interface` o `type`
 
@@ -998,13 +1018,14 @@ literales escritos directamente reciben una revisión extra de propiedades.
 
 **Respuesta:**
 
-`type` es obligatorio para uniones, tuplas, tipos mapeados y condicionales.
-Para formas de objetos ambos sirven; muchas guías prefieren `interface` porque
-los errores son más legibles, `extends` falla temprano cuando hay propiedades
-incompatibles (una intersección `&` puede producir `never` en silencio) y el
-compilador trabaja más rápido con interfaces en proyectos grandes. `interface` además
-permite *declaration merging*, útil para extender tipos de librerías
-(por ejemplo, agregar propiedades a `Window`). Lo importante es ser
+Para describir objetos, cualquiera de los dos; para todo lo demás (uniones,
+tuplas y los tipos que se calculan a partir de otros), sólo `type`. Para
+objetos, muchas guías prefieren `interface` por tres razones. Los errores se
+leen mejor. `extends` avisa enseguida si dos propiedades chocan; con `&`, el
+choque se convierte en un tipo imposible (`never`) sin ningún aviso. Y en
+proyectos grandes el compilador va más rápido. `interface` además permite la
+fusión de declaraciones (*declaration merging*), útil para extender tipos de
+librerías (por ejemplo, agregar propiedades a `Window`). Lo importante es ser
 consistente en el proyecto.
 
 #### 2. ¿Por qué `const c: Character = { ..., extra: 1 }` falla pero pasando por una variable intermedia no?
@@ -1287,8 +1308,11 @@ En Angular casi todo son métodos de clase y funciones flecha:
 - Los métodos de un componente usan `this` para leer su estado. Si pasas un
   método como callback (`setTimeout(this.save, 0)`), pierde su `this`; con una
   flecha (`setTimeout(() => this.save(), 0)`) lo conserva.
-- Los callbacks de RxJS y de signals (`map(x => x * 2)`, `computed(() => ...)`)
-  son funciones flecha, y TypeScript infiere sus parámetros por contexto.
+- Los callbacks de RxJS (la librería que usa Angular para datos que llegan
+  con el tiempo, como la respuesta de una API) y de signals (una caja con un
+  valor que avisa cuando cambia) son funciones flecha: `map(x => x * 2)`,
+  `computed(() => ...)` (un valor que se calcula a partir de otras signals y
+  se actualiza solo). TypeScript infiere sus parámetros por contexto.
 
 ### Errores comunes
 
@@ -1317,6 +1341,9 @@ lógica: un tope mal escrito compila igual.
 #### 1. ¿Qué diferencias hay entre una función flecha y una función tradicional, además de la sintaxis?
 
 **Respuesta:**
+
+La diferencia que importa es `this`: la flecha lo toma de donde se escribió,
+la tradicional de cómo se la llama. El resto son detalles:
 
 - **`this`**: la flecha toma el `this` del lugar donde se escribió (a eso se le
   llama `this` léxico); la
@@ -1369,8 +1396,6 @@ La inferencia del retorno es confiable. Conviene anotarlo cuando:
   función y no en todos los lugares que la usan.
 - La función es recursiva (se llama a sí misma): muchas veces TypeScript no
   logra deducir el retorno y da error hasta que lo anotas.
-- El proyecto usa `isolatedDeclarations`, que exige retornos explícitos en lo
-  exportado para generar archivos `.d.ts` sin revisar todo el programa.
 
 En funciones internas cortas y callbacks, la inferencia basta.
 
@@ -1410,13 +1435,12 @@ no de dónde se escribió:
 - `fn.call(otro)` o `fn.bind(otro)`: `this` es `otro`.
 - En una flecha, `this` es el del lugar donde se escribió.
 
-TypeScript ayuda de dos formas: con `noImplicitThis` (incluido en `strict`)
-marca usos de `this` cuyo tipo no conoce, y permite declarar un parámetro
-falso `this` para exigir cómo se llama una función:
-`function showHp(this: Character) { ... }`. Ese parámetro desaparece al
-compilar. Lo que TypeScript **no** detecta es extraer un método de una clase y
-llamarlo suelto (`const fn = obj.method`); para eso hay reglas de lint como
-`unbound-method`.
+TypeScript ayuda de dos formas: con `strict` marca los usos de `this` cuyo
+tipo no conoce, y permite declarar un parámetro falso `this` para exigir cómo
+se llama una función: `function showHp(this: Character) { ... }`. Ese
+parámetro desaparece al compilar. Lo que TypeScript **no** detecta es extraer
+un método de una clase y llamarlo suelto (`const fn = obj.method`); para eso
+hay reglas de lint que avisan cuando extraes un método suelto.
 
 #### 7. En una interfaz, ¿qué diferencia hay entre `showHp: () => void` y `showHp(): void`?
 
@@ -1448,8 +1472,9 @@ sintaxis de propiedad, como la de este ejemplo.
 
 **Respuesta:**
 
-Modificar el objeto (mutación) es simple y no crea objetos nuevos, pero tiene
-efectos a distancia: cualquier otra parte del código que tenga una referencia a
+Para estado que se muestra en pantalla, devolver uno nuevo; para un script
+pequeño como este, mutar está bien. Modificar el objeto (mutación) es simple
+y no crea objetos nuevos, pero tiene efectos a distancia: cualquier otra parte del código que tenga una referencia a
 `geralt` ve el cambio sin haberlo pedido, y es más difícil de probar. Devolver
 uno nuevo (`return { ...character, hp: Math.min(character.hp + amount, MAX_HP) }`)
 hace la función **pura**: misma entrada, misma salida, sin efectos.
@@ -1669,7 +1694,7 @@ No del todo, porque `Partial<T>` también es superficial: hace opcional
 
 ```ts
 const patch: Partial<SuperHero> = { address: { city: 'LA' } }
-// error: Type '{ city: string; }' is missing the following properties from type 'Address': street, country
+// error: a address le faltan street y country; Partial sólo hizo opcional address, no lo que hay adentro
 ```
 
 Opciones: un tipo específico para la operación
@@ -1723,8 +1748,9 @@ Archivo: `01-typescript-intro/src/topics/05-basic-destructuring.ts`
 
 ### El problema que resuelve
 
-Para usar varias propiedades de un objeto hay que repetir su nombre una y
-otra vez:
+En el Módulo 4, `showAddress` repetía `this.address.city`,
+`this.address.country`… Para usar varias propiedades de un objeto hay que
+repetir su nombre una y otra vez:
 
 ```ts
 console.log(audioPlayer.audioVolume, audioPlayer.songDuration, audioPlayer.details.author)
@@ -1897,7 +1923,8 @@ anterior, porque este repositorio no usa punto y coma.
 
 En Angular aparece todo el tiempo: en parámetros
 (`map(({ id, name }) => ...)` en RxJS), al leer respuestas de API y al leer
-signals (`const { name } = this.user()`). Con signals hay un detalle
+signals (`const { name } = this.user()`: una signal se lee llamándola como
+función). Con signals hay un detalle
 importante: desestructurar **toma una foto** del valor en ese momento. Si el
 signal cambia después, `name` no se entera. Para que se actualice, la lectura
 tiene que estar dentro de un `computed()` o en el template.
@@ -1997,8 +2024,8 @@ quitar datos sensibles antes de enviar o registrar un objeto
 (`const { password, ...safeUser } = user`). La variable extraída (`details`,
 `password`) queda sin usar, pero `noUnusedLocals` de TypeScript **no** la
 reporta: entiende que está ahí para excluirla del resto. Quien sí suele
-avisar es ESLint (`no-unused-vars`), salvo que se active su opción
-`ignoreRestSiblings`.
+avisar es ESLint, salvo que se le diga que ignore las variables que sólo
+sirven para excluir.
 
 #### 5. ¿Qué riesgo tiene desestructurar el valor de un signal o un observable en Angular?
 
@@ -2123,9 +2150,10 @@ pueden nombrar para que el editor las muestre:
 
 ### Comparación con Angular
 
-- Muchas APIs de Angular usan parámetro objeto: `inject(Service, { optional: true })`,
-  `signal(0, { equal: ... })`, `http.get(url, { params, headers })`. Son
-  ejemplos de opciones con nombre, todas opcionales.
+- Muchas APIs de Angular usan parámetro objeto: `inject(Service, { optional: true })`
+  (con `inject()` un componente pide un servicio ya creado, en vez de hacer
+  `new`), `signal(0, { equal: ... })`, `http.get(url, { params, headers })`.
+  Son ejemplos de opciones con nombre, todas opcionales.
 - Los inputs de un componente cumplen el mismo papel que un parámetro objeto:
   `<app-cart [products]="cart" [tax]="0.15" />` pasa cada dato con su nombre.
 
@@ -2155,8 +2183,9 @@ Posicionales cuando son pocos (uno o dos), obligatorios y con un orden
 evidente: `add(a, b)`, `clamp(value, min, max)`. Parámetro objeto cuando hay
 muchos, cuando varios son opcionales, cuando hay booleanos (`true` en una
 llamada no dice nada) o cuando se espera que crezcan. El costo del objeto es
-un poco más de escritura y una creación de objeto por llamada, irrelevante
-salvo en código muy caliente. Un diseño intermedio común: los obligatorios
+un poco más de escritura y una creación de objeto por llamada, que sólo se
+nota en código que corre miles de veces por segundo (una animación, un bucle
+de juego). Un diseño intermedio común: los obligatorios
 como posicionales y un último parámetro `options` opcional, como hace
 `http.get(url, options)`.
 
@@ -2239,8 +2268,8 @@ entrevistas y en código Angular: **tuplas** y **enums**.
 
 ### Primitivos, en una tabla
 
-Un primitivo es un valor simple, que no es un objeto y no se puede modificar
-(se reemplaza por otro).
+`'Goku'`, `150.5`, `true`: valores sueltos, sin propiedades propias, que no
+se modifican sino que se reemplazan. A esos se les llama primitivos.
 
 | Tipo        | Ejemplo        | `typeof`      | Nota                                          |
 | ----------- | -------------- | ------------- | --------------------------------------------- |
@@ -2331,8 +2360,10 @@ TypeScript no bloquea los métodos que cambian el largo. Para impedirlo, usa
 
 ### Enums
 
-Un `enum` es un conjunto de constantes con nombre. A diferencia de casi todo
-TypeScript, **genera código JavaScript real**.
+En un juego, las direcciones son cuatro y siempre las mismas: arriba, abajo,
+izquierda, derecha. Un `enum` les pone nombre a esos valores fijos: es un
+conjunto de constantes con nombre. A diferencia de casi todo TypeScript,
+**genera código JavaScript real**.
 
 **Enum numérico.** Si no asignas valores, empiezan en 0 y suben de a uno:
 
@@ -2586,9 +2617,11 @@ export * from './a'                   // reexportar todo (archivos "barril", ind
 
 ### Comparación con Angular
 
-- Cada componente, servicio y pipe es una clase exportada desde su archivo, y
-  se importa con un `import` normal de TypeScript.
-- En un componente *standalone*, el `import` de TypeScript no alcanza: además
+- Cada componente, servicio y pipe (una función que formatea un valor en el
+  template, como una fecha) es una clase exportada desde su archivo, y se
+  importa con un `import` normal de TypeScript.
+- En un componente *standalone* (el que declara él mismo lo que usa, sin un
+  módulo de Angular de por medio), el `import` de TypeScript no alcanza: además
   hay que agregar el componente al arreglo `imports: [...]` del decorador para
   que el template lo pueda usar. Son dos sistemas distintos: uno de
   TypeScript (archivos) y otro de Angular (templates).
@@ -2810,12 +2843,14 @@ real** del objeto, y empieza valiendo
 `console.log(hero)` igual mostraría `age: undefined`. La primera versión del
 archivo, que no asignaba `age`, lo mostraba así.
 
-**5. Un detalle de los tipos de este ejemplo.** El constructor siempre asigna
-los tres valores (los recibidos o los por defecto), así que `name` y `age`
-nunca quedan en `undefined`. Sus declaraciones
-(`string | undefined` y `age?`) son más permisivas de lo necesario: podrían ser
-`name: string` y `age: number`. Con tipos más estrictos, TypeScript no te
-obliga a revisar `undefined` cada vez que usas `hero.name`.
+**5. Un detalle de la historia de este archivo.** Una versión anterior
+declaraba las propiedades aparte, como `name: string | undefined` y
+`age?: number` (esas líneas quedan comentadas en el archivo). Eran más
+permisivas de lo necesario: el constructor siempre asigna los tres valores
+(los recibidos o los por defecto), así que `name` y `age` nunca quedan en
+`undefined`. La versión actual las declara en el constructor como `string` y
+`number`, y así TypeScript no te obliga a revisar `undefined` cada vez que
+usas `hero.name`.
 
 ### Tres formas de dar el valor inicial
 
@@ -2933,7 +2968,7 @@ SuperHero {
 ```text
 Person                          SuperHero extends Person
 ├── name                        ├── (hereda name, age, address, showAddress)
-├── age?                        ├── age: number      (redeclarada, más estricta)
+├── age                         ├── age: number      (la repite, mismo tipo)
 ├── address  (private)          ├── alterEgo
 └── showAddress()               ├── realName
                                 └── occupation?
@@ -3094,7 +3129,9 @@ no la llames así.
 
 **1. Inyección de dependencias: composición con servicios.** Un componente no
 crea lo que necesita: lo **pide**, y Angular se lo entrega. Es la misma idea
-que `Hero` recibiendo una `Person`:
+que `Hero` recibiendo una `Person`. En el ejemplo, `@Injectable` marca una
+clase como servicio (`providedIn: 'root'`: Angular crea uno solo para toda la
+aplicación) y `@Component` marca una pieza de pantalla, con su template:
 
 ```ts
 @Injectable({ providedIn: 'root' })
@@ -3110,7 +3147,7 @@ export class AddressService {
 })
 export class HeroCardComponent {
   private readonly addressService = inject(AddressService)   // TIENE un servicio
-  readonly person = input.required<Person>()                 // RECIBE una persona
+  readonly person = input.required<Person>()                 // RECIBE una persona (required: quien use el componente debe pasarla)
 
   protected readonly description = computed(() => this.addressService.format(this.person()))
 }
@@ -3131,11 +3168,13 @@ pantalla se arma juntando componentes pequeños, como piezas:
 }
 ```
 
-`HeroListComponent` **tiene** una caja de búsqueda y varias tarjetas. Cada
-pieza se puede reutilizar en otra pantalla.
+`HeroListComponent` **tiene** una caja de búsqueda y varias tarjetas (`@for`
+repite la tarjeta por cada persona de la lista). Cada pieza se puede
+reutilizar en otra pantalla.
 
 **3. Herencia entre componentes: posible, pero poco común.** A veces se ve
-algo así para compartir lógica:
+algo así para compartir lógica (`ngOnInit` es un método que Angular llama
+solo, una vez, cuando el componente está listo):
 
 ```ts
 export abstract class BaseListComponent {
@@ -3177,7 +3216,7 @@ export class LoadingState {
 @Component({
   selector: 'app-hero-list',
   template: '...',
-  providers: [LoadingState],   // cada lista tiene su propio estado de carga
+  providers: [LoadingState],   // providers: el servicio se crea aquí, uno por cada lista
 })
 export class HeroListComponent {
   protected readonly loadingState = inject(LoadingState)   // TIENE un estado de carga
@@ -3186,8 +3225,8 @@ export class HeroListComponent {
 
 Ahora `HeroListComponent` puede sumar otras piezas (paginación, filtros) sin
 límite, y cada pieza se prueba por separado. Angular también permite componer
-**directivas** sobre un componente con `hostDirectives`, para reutilizar
-comportamiento del template sin herencia.
+**directivas** (comportamiento reutilizable que se pega a un elemento del
+template) sobre un componente con `hostDirectives`, sin herencia.
 
 **Cuándo sí se usa herencia en Angular:** en casos acotados, como una clase
 base con lógica muy estable que comparten muchos componentes casi iguales, o
@@ -3249,20 +3288,25 @@ export class Person {
 }
 
 const hero = new Person('Geralt of Rivia', 100, 'Kaer Morhen')
-console.log(hero)                 // Person { name: 'Geralt of Rivia', age: 100 }
+Object.keys(hero)                 // ['name', 'age']: #address no aparece
+JSON.stringify(hero)              // {"name":"Geralt of Rivia","age":100}
 console.log(hero.showAddress())   // Kaer Morhen
 //console.log(hero.#address)      // error: #address sólo se puede usar dentro de Person
 ```
 
-Con `#address`, el objeto ya no muestra la dirección, y la **única** forma de
-obtenerla desde afuera es `showAddress()`. Esa es la idea del
-**encapsulamiento**: la clase decide qué deja ver y cómo.
+Con `#address`, ningún código de afuera puede llegar a la dirección:
+`Object.keys(hero)` y `JSON.stringify(hero)` no la incluyen, y `hero.#address`
+fuera de la clase es un error. La consola del navegador la deja ver al
+desplegar el objeto (la marca con `#`), porque es una herramienta de
+depuración, pero tu programa no puede leerla: la **única** forma de obtenerla
+desde afuera es `showAddress()`. Esa es la idea del **encapsulamiento**: la
+clase decide qué deja ver y cómo.
 
 | Lo que intentas                       | `private address`   | `#address` |
 | ------------------------------------- | ------------------- | ---------- |
 | Usar `hero.address` fuera de la clase | Error al escribirlo | Error      |
 | Usarla desde una subclase             | Error               | Error      |
-| Verla en `console.log(hero)`          | **Se ve**           | No se ve   |
+| Leerla con `Object.keys` / `JSON.stringify` | **Sí**        | No         |
 | Leerla con `showAddress()`            | Sí                  | Sí         |
 
 El archivo de la lección mantiene `private address` a propósito, para que se
@@ -3319,8 +3363,9 @@ export class HeroComponent {
 - Poner valores fijos en el constructor (todas las `Person` son Geralt). Lo
   habitual es recibirlos como parámetros, con o sin valor por defecto (ver
   *Tres formas de dar el valor inicial*).
-- Agregar parámetros al constructor sin ajustar los tipos de las propiedades:
-  si el constructor siempre las asigna, `string | undefined` o `?` sobran.
+- Declarar una propiedad como `string | undefined` o con `?` cuando el
+  constructor siempre la asigna: el tipo sobra y obliga a revisar `undefined`
+  sin motivo (una versión anterior de este archivo lo hacía).
 - Asignar valores fijos en el cuerpo del constructor después de recibir
   parámetros: pisan lo que se pasó en `new`.
 - Usar `this` antes de `super()` en una subclase.
@@ -3336,13 +3381,18 @@ valores viven en cada instancia y los métodos se comparten. Los parámetros con
 valor por defecto dejan personalizar sin obligar. Una subclase (`extends`)
 hereda todo, llama a `super()` antes de usar `this` y no puede tocar lo
 `private` del padre. `private` es una regla del compilador, no del navegador;
-`#` sí protege en runtime.
+`#` sí protege en runtime. `extends` dice "es un"; guardar otra clase en una
+propiedad dice "tiene un". Prefiere lo segundo: es lo que hace Angular con
+los servicios.
 
 ### Preguntas de entrevista (senior)
 
 #### 1. `private` de TypeScript vs `#private` de JavaScript: ¿cuál usas y por qué?
 
 **Respuesta:**
+
+`private` en una aplicación Angular; `#` cuando el dato tiene que quedar de
+verdad fuera del alcance de otro código.
 
 | Aspecto                                 | `private` (TypeScript) | `#campo` (JavaScript) |
 | --------------------------------------- | ---------------------- | --------------------- |
@@ -3384,8 +3434,9 @@ un objeto común, sin métodos ni prototipo. Declararlo como clase
 Hero` da `false` y los métodos no existen. La interfaz describe la forma sin
 prometer nada más, y no genera código. Una clase tiene sentido si de verdad
 construyes la instancia (`new Hero(dto)`) después de validar los datos, porque
-necesitas comportamiento o invariantes (por ejemplo, un `Money` que nunca es
-negativo).
+necesitas comportamiento o reglas que el objeto tiene que cumplir siempre
+(por ejemplo, un `Money` que nunca es negativo; a esas reglas se les llama
+*invariantes*).
 
 #### 4. ¿Qué son las *parameter properties* (`constructor(private http: HttpClient)`)?
 
@@ -3535,10 +3586,12 @@ Archivo: `01-typescript-intro/src/topics/09-generics.ts`
 
 ### El problema que resuelve
 
-Imagina una función que recibe algo y lo devuelve tal cual. ¿Qué tipo le
-pones al parámetro? Si pones `string`, sólo sirve para textos. Si escribes una
-versión por tipo (`returnString`, `returnNumber`…), repites lo mismo muchas
-veces. Si pones `any`, acepta todo, pero TypeScript deja de revisar el
+En el Módulo 8, `Person` guardaba `name: string` y `age: number`: tipos
+fijos, decididos al escribir la clase. Pero a veces el tipo lo decide quien
+usa la función. Imagina una función que recibe algo y lo devuelve tal cual.
+¿Qué tipo le pones al parámetro? Si pones `string`, sólo sirve para textos.
+Si escribes una versión por tipo (`returnString`, `returnNumber`…), repites
+lo mismo muchas veces. Si pones `any`, acepta todo, pero TypeScript deja de revisar el
 resultado.
 
 Los **genéricos** (*generics*) resuelven esto: una sola función que sirve
@@ -3741,10 +3794,10 @@ export class HeroListComponent {
 
   readonly count = signal<number>(0)              // una signal que guarda un número
   readonly title = input<string>('Héroes')        // un input de tipo texto
-  readonly selected = output<string>()            // un evento que emite un texto
+  readonly selected = output<string>()            // un evento que emite un texto (así el componente avisa hacia afuera)
 
   loadHeroes() {
-    return this.http.get<Person[]>('/api/heroes')  // Observable<Person[]>
+    return this.http.get<Person[]>('/api/heroes')  // Observable<Person[]>: la respuesta llega después, y te suscribes para recibirla
   }
 }
 ```
@@ -3854,8 +3907,11 @@ Archivo: `01-typescript-intro/src/topics/10-decorators.ts`
 
 ### El problema que resuelve
 
-A veces quieres que muchas clases reciban el mismo agregado: registrar cuándo
-se crean, sumarles una propiedad o avisarle a un framework qué papel cumplen.
+Ya sabes extender una clase (Módulo 8) y escribir funciones genéricas
+(Módulo 9). Los decoradores juntan las dos cosas, y resuelven un problema
+concreto. A veces quieres que muchas clases reciban el mismo agregado:
+registrar cuándo se crean, sumarles una propiedad o avisarle a un framework
+qué papel cumplen.
 Copiar ese código en cada clase es repetitivo y fácil de olvidar. Un
 **decorador** lo escribe una vez y se aplica con una etiqueta: `@nombre`.
 
@@ -3994,8 +4050,11 @@ class Witcher {}
 // imprime: second, luego first
 ```
 
-**Decorador de método.** Recibe el método y puede envolverlo, por ejemplo para
-registrar cada llamada:
+**Decorador de método.** Recibe tres cosas: el objeto donde vive el método
+(el prototipo de la clase, Módulo 8), el nombre del método y una «ficha» del
+método (`descriptor`) cuya propiedad `value` es la función original. El truco
+es guardar la original y poner en su lugar otra que primero registra la
+llamada y después llama a la original con los mismos argumentos:
 
 ```ts
 function logCall(_target: object, key: string, descriptor: PropertyDescriptor) {
@@ -4170,9 +4229,11 @@ Archivo: `01-typescript-intro/src/topics/11-optional-chaining.ts`
 
 ### El problema que resuelve
 
-Muchos datos pueden faltar: un pasajero puede no tener hijos, un usuario puede
-no tener dirección. Si intentas leer algo de un dato que no existe
-(`passenger.children.length` cuando no hay `children`), el programa falla.
+Desde el Módulo 2 hay propiedades opcionales (`age?`). Leerlas sin que el
+programa falle es el problema de este módulo. Muchos datos pueden faltar: un
+pasajero puede no tener hijos, un usuario puede no tener dirección. Si
+intentas leer algo de un dato que no existe (`passenger.children.length`
+cuando no hay `children`), el programa falla.
 Antes había que preguntar a mano en cada paso
 (`if (passenger.children) { ... }`). El **encadenamiento opcional** (`?.`) lo
 resuelve en una sola expresión.

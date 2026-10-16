@@ -122,12 +122,58 @@ Nada de esta tabla es legacy: es la sintaxis de siempre y sigue igual.
 > <div [style.color]="textColor"></div>
 > ```
 
-**No es legacy:** `[(ngModel)]` (de `FormsModule`) sigue siendo la forma de
-enlazar un campo en los formularios por template.
+## Formularios
+
+Angular tiene tres formas de hacer un formulario. **Ninguna es legacy**: se
+eligen según el caso.
+
+| Forma            | Cuándo usarla                                              | Herramienta                                   |
+| ---------------- | ---------------------------------------------------------- | --------------------------------------------- |
+| Por template     | Formularios pequeños, pocas reglas                         | `[(ngModel)]` de `FormsModule`                |
+| Reactivos        | Validación compleja, campos que aparecen y desaparecen     | `FormGroup` y `FormControl` de `ReactiveFormsModule` |
+| Con signals      | Código nuevo que ya usa signals (API pública desde Angular 22) | `form()` de `@angular/forms/signals`      |
+
+El mismo campo obligatorio, de las tres maneras:
 
 ```html
-<input [(ngModel)]="userName">
+<!-- Por template: el dato vive en una propiedad y el HTML la lee y la escribe -->
+<input name="hero" [(ngModel)]="heroName" required #hero="ngModel">
+@if (hero.invalid) { <p>Escribe un nombre</p> }
 ```
+
+```ts
+// Reactivos: el formulario se describe en la clase y el HTML se conecta a él
+heroForm = new FormGroup({
+  name: new FormControl('', Validators.required)
+})
+```
+
+```html
+<form [formGroup]="heroForm">
+  <input formControlName="name">
+  @if (heroForm.controls.name.invalid) { <p>Escribe un nombre</p> }
+</form>
+```
+
+```ts
+// Con signals: el dato es un signal y las reglas se declaran aparte
+model = signal({ name: '' })
+heroForm = form(this.model, (hero) => {
+  required(hero.name, { message: 'Escribe un nombre' })
+})
+```
+
+```html
+<input [formField]="heroForm.name">
+@if (!heroForm.name().valid()) { <p>Escribe un nombre</p> }
+```
+
+- Por template: menos código, pero las reglas quedan repartidas por el HTML.
+- Reactivos: todo en la clase, fácil de probar; es lo más usado en proyectos
+  existentes.
+- Con signals: el valor es un signal (`this.model()`), así que se combina con
+  `computed` y `effect` sin conversiones. Los nombres exactos de la API están
+  en angular.dev › Guides › Signal Forms.
 
 ## Control de flujo
 
@@ -253,7 +299,7 @@ Métodos que Angular llama solo, en este orden, mientras un componente vive:
 | `ngOnChanges`           | Cada vez que cambia un dato de entrada. La primera vez, antes de `ngOnInit` |
 | `ngOnInit`              | Una sola vez, cuando ya llegaron los primeros datos de entrada     |
 | `ngDoCheck`             | En cada revisión de cambios. Corre muy seguido: evita trabajo pesado |
-| `ngAfterContentInit`    | Una vez, cuando está listo el contenido que el padre proyectó (`<ng-content>`) |
+| `ngAfterContentInit`    | Una vez, cuando está listo el HTML que el padre escribió entre las etiquetas del componente (lo que muestra `<ng-content>`) |
 | `ngAfterContentChecked` | Después de cada revisión de ese contenido                          |
 | `ngAfterViewInit`       | Una vez, cuando el template propio y los hijos ya están en pantalla |
 | `ngAfterViewChecked`    | Después de cada revisión del template propio                       |
@@ -268,8 +314,8 @@ con signals, varios se necesitan menos:
 | Antes se usaba...                          | Con signals suele alcanzar...                         |
 | ------------------------------------------ | ----------------------------------------------------- |
 | `ngOnChanges` para reaccionar a un `@Input` | `computed()` o `effect()` sobre un `input()`         |
-| `ngOnDestroy` para cerrar suscripciones    | `takeUntilDestroyed()` o `DestroyRef`                 |
-| `ngAfterViewInit` para tocar el DOM        | `afterNextRender()`                                   |
+| `ngOnDestroy` para cerrar suscripciones    | `takeUntilDestroyed()`: corta la suscripción sola cuando el componente se destruye |
+| `ngAfterViewInit` para tocar el DOM        | `afterNextRender()`: corre una vez, cuando lo que dibujó el componente ya está en pantalla |
 
 ## Rutas
 
@@ -280,12 +326,15 @@ export const routes: Routes = [
   { path: 'old-heroes', redirectTo: 'heroes' },
   {
     path: 'admin',
-    loadComponent: () => import('./admin/admin').then(m => m.Admin), // lazy loading
+    loadComponent: () => import('./admin/admin'),  // carga perezosa (lazy loading): el archivo tiene export default
     canActivate: [authGuard]
   },
   { path: '**', component: NotFound }                    // cualquier otra ruta
 ]
 ```
+
+Si la clase se exporta con nombre en lugar de `export default`, se indica
+cuál: `import('./admin/admin').then(m => m.Admin)`.
 
 Las rutas se registran en la configuración de la aplicación, y
 `<router-outlet />` marca el lugar del template donde se dibuja la ruta
@@ -331,7 +380,8 @@ usa para resaltar el menú. Los enlaces no cambiaron: no hay forma legacy.
 >
 > **Actual:** `provideRouter(routes)` y `loadComponent`. `loadChildren` sigue
 > vigente cuando apunta a un archivo de rutas en lugar de a un módulo:
-> `loadChildren: () => import('./admin/admin.routes').then(m => m.routes)`.
+> `loadChildren: () => import('./admin/admin.routes')` (con `export default`
+> del arreglo de rutas).
 
 ## Protección de rutas (guards)
 
@@ -409,7 +459,7 @@ providers: [provideHttpClient(withInterceptors([languageInterceptor]))]
 > @Injectable()
 > export class LanguageInterceptor implements HttpInterceptor {
 >   intercept(req: HttpRequest<unknown>, next: HttpHandler) {
->     return next.handle(req)
+>     return next.handle(req.clone({ setHeaders: { 'Accept-Language': 'es' } }))
 >   }
 > }
 >
@@ -419,6 +469,10 @@ providers: [provideHttpClient(withInterceptors([languageInterceptor]))]
 > })
 > export class AppModule {}
 > ```
+>
+> **Actual:** la función `HttpInterceptorFn` de arriba, registrada con
+> `provideHttpClient(withInterceptors([...]))`; no hace falta `HttpClientModule`
+> ni `HTTP_INTERCEPTORS`.
 
 ## Pipes incluidos
 
@@ -475,7 +529,8 @@ export class Counter {
 | `effect(() => ...)`        | Código que se vuelve a ejecutar cuando cambia un signal que lee |
 
 Ojo con los objetos y arrays: no los modifiques por dentro. Si la referencia
-es la misma, el signal no avisa. Crea uno nuevo:
+es la misma, el signal no avisa. Crea uno nuevo (en tutoriales de 2023 verás
+`mutate()` para esto; ya no existe):
 
 ```ts
 todos.update(list => list.map(todo => ({ ...todo, done: true })))
@@ -496,8 +551,9 @@ constructor() {
 
 - Úsalos para: registrar en consola o en analíticas, guardar en
   `localStorage`, dibujar en un canvas, conectar librerías externas.
-- No los uses para copiar un signal en otro. Para eso está `computed`; hacerlo
-  con un effect produce ciclos y errores de detección de cambios.
+- No los uses para copiar un signal en otro (`effect(() => this.b.set(this.a()))`).
+  Funciona, pero `b` queda un paso atrás y tienes que mantenerlo tú. Para eso
+  está `computed`: se recalcula solo y nunca se desincroniza.
 
 > **Legacy:** guardar el estado en propiedades comunes o en observables de
 > RxJS (`BehaviorSubject`) y mostrarlo con el pipe `async`.
@@ -521,9 +577,6 @@ constructor() {
 > tiempo (peticiones HTTP, búsquedas con espera, WebSockets). Lo que pasó a
 > signals es el estado que se muestra en pantalla. Para pasar de uno a otro
 > existen `toSignal()` y `toObservable()`.
->
-> **Legacy:** `signal.mutate()`, que existió en las versiones de prueba de
-> signals, se eliminó en Angular 17. Se usa `update()` creando un valor nuevo.
 
 ## Vistas aplazables (`@defer`)
 
@@ -588,9 +641,10 @@ podía cargar más tarde era una ruta completa.
 | Signal                         | Caja con un valor que avisa cuando cambia                           |
 | Módulo (`NgModule`)            | **Legacy.** Agrupador de componentes relacionados. Opcional desde los componentes *standalone* |
 | Detección de cambios           | El mecanismo que mantiene la pantalla igual al estado de la aplicación |
-| Decorador                      | Etiqueta con `@` que le dice a Angular qué es una clase. Ver «Qué es Angular» en la [guía de estudio](study-guide) |
+| Decorador                      | Etiqueta con `@` que le dice a Angular qué es una clase. Ver [Qué es Angular](02-bases#qué-es-angular) en la Parte 2 |
 | Polyfill                       | Código que agrega a un navegador una función que no trae            |
 
-Convenciones de nombres: las de TypeScript están en el Módulo 4 de la
-[guía de estudio](study-guide). Angular suma una: *kebab-case* (`hero-card`)
+Convenciones de nombres: las de TypeScript están en el
+[Módulo 4](01-typescript-intro#módulo-4-interfaces-anidadas-tarea) de la
+Parte 1. Angular suma una: *kebab-case* (`hero-card`)
 para nombres de archivo y selectores de componentes.

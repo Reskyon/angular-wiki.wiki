@@ -14,25 +14,27 @@ curso.
 1. Cada proyecto del repositorio tiene **su propia página** en esta wiki,
    con el mismo nombre que la carpeta (`01-typescript-intro/` →
    [01-typescript-intro](01-typescript-intro)). Esta página es el índice.
-2. Dentro de cada página, cada archivo de `src/topics/` es un módulo. El
-   número del módulo coincide con el número del archivo.
+2. Cada página se divide en módulos. En la Parte 1, cada módulo es un archivo
+   de `src/topics/` con el mismo número. En las partes de Angular (A1, G1,
+   C1…) cada módulo es un paso del proyecto, y se lee en orden.
 3. Cada módulo termina con **preguntas de entrevista de nivel senior**, cada
    una con su respuesta debajo. Intenta responder antes de leerla.
-4. Si algo no te queda claro, cámbialo en el archivo del tópico, ejecuta
-   `npx tsc` y mira qué error aparece. El compilador es el mejor profesor.
-   (`tsc` es el compilador de TypeScript; la
-   [Introducción](01-typescript-intro#introducción-qué-es-typescript) explica qué es y qué
-   hace.)
+4. Si algo no te queda claro, rómpelo a propósito y mira qué error aparece.
+   En la Parte 1, cambia el archivo del tópico y ejecuta `npx tsc`. En los
+   proyectos de Angular, cambia el componente y ejecuta `ng build`. El
+   compilador es el mejor profesor. (`tsc` es el compilador de TypeScript; la
+   [Introducción](01-typescript-intro#introducción-qué-es-typescript) explica
+   qué es y qué hace.)
 
 ## Páginas
 
 | Página                                                   | Proyecto               | Qué cubre                                                                     |
 | -------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
-| [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo se publican las apps y la wiki: Action, `wiki-ref`, `prepare.py`, Coolify, claves |
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
-| [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new` y estructura de carpetas |
+| [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
-| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI (el resto de módulos se irán agregando)                |
+| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda (C1 a C9) |
+| [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
 ## Mapa general
@@ -59,29 +61,29 @@ angular-ufh/
 │       ├── 09-generics.ts                Módulo 9: genéricos
 │       ├── 10-decorators.ts              Módulo 10: decoradores
 │       └── 11-optional-chaining.ts       Módulo 11: encadenamiento opcional y !
-└── 02-bases/                   Parte 2: Angular                   → página 02-bases
-                                Qué es Angular y mitos
-                                Módulo A1: framework y bloques fundamentales
-                                Módulo A2: crear un proyecto con ng new
-                                Módulo A3: estructura de carpetas por defecto
-                                Módulo A4: temas puntuales
-                                Módulo A5: desplegar en Coolify
-└── 03-gifs-app/                Parte 3: GIFs App                  → página 03-gifs-app
-                                Módulo G1: instalar Tailwind CSS con SCSS
-                                Módulo G2: rutas con carga perezosa
-                                Módulo G3: dashboard modular con componentes
-                                Módulo G4: menú dinámico con @for y RouterLink
-                                Módulo G5: environments y path alias
-                                Módulo G6: lista de GIFs con input.required
-                                Módulo G7: fetch, Axios y HttpClient
-                                Módulo G8: desplegar en Coolify
-                                Módulo G9: del servicio a la pantalla con signals
-                                Módulo G10: buscar GIFs reutilizando el servicio
-                                Módulo G11: historial de búsquedas: menú, ruta y persistencia
-                                Módulo G12: galería masonry con una cuadrícula y grupos
-                                Módulo G13: scroll infinito con paginación por offset
-                                Módulo G14: depurar con VS Code
-                                Módulo G15: la clave de Giphy detrás de un proxy
+├── 02-bases/                   Parte 2: Angular                   → página 02-bases
+│                               Qué es Angular y mitos
+│                               Módulo A1: framework y bloques fundamentales
+│                               Módulo A2: crear un proyecto con ng new
+│                               Módulo A3: estructura de carpetas por defecto
+│                               Módulo A4: temas puntuales
+│                               Módulo A5: desplegar en Coolify
+├── 03-gifs-app/                Parte 3: GIFs App                  → página 03-gifs-app
+│                               Módulo G1: instalar Tailwind CSS con SCSS
+│                               Módulo G2: rutas con carga perezosa
+│                               Módulo G3: dashboard modular con componentes
+│                               Módulo G4: menú dinámico con @for y RouterLink
+│                               Módulo G5: environments y path alias
+│                               Módulo G6: lista de GIFs con input.required
+│                               Módulo G7: fetch, Axios y HttpClient
+│                               Módulo G8: desplegar en Coolify
+│                               Módulo G9: del servicio a la pantalla con signals
+│                               Módulo G10: buscar GIFs reutilizando el servicio
+│                               Módulo G11: historial de búsquedas: menú, ruta y persistencia
+│                               Módulo G12: galería masonry con una cuadrícula y grupos
+│                               Módulo G13: scroll infinito con paginación por offset
+│                               Módulo G14: depurar con VS Code
+│                               Módulo G15: la clave de Giphy detrás de un proxy
 └── 04-country-app/             Parte 4: Country App               → página 04-country-app
                                 Módulo C1: instalar Tailwind CSS y daisyUI
                                 Módulo C2: elegir y cambiar el tema de daisyUI
@@ -95,16 +97,6 @@ angular-ufh/
 ```
 
 ## Ruta recomendada
-
-**CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
-
-| Etapa | Tema                                 | Resultado esperado                                         |
-| ----- | ------------------------------------ | ---------------------------------------------------------- |
-| P1    | El panorama completo                 | Dibujar de memoria los repositorios y los dos flujos       |
-| P2    | De la edición de la wiki al sitio    | Explicar la Action, `wiki-ref`, `prepare.py` y `--strict`  |
-| P3    | Configuración en Coolify             | Reproducir el montaje: *Base directory*, Docker, dominios  |
-| P4    | Contarlo en una entrevista o charla  | Explicarlo en 30 segundos, 2 minutos y con demostración    |
-| P5    | Proteger las claves                  | Dejar una clave de API fuera de git y del navegador        |
 
 **Parte 1: TypeScript** ([01-typescript-intro](01-typescript-intro))
 
@@ -168,3 +160,18 @@ angular-ufh/
 | C7    | Menú dirigido por datos         | Pasar una lista repetida a interfaz, constantes y `@for` |
 | C8    | Enlaces internos y externos     | Usar `routerLink` o `href` y compartir contenido con `NgTemplateOutlet` |
 | C9    | Búsqueda y lista                | Comunicar padre e hijo con `input()` y `output()` |
+
+**CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
+
+Esta página es transversal: no enseña Angular, sino cómo llega a internet lo
+que escribes. Léela después del
+[Módulo A5](02-bases#módulo-a5-desplegar-en-coolify), cuando ya tengas una
+app publicada.
+
+| Etapa | Tema                                 | Resultado esperado                                         |
+| ----- | ------------------------------------ | ---------------------------------------------------------- |
+| P1    | El panorama completo                 | Dibujar de memoria los repositorios y los dos flujos       |
+| P2    | De la edición de la wiki al sitio    | Explicar la Action, `wiki-ref`, `prepare.py` y `--strict`  |
+| P3    | Configuración en Coolify             | Reproducir el montaje: *Base directory*, Docker, dominios  |
+| P4    | Contarlo en una entrevista o charla  | Explicarlo en 30 segundos, 2 minutos y con demostración    |
+| P5    | Proteger las claves                  | Dejar una clave de API fuera de git y del navegador        |

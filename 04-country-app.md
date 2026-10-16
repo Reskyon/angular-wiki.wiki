@@ -52,7 +52,7 @@ mapa general y la ruta recomendada. Conviene haber visto antes la
 
 ### El problema que resuelve
 
-Con Tailwind CSS se estiliza escribiendo clases pequeñas en el HTML
+Con Tailwind CSS das estilo escribiendo clases pequeñas en el HTML
 (`text-3xl font-bold`). Es muy flexible, pero un botón bonito termina con
 diez clases repetidas en cada sitio donde aparece.
 
@@ -228,10 +228,12 @@ ese archivo, Angular compila el CSS tal cual y las directivas de Tailwind
 
 ### El problema que resuelve
 
-Un tema es un conjunto de colores (fondo, texto, botones, bordes) con nombre.
-Con daisyUI cambiar de `light` a `dark`, a `sunset` o a `nord` **no obliga a
-tocar ninguna clase**: los componentes (`btn`, `card`...) usan los colores del
-tema activo, y al cambiar el tema cambian todos a la vez.
+Abre el sitio publicado: fondo oscuro, botones naranja. Eso es el tema
+`sunset`. Cambia una sola palabra en `index.html` (`data-theme="nord"`) y toda
+la app cambia de colores sin tocar una clase. Un **tema** (*theme*) es eso: un
+conjunto de colores (fondo, texto, botones, bordes) con nombre. Los componentes
+de daisyUI (`btn`, `card`...) usan los colores del tema activo, y al cambiar el
+tema cambian todos a la vez.
 
 Hay tres decisiones separadas, y conviene no mezclarlas:
 
@@ -245,7 +247,7 @@ Hay tres decisiones separadas, y conviene no mezclarlas:
 
 Por defecto el plugin incluye sólo dos: `light` (el predeterminado) y `dark`
 (el que se usa cuando el sistema del usuario está en modo oscuro). Para
-cambiarlo, se pasan opciones al plugin:
+cambiarlo, pasas opciones al plugin:
 
 ```css
 @import "tailwindcss";
@@ -277,9 +279,8 @@ Otras formas válidas:
 ```
 
 **Sólo se generan los temas de la lista.** Si el CSS no lleva un tema, pedirlo
-con `data-theme` no hace nada. Esto se comprobó compilando el proyecto con
-`themes: nord --default, abyss --prefersdark`: en el CSS resultante aparecían
-`nord` y `abyss` y no aparecían `light` ni `dark`.
+con `data-theme` no hace nada. Con `themes: nord --default, abyss --prefersdark`,
+el CSS final lleva `nord` y `abyss`, y no lleva `light` ni `dark`.
 
 ### Paso 2: elegir el tema activo con `data-theme`
 
@@ -310,7 +311,9 @@ en la [página de temas de daisyUI](https://daisyui.com/docs/themes/).
 
 Cambiar de tema es **cambiar el valor de `data-theme`**. En Angular conviene
 un servicio pequeño que guarde la elección en una señal y la escriba en
-`<html>`:
+`<html>`. Este servicio **no está en el proyecto**: es la pieza que agregarías
+para un selector de tema. Usa una señal y un `effect`, que ya viste en la
+[Parte 3](03-gifs-app).
 
 ```ts
 import { DOCUMENT } from '@angular/common'
@@ -376,8 +379,9 @@ página. Con el servicio sí se puede guardar.
   `synth-wave`): no falla, simplemente no aplica.
 - **Fijar `data-theme` y esperar que el modo oscuro del sistema lo cambie:**
   el atributo tiene prioridad, así que el sistema deja de influir.
-- **Reiniciar la app y perder la elección:** si sólo se guarda en memoria,
-  vuelve al predeterminado. Hay que persistirla (`localStorage`).
+- **Reiniciar la app y perder la elección:** si sólo la guardas en memoria,
+  vuelve al predeterminado. Guárdala en el navegador (`localStorage`) para que
+  siga ahí al recargar.
 - **Cambiar `tailwind.css` con el servidor encendido:** hay que reiniciar
   `npm start` para que lo lea.
 
@@ -498,7 +502,7 @@ export const routes: Routes = [
 
 | Ruta | Qué hace |
 | ---- | -------- |
-| `path: ''` + `loadComponent` | La pantalla de inicio. Se carga **sólo cuando se visita** |
+| `path: ''` + `loadComponent` | La pantalla de inicio. Se carga **sólo cuando se visita** (carga perezosa, *lazy loading*) |
 | `path: 'country'` + `loadChildren` | Delega: todo lo que empiece por `/country` lo resuelve otro archivo de rutas, que también se carga **cuando hace falta** |
 | `path: '**'` + `redirectTo: ''` | Comodín: cualquier dirección que no coincida con nada manda al inicio |
 
@@ -548,9 +552,8 @@ export default countryRoutes
 /lo-que-sea     →  '**'                                   → redirige a '/'
 ```
 
-Esto se comprobó abriendo la app en el navegador: `/` muestra el inicio,
-`/country` muestra la pantalla de capital, y tanto `/lo-que-sea` como
-`/country/otra` terminan en el inicio.
+Prueba las direcciones: `/` muestra el inicio, `/country` la pantalla de
+capital, y tanto `/lo-que-sea` como `/country/otra` terminan en el inicio.
 
 ### Paso 3: el lugar donde se dibuja
 
@@ -578,7 +581,8 @@ La regla del proyecto: **`export default` sólo para lo que se carga con
 
 ### Lo que se gana: carga perezosa
 
-Al compilar, Angular genera un archivo separado por cada `import()` de una ruta:
+A esto se le llama carga perezosa (*lazy loading*). Al compilar, Angular genera
+un archivo separado por cada `import()` de una ruta:
 
 ```text
 Lazy chunk files    | Names
@@ -602,9 +606,9 @@ liviana.
    `shared/pages/` con `loadComponent`.
 5. El comodín `**` con `redirectTo` va **al final** de `app.routes.ts`.
 6. En la plantilla raíz, un `<router-outlet />`.
-7. Para añadir una pantalla nueva a la funcionalidad, se agrega una entrada en
-   su `*.routes.ts` (por ejemplo `{ path: 'by-region', component: ... }`) y no se
-   toca `app.routes.ts`.
+7. Para añadir una pantalla nueva a la funcionalidad, agregas una entrada en
+   su `*.routes.ts` (por ejemplo `{ path: 'by-region', component: ... }`) y no
+   tocas `app.routes.ts`.
 
 ### Errores comunes
 
@@ -668,8 +672,8 @@ a todas las que están debajo y nunca se alcanzarían.
 
 El prefijo `country` coincide, pero no hay ninguna hija para `otra`. El
 enrutador sigue buscando en el resto de las rutas de `app.routes.ts` y termina
-en el comodín `**`, que redirige al inicio. Se comprobó en el navegador: la
-dirección acaba mostrando la pantalla de inicio.
+en el comodín `**`, que redirige al inicio: la dirección acaba mostrando la
+pantalla de inicio.
 
 #### 5. ¿Para qué sirve el `export default` en un archivo de rutas?
 
@@ -785,8 +789,8 @@ las hijas cuelgan directamente de `/country`.
 | `/country/lo-que-sea` | También redirige a `/country/by-capital` |
 | `/lo-que-sea` | Está fuera de `country`: cae en el comodín general y vuelve al inicio |
 
-Esto se comprobó en el navegador: en `/country` la barra de direcciones termina
-en `/country/by-capital`, y en la página aparecen el layout, el menú y la
+Entra en `/country` y mira la barra de direcciones: termina en
+`/country/by-capital`, y en la página aparecen el layout, el menú y la
 pantalla de capital.
 
 ### Dos comodines, dos alcances
@@ -824,8 +828,8 @@ normal en el archivo de rutas.
    `children: [...]` con las pantallas.
 5. Agrega un comodín `**` como **última hija**, con `redirectTo` hacia la
    pantalla por defecto.
-6. Para una pantalla nueva, se añade una entrada en `children`; el layout no se
-   toca.
+6. Para una pantalla nueva, añades una entrada en `children`; el layout no lo
+   tocas.
 
 ### Errores comunes
 
@@ -930,8 +934,9 @@ convención del proyecto, no una obligación del framework.
 
 ### Cómo se usa un componente
 
-Un componente standalone no se declara en ningún módulo: se **importa** donde
-se va a usar.
+Un componente *standalone* (el que no necesita módulo, como todos los de este
+curso) se usa en dos pasos que ya viste en la [Parte 2](02-bases): lo importas
+en `imports` y escribes su etiqueta. Aquí lo nuevo es **dónde** va cada pieza.
 
 ```ts
 // app.ts
@@ -1065,14 +1070,14 @@ es guardar el tamaño en **una variable de la clase** y enlazarlo.
 
 ### La regla: `[attr.nombre]`
 
-En un SVG, los atributos se enlazan con **`[attr.nombre]`**, no con `[nombre]`:
+En un SVG, los atributos los enlazas con **`[attr.nombre]`**, no con `[nombre]`:
 
 ```ts
 // top-menu.component.ts
 export class TopMenuComponent {
   private readonly iconGrid = 24                       // cuadrícula del dibujo
   viewBox = `0 0 ${this.iconGrid} ${this.iconGrid}`    // fijo: depende del dibujo
-  iconSize = 22                                         // tamaño en pantalla
+  iconSize = 18                                         // tamaño en pantalla
 }
 ```
 
@@ -1102,7 +1107,6 @@ Con corchetes simples, Angular enlaza una **propiedad del elemento en el DOM**.
 En un `<svg>`, `width` no es una propiedad simple sino un objeto especial del
 navegador, y Angular no la reconoce: la plantilla no compila. `[attr.width]`,
 en cambio, escribe directamente el **atributo** HTML, que es lo que se necesita.
-Esto se comprobó compilando las dos formas en el proyecto.
 
 ### El `viewBox` y el tamaño
 
@@ -1120,12 +1124,12 @@ width    →  depende de DÓNDE SE MUESTRA         (iconSize: sí cambia)
 #### El error: derivar el `viewBox` del tamaño
 
 ```ts
-iconSize = 22
-viewBox = `0 0 ${this.iconSize} ${this.iconSize}`   // 0 0 22 22  ✗
+iconSize = 18
+viewBox = `0 0 ${this.iconSize} ${this.iconSize}`   // 0 0 18 18  ✗
 ```
 
-Parece lógico (el icono mide 22, el lienzo mide 22), pero el dibujo sigue
-trazado para 24 unidades. Con `viewBox="0 0 22 22"`, las dos últimas unidades
+Parece lógico (el icono mide 18, el lienzo mide 18), pero el dibujo sigue
+trazado para 24 unidades. Con `viewBox="0 0 18 18"`, las últimas seis unidades
 quedan **fuera del lienzo y se recortan**; y si el tamaño sube a 48, el
 `viewBox` pasa a `0 0 48 48` y el icono no crece: queda del mismo tamaño
 dentro de una caja mayor.
@@ -1139,7 +1143,7 @@ export class TopMenuComponent {
   viewBox = `0 0 ${this.iconGrid} ${this.iconGrid}`
 
   // Tamaño en pantalla. Cambiar este valor redimensiona todos los iconos.
-  iconSize = 22
+  iconSize = 18
 }
 ```
 
@@ -1148,19 +1152,19 @@ export class TopMenuComponent {
 ```
 
 La plantilla no cambia: sigue enlazando las tres propiedades. Lo que cambia es
-**de dónde sale cada una**. Ahora, `iconSize` puede valer 16, 22 o 48 y el
+**de dónde sale cada una**. Ahora, `iconSize` puede valer 16, 18 o 48 y el
 dibujo siempre se escala completo, sin recortes.
 
-#### Cómo se comprobó
+#### Qué pasa con cada combinación
 
-Midiendo el dibujo real en el navegador, con el mismo icono:
+Con el mismo icono, dibujado en una cuadrícula de 24:
 
 | Caja | `viewBox` | Dibujo resultante |
 | ---- | --------- | ---------------- |
-| 24 px | `0 0 24 24` | 23 px (referencia) |
-| 48 px | `0 0 24 24` (fijo) | **46 px**: se amplía al doble |
-| 48 px | `0 0 48 48` (derivado) | **23 px**: no crece |
-| 22 px | `0 0 24 24` (solución) | **21 px**: escala 22/24 |
+| 24 px | `0 0 24 24` | El dibujo completo, a su tamaño (referencia) |
+| 48 px | `0 0 24 24` (fijo) | **Se amplía al doble** |
+| 48 px | `0 0 48 48` (derivado) | **No crece**: queda a 24 px dentro de una caja de 48 |
+| 18 px | `0 0 24 24` (solución) | **Escala 18/24**, sin recortes |
 
 ### El orden de los campos de la clase
 
@@ -1209,7 +1213,7 @@ enlace.
 
 1. Copia el SVG con su `viewBox` original y déjalo así: es la cuadrícula del
    dibujo (`iconGrid`).
-2. En la clase, una propiedad con el **tamaño en pantalla** (`iconSize = 22`),
+2. En la clase, una propiedad con el **tamaño en pantalla** (`iconSize = 18`),
    distinta de la cuadrícula.
 3. En el `<svg>`, `[attr.width]="iconSize"` y `[attr.height]="iconSize"`.
 4. En los trazos, `stroke="currentColor"` (o `fill="currentColor"`) para
@@ -1231,13 +1235,15 @@ enlace.
   escala. El `viewBox` depende del dibujo; el tamaño es `width` y `height`.
 - **Poner un color fijo en el trazo:** el icono no sigue al tema. Usa
   `currentColor`.
-- **Declarar `viewBox` antes que `iconSize`:** `iconSize` aún no tiene valor.
+- **Declarar `viewBox` antes que `iconGrid`:** `viewBox` se calcula con
+  `iconGrid`, y los campos se inicializan en orden; si `iconGrid` va después,
+  todavía no tiene valor.
 - **Olvidar `xmlns`:** al pegar un SVG suelto, conviene conservar su
   `xmlns="http://www.w3.org/2000/svg"`.
 
 ### Resumen
 
-En un SVG se enlaza con `[attr.nombre]`, porque Angular enlaza propiedades del
+En un SVG enlazas con `[attr.nombre]`, porque Angular enlaza propiedades del
 DOM y las medidas del SVG son atributos. El tamaño se cambia con `width` y
 `height`, nunca con el `viewBox`, que define el lienzo. `currentColor` hace que
 el icono herede el color del texto y siga al tema.
@@ -1287,8 +1293,21 @@ para convertir cualquier lista repetida de la plantilla en datos.
 El menú del [Módulo C5](04-country-app#módulo-c5-componentes-compartidos-y-de-funcionalidad)
 tenía tres `<li>` casi idénticos. Cada uno repetía unas veinte líneas de HTML
 (la etiqueta `<a>`, el `<svg>`, sus atributos) y sólo cambiaban dos cosas: el
-trazo del icono y el texto. Agregar una cuarta opción significaba copiar y pegar
-todo ese bloque otra vez.
+trazo del icono y el texto:
+
+```html
+<li>
+  <a>
+    <svg xmlns="http://www.w3.org/2000/svg" [attr.width]="iconSize" [attr.height]="iconSize" [attr.viewBox]="viewBox">
+      <path d="M0 0h24v24H0z" fill="none" />
+      <path fill="none" stroke="currentColor" d="M.5 15.5v-2.25S6 10.5 …" />  <!-- sólo cambia esto -->
+    </svg>
+    By Capital                                                                <!-- y esto -->
+  </a>
+</li>
+```
+
+Agregar una cuarta opción significaba copiar y pegar todo ese bloque otra vez.
 
 La solución es separar **lo que cambia** (los datos) de **lo que se repite** (la
 estructura), y que la plantilla recorra los datos con un `@for`.
@@ -1317,7 +1336,7 @@ src/app/
 | ------- | ---------- | ---------------- |
 | `interfaces/` | Los tipos de TypeScript | Se importan desde varios archivos sin traer datos |
 | `constants/` | Valores fijos y listas | Un solo sitio donde cambiar el contenido |
-| `shared/utils/` | Funciones pequeñas sin estado y sin relación con un tema concreto | Se pueden probar y reutilizar solas, desde cualquier funcionalidad |
+| `shared/utils/` | Funciones pequeñas que no guardan nada entre una llamada y otra (*stateless*) y sin relación con un tema concreto | Se pueden probar y reutilizar solas, desde cualquier funcionalidad |
 
 ### Paso 1: la interfaz
 
@@ -1373,13 +1392,17 @@ export const menuOptions: TopMenuOption[] = [
 ]
 ```
 
+El import `@utils/strings.utils` es un **alias** (*path alias*): un nombre corto
+para la carpeta `shared/utils/`, declarado en `tsconfig.json`. Se explica en el
+[Módulo C9](04-country-app#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan).
+
 Tres detalles de diseño:
 
-- **Los textos van en constantes** (`BY_CAPITAL`...): se escriben una sola vez y
-  se reutilizan. Un error de tipeo en un texto repetido no da aviso; en una
+- **Los textos van en constantes** (`BY_CAPITAL`...): los escribes una sola vez y
+  los reutilizas. Un error de tipeo en un texto repetido no da aviso; en una
   constante, sí.
 - **La etiqueta se deriva de la ruta.** En lugar de escribir `'By Capital'` a
-  mano, se parte de `'by-capital'` y se convierte con una función (paso 3). Así
+  mano, partes de `'by-capital'` y la conviertes con una función (paso 3). Así
   ruta y etiqueta no pueden desincronizarse.
 - **`: TopMenuOption[]`** hace que TypeScript compruebe cada objeto contra la
   interfaz: si falta `label` o sobra una propiedad, lo marca.
@@ -1455,13 +1478,13 @@ el HTML pueda usarlo.
   única.
 - **`[attr.d]="option.iconPath"`:** el trazo del icono viene de los datos. Es el
   mismo `[attr.nombre]` del
-  [Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding): en un SVG se
-  enlazan atributos, no propiedades.
+  [Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding): en un SVG
+  enlazas atributos, no propiedades.
 - **`{{ option.label }}`:** el texto, con doble llave.
 
-Se comprobó en el navegador: el menú muestra cuatro opciones (*By Capital*,
-*By Country*, *By Region* y *Wiki*), cada icono con su trazo, con tamaño 18 y el
-`viewBox` fijo en `0 0 24 24`.
+El menú muestra cuatro opciones (*By Capital*, *By Country*, *By Region* y
+*Wiki*), cada icono con su trazo, con tamaño 18 y el `viewBox` fijo en
+`0 0 24 24`.
 
 ### Qué falta: que el enlace use `route` y `target`
 
@@ -1471,9 +1494,8 @@ use, y ahí hay una trampa: una de las opciones (la *Wiki*) es un sitio externo 
 las dos ramas, está en el
 [Módulo C8](04-country-app#módulo-c8-enlaces-internos-y-externos-en-un-menú).
 
-Las rutas hijas `by-country` y `by-region` ya existen: se agregan en el
-[Módulo C9](04-country-app#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan),
-donde cada pantalla compone una búsqueda y una lista.
+Las pantallas `by-country` y `by-region` se crean en el
+[Módulo C9](04-country-app#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan).
 
 ### Instructivo: convertir una lista repetida en datos
 
@@ -1497,7 +1519,7 @@ donde cada pantalla compone una búsqueda y una lista.
   plantilla no lo ve.
 - **Olvidar `track` en el `@for`:** Angular exige indicar cómo identificar cada
   elemento.
-- **`[d]` en vez de `[attr.d]`:** en un SVG se enlazan atributos.
+- **`[d]` en vez de `[attr.d]`:** en un SVG enlazas atributos.
 - **Escribir `target` como texto libre** (`string`) en lugar de una unión: un
   error de tipeo (`'_blank '`) pasa sin aviso.
 - **Usar `routerLink` con una dirección externa:** Angular la trata como una
@@ -1578,7 +1600,7 @@ sitio externo (`https://angular-wiki.reskyon.com/`). La primera idea es usar
 
 Con las rutas de la app funciona. Con la *Wiki* no. `routerLink` sólo conoce
 **rutas de la aplicación**, así que trata la dirección completa como una ruta
-relativa más. Midiendo el `href` que genera:
+relativa más. El `href` que genera para cada opción:
 
 | Opción | `href` generado |
 | ------ | --------------- |
@@ -1599,14 +1621,14 @@ Un solo `<a>` que use `routerLink` o `href` según el caso:
 >
 ```
 
-Se probó: la opción externa queda **sin `href`**. `routerLink` también escribe
-el atributo `href` y su valor gana sobre el enlace propio. La salida es usar
+La opción externa queda **sin `href`**: `routerLink` también escribe el
+atributo `href` y su valor gana sobre el enlace propio. La salida es usar
 **dos etiquetas `<a>` distintas**, una para cada tipo.
 
 ### La solución: dos ramas y una plantilla compartida
 
-El problema de usar dos `<a>` es repetir el icono y el texto en las dos. Se
-evita guardando ese contenido en un `<ng-template>` y pidiendo a cada `<a>` que
+El problema de usar dos `<a>` es repetir el icono y el texto en las dos. Lo
+evitas guardando ese contenido en un `<ng-template>` y pidiendo a cada `<a>` que
 lo dibuje con `NgTemplateOutlet`.
 
 ```ts
@@ -1704,6 +1726,10 @@ ngTemplateOutletContext                →  los INGREDIENTES que se le pasan a l
 4. **`ngTemplateOutletContext` son los datos que se le entregan a la receta.** Es
    un objeto, y cada clave se convierte en un valor que la plantilla puede leer.
 
+**Dónde falla la comparación:** el plato no hace falta. `ngTemplateOutlet` es una
+directiva y la puedes poner en cualquier elemento real (un `<span>`, un `<div>`).
+Se usa `<ng-container>` sólo para no añadir una etiqueta de más.
+
 ### Qué significa cada valor
 
 ```html
@@ -1725,9 +1751,7 @@ actual"*.
 
 ### Qué otros valores se les pueden dar
 
-Los valores salen de la definición de Angular. Además, en el navegador se comprobó
-que una plantilla se dibuja, que `null` en `ngTemplateOutlet` no dibuja nada y que
-una clave con nombre se lee con `let-…="clave"`:
+Los valores salen de la definición de Angular:
 
 | Directiva | Valores que acepta | Qué pasa |
 | --------- | ------------------ | -------- |
@@ -1753,12 +1777,7 @@ Un ejemplo con más de una clave:
 ```
 
 `let-position="index"` significa "llama `position` al valor de la clave `index`".
-Con eso, el menú mostró *0-By Capital*, *1-By Country*, *2-By Region*.
-
-Una tercera entrada, más avanzada, es `ngTemplateOutletInjector`: indica qué
-inyector (de dependencias) usa la plantilla al dibujarse, y acepta un inyector,
-el valor `'outlet'` (heredar el del lugar donde se dibuja), `null` o `undefined`.
-No hace falta para este menú.
+Con eso, el menú muestra *0-By Capital*, *1-By Country*, *2-By Region*.
 
 También existe la forma abreviada, con asterisco, que dice lo mismo:
 
@@ -1779,20 +1798,20 @@ También existe la forma abreviada, con asterisco, que dice lo mismo:
   la página abierta pueda controlar la ventana desde la que se abrió, y que se
   le envíe la dirección de origen.
 
-Se enlazan con `[attr.…]` por la misma razón que en el
-[Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding): se escribe el
+Los enlazas con `[attr.…]` por la misma razón que en el
+[Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding): escribes el
 **atributo** del HTML directamente.
 
-### Resultado medido
+### Cómo quedan los enlaces
 
-Con esa plantilla se abrió la app y se leyeron los cuatro enlaces:
+Con esa plantilla, los cuatro enlaces quedan así:
 
 | Opción | `href` | `target` |
 | ------ | ------ | -------- |
 | By Capital, By Country, By Region | `/country/by-…` | (ninguno: misma pestaña) |
 | Wiki | `https://angular-wiki.reskyon.com/` | `_blank`, con `rel="noopener noreferrer"` |
 
-Cada enlace conserva su icono y su texto, y el tipo compila sin errores.
+Cada enlace conserva su icono y su texto.
 
 ### Alternativas para decidir si es externa
 
@@ -1830,19 +1849,10 @@ pantalla en la que se está:
 | `class="btn"` | La clase que siempre tiene |
 
 El texto `'btn-primary'` va entre comillas simples **dentro** de las comillas del
-atributo porque se está enlazando una expresión de TypeScript (un texto), no un
-nombre. Los enlaces externos no la llevan: nunca van a ser la ruta activa de la
-app.
+atributo porque enlazas una expresión de TypeScript (un texto), no un nombre.
+Los enlaces externos no la llevan: nunca van a ser la ruta activa de la app.
 
-Se comprobó en el navegador: en cada pantalla, **sólo** la opción de esa ruta
-tiene `btn-primary`.
-
-### Qué faltaba
-
-Cuando se documentó este módulo, las rutas `by-country` y `by-region` generaban
-su enlace bien pero no existían todavía en `country.routes.ts`, y el comodín las
-devolvía a `by-capital`. Ya existen: ver el
-[Módulo C9](04-country-app#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan).
+En cada pantalla, **sólo** la opción de esa ruta lleva `btn-primary`.
 
 ### Instructivo: un menú con enlaces internos y externos
 
@@ -1936,12 +1946,10 @@ etiqueta de más.
 
 **Respuesta:**
 
-`ngTemplateOutlet` recibe una plantilla (`TemplateRef`); con `null` o
-`undefined` no dibuja nada. `ngTemplateOutletContext` recibe un objeto cuyas
-claves quedan disponibles para la plantilla: `$implicit` se lee con un
-`let-nombre` sin más, y cualquier otra clave se lee con `let-otro="clave"`. Existe
-además `ngTemplateOutletInjector`, para elegir el inyector con el que se dibuja
-la plantilla, que casi nunca hace falta.
+`ngTemplateOutlet` recibe la plantilla que debe dibujar y
+`ngTemplateOutletContext` los datos que le entrega. Si la plantilla es `null`, no
+dibuja nada. En el contexto, la clave `$implicit` se lee con un `let-nombre` a
+secas; cualquier otra clave, con `let-otro="clave"`.
 
 <!-- /study-guide:section:country-c8-enlaces -->
 
@@ -1991,7 +1999,7 @@ children: [
 ```
 
 Con esto, los enlaces del menú ya no caen en el comodín: cada opción lleva a su
-propia pantalla. Se comprobó en el navegador:
+propia pantalla:
 
 | Dirección | Opción activa del menú | Caja de búsqueda | Tabla |
 | --------- | ---------------------- | ---------------- | ----- |
@@ -2054,7 +2062,7 @@ Cómo funciona la búsqueda:
 4. El texto de ayuda (`placeholder`) se arma con el criterio que llega por
    `searchCriteria`: *Search By Capital*, *Search By Country*...
 
-Como `placeholder` es una **propiedad** de la caja de texto, se enlaza con
+Como `placeholder` es una **propiedad** de la caja de texto, la enlazas con
 `[placeholder]`. Es lo contrario del SVG del
 [Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding), donde hacía
 falta `[attr.…]`.
@@ -2133,9 +2141,9 @@ ByCountryComponent  ◄──  (searchValue)="onSearch($event)"  ──  SearchC
 - **`imports: [SearchComponent, ListComponent]`:** como siempre, un componente
   sólo puede usar en su plantilla lo que está en su `imports`.
 
-Se comprobó en el navegador: al escribir `"  peru  "` y pulsar **Enter**, la
-consola mostró `Searching for country: peru`; al escribir `"  chile "` y hacer
-clic en el botón, `Searching for country: chile`. En los dos casos, sin espacios.
+Escribe `"  peru  "` y pulsa **Enter**: la consola muestra
+`Searching for country: peru`. Escribe `"  chile "` y haz clic en el botón:
+`Searching for country: chile`. En los dos casos, sin espacios.
 
 #### Un detalle de nombres
 
@@ -2169,10 +2177,11 @@ recorra con un `@for`, igual que el menú del Módulo C7.
 
 ### Un alias para las utilidades: `@utils`
 
-La función `hyphenatedToTitleCase` ya no está en `country/utils/`: se movió a
-`shared/utils/strings.utils.ts`, porque convertir texto no es algo propio de los
-países y puede servir en cualquier parte. Para no escribir rutas largas, se
-declaró un **alias** en `tsconfig.json`:
+La función `hyphenatedToTitleCase` vive en `shared/utils/strings.utils.ts`,
+porque convertir texto no es algo propio de los países y puede servir en
+cualquier parte. Para no escribir rutas largas desde cada pantalla,
+`tsconfig.json` declara un **alias** (*path alias*), un nombre corto para esa
+carpeta:
 
 ```json
 "paths": {
@@ -2286,12 +2295,11 @@ archivos.
 
 **Respuesta:**
 
-Porque las salidas se escuchan en la plantilla con los mismos paréntesis que los
-eventos del navegador, y los nombres con `on` (`onclick`, `onsearch`) son los
-de los eventos nativos. Un nombre sin prefijo y en *camelCase* (`searchValue`)
-deja claro que es una salida del componente y no un evento del DOM; además, por
-la misma razón, no conviene que el nombre coincida con uno (`click`,
-`search`). La regla es sobre el **nombre de la salida**; para los métodos, la
-guía de estilo recomienda nombrarlos por lo que hacen.
+Porque un nombre con `on` parece un evento del navegador (`onclick`), y una
+salida no lo es. Las salidas se escuchan con los mismos paréntesis que los
+eventos del DOM, así que un nombre como `searchValue` deja claro que es tuya.
+Por la misma razón no conviene que coincida con un evento real (`click`,
+`search`). Esta regla es para el nombre de la salida; los métodos se nombran
+por lo que hacen.
 
 <!-- /study-guide:section:country-c9-busqueda-lista -->

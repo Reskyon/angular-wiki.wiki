@@ -24,9 +24,11 @@ guía lo dice.
   legacy ([Módulo A1](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales)).
 - **Crear y entender el proyecto.** Qué pregunta `ng new`, qué hay en
   `angular.json` y en los tres `tsconfig`
-  ([Módulo A2](#módulo-a2-crear-un-proyecto-con-ng-new)), y qué hay en cada
-  carpeta, cómo arranca la aplicación y en qué se diferencian los estilos
-  globales de los de componente
+  ([Módulo A2](#módulo-a2-crear-un-proyecto-con-ng-new)); qué hay en cada
+  carpeta, cómo arranca la aplicación, en qué se diferencian los estilos
+  globales de los de componente, y los primeros componentes del proyecto, el
+  contador y el héroe, donde aparecen los *signals*, `computed` y por qué
+  Angular 22 ya no necesita `zone.js`
   ([Módulo A3](#módulo-a3-estructura-de-carpetas-por-defecto)).
 - **Las primeras funcionalidades.** Navegar con `routerLink`, repetir con
   `@for`, mostrar con `@if`, pasar datos con `input()` y `output()`, guardar
@@ -50,21 +52,19 @@ sigue con la [Parte 3: GIFs App](03-gifs-app).
 <!-- study-guide:section:angular-overview -->
 ## Qué es Angular
 
-Angular es un framework *opinionado*: ya decidió por ti cómo se enruta, cómo
-se hacen los formularios, cómo se pide información a una API y cómo se
-organiza el código. Eso promueve orden y legibilidad, porque dos proyectos de
-Angular se parecen mucho entre sí.
+Imagina que tienes que armar una aplicación con tres pantallas, un formulario
+y datos que vienen de un servidor. Con JavaScript solo, tú eliges una librería
+para cada cosa y decides cómo juntarlas. Angular ya tomó esas decisiones: trae
+su propio enrutador, sus formularios y su forma de pedir datos, y te dice dónde
+va cada archivo. A eso se le llama un framework *opinionado* (*opinionated*).
+La ventaja: dos proyectos de Angular se parecen, y quien entra a uno nuevo se
+ubica rápido.
 
 Con los años se volvió más flexible. Antes todo componente tenía que
 declararse dentro de un módulo (`NgModule`); hoy los componentes son
 *standalone*: cada uno declara lo que necesita y los módulos son opcionales.
 
 ### Decoradores
-
-Un **decorador** es una etiqueta que empieza con `@` y se pone encima de una
-clase (o de una propiedad) para decirle a Angular qué es y cómo usarla. La
-clase sola es TypeScript normal; el decorador es lo que la convierte en
-componente, servicio o directiva.
 
 ```ts
 @Component({
@@ -75,6 +75,12 @@ export class Hero {
   name = 'Geralt'
 }
 ```
+
+Esa línea que empieza con `@` encima de la clase es un **decorador**, los
+mismos del [Módulo 10](01-typescript-intro#módulo-10-decoradores) de la
+Parte 1: una etiqueta que le dice a Angular qué es esa clase y cómo usarla.
+La clase sola es TypeScript normal; el decorador es lo que la convierte en
+componente, servicio o directiva.
 
 Sin `@Component`, `Hero` es una clase cualquiera. Con él, Angular sabe que es
 una pieza de pantalla, con qué etiqueta HTML se usa (`<app-hero>`) y qué
@@ -112,8 +118,8 @@ son ciertas, o que ya dejaron de serlo.
 ### Mito 1: «Angular es mejor (o peor) que React, Vue, Svelte o Solid»
 
 **Realidad:** no, son herramientas distintas. Angular es un framework
-*opinionado*: ya trae resuelto el enrutado, los formularios y las peticiones
-HTTP, y te dice cómo organizar el código. React es una librería, y Vue, Svelte
+*opinionado* (trae una opción oficial para cada cosa; ver
+[Qué es Angular](#qué-es-angular)). React es una librería, y Vue, Svelte
 y Solid son frameworks más livianos: dan más libertad, pero dejan más
 decisiones en manos del equipo. Ninguno es mejor en general; depende de lo que
 necesite tu proyecto.
@@ -155,15 +161,27 @@ que apliques.
 **Para que no se vuelva lenta con el uso** (no cambia el peso, sí la
 experiencia):
 
-- **Cerrar las suscripciones.** Una suscripción abierta sigue trabajando
-  aunque el componente ya no esté en pantalla, y la memoria nunca se libera.
-  Se evita con el pipe `async` en el template o con `takeUntilDestroyed()`.
+- **Cerrar las suscripciones.** Una suscripción es quedarse escuchando un
+  dato que llega con el tiempo (la respuesta de un servidor, un reloj). Si
+  queda abierta, sigue trabajando aunque el componente ya no esté en pantalla,
+  y la memoria nunca se libera. Se evita con el pipe `async` en el template
+  (lee el dato por ti y cierra la suscripción solo) o con
+  `takeUntilDestroyed()` (corta la suscripción sola cuando el componente
+  desaparece de la pantalla). Lo vas a ver cuando aparezcan las peticiones
+  HTTP, en la Parte 3.
 - **Respetar el ciclo de vida.** Lo que el componente abre (un temporizador,
-  un *listener*) lo cierra al destruirse (`ngOnDestroy` o `DestroyRef`).
+  un *listener*: una función que espera un evento) lo cierra al destruirse.
+  Para eso están `ngOnDestroy` (un método que Angular llama justo antes de
+  quitar el componente de la pantalla) y `DestroyRef` (un objeto al que le
+  dices qué hacer en ese momento).
 - **Signals u `OnPush`.** Angular revisa sólo los componentes cuyos datos
-  cambiaron, en lugar de revisar todos.
-- **`track` en `@for`.** Al cambiar una lista, Angular reutiliza los elementos
-  que ya estaban en pantalla en lugar de dibujarlos de nuevo.
+  cambiaron, en lugar de revisar todos. Un *signal* es un valor que avisa
+  cuando cambia (Módulo A3); `OnPush` es una opción del componente que le dice
+  a Angular «revísame sólo cuando me avisen».
+- **`track` en `@for`.** `@for` repite un trozo de plantilla por cada
+  elemento de una lista, y `track` le dice a Angular cómo reconocer a cada
+  uno. Así, al cambiar la lista, reutiliza los elementos que ya estaban en
+  pantalla en lugar de dibujarlos de nuevo (Módulo A4).
 
 ### Mito 4: «Angular no es SEO friendly»
 
@@ -273,32 +291,20 @@ Angular es un framework "con baterías incluidas":
 | Formularios      | Validación y manejo de formularios               | `@angular/forms`  |
 | Herramientas     | Crear, ejecutar, probar y actualizar el proyecto | `@angular/cli`    |
 
-Comparación: React es una librería para dibujar la interfaz; para rutas,
-estado o formularios eliges otras librerías. Angular ya trae una opción
-oficial para cada cosa. Ni uno ni otro es mejor en general: ver *Mitos sobre
-Angular*.
+Es lo que en [Qué es Angular](#qué-es-angular) se llamó un framework
+*opinionado*; la comparación con React y los demás está en el
+[Mito 1](#mito-1-angular-es-mejor-o-peor-que-react-vue-svelte-o-solid).
 
 ### Multiplataforma
 
 Con el mismo conocimiento puedes llegar a varias plataformas:
 
-**Web: tres formas de entregar la página.**
-
-| Sigla | Nombre                                               | Quién arma el HTML           | Cuándo conviene                                   |
-| ----- | ---------------------------------------------------- | ---------------------------- | ------------------------------------------------- |
-| SPA   | Aplicación de una sola página (*Single Page App*)    | El navegador, con JavaScript | Paneles internos, apps detrás de un login         |
-| SSR   | Renderizado en el servidor (*Server-Side Rendering*) | El servidor, en cada visita  | Páginas públicas que deben aparecer en buscadores |
-| SSG   | Generación estática (*Static Site Generation*)       | El build, una sola vez       | Contenido que casi no cambia: blog, documentación |
-
-- **SPA**: el servidor envía un HTML casi vacío y el JavaScript dibuja todo.
-  Es la opción por defecto de `ng new`.
-- **SSR**: el usuario recibe la página ya armada, así que ve contenido antes.
-  Después Angular "despierta" esa página para que responda a clics
-  (*hidratación*).
-- **SSG** (en Angular se llama *prerender*): el HTML se genera al hacer el
-  build y se sirve como un archivo fijo, muy rápido.
-
-Se pueden combinar: cada ruta elige su forma (ver *Rutas*).
+**Web.** Las tres formas de entregar la página ya las viste en el
+[Mito 4](#mito-4-angular-no-es-seo-friendly). Sólo cambia el nombre: lo que
+allí se llama CSR es lo que `ng new` crea por defecto, una SPA (*Single Page
+App*, aplicación de una sola página); y *prerender* es lo que fuera de Angular
+se llama SSG (*Static Site Generation*, generación estática). Se pueden
+combinar: cada ruta elige su forma (ver *Rutas*).
 
 **Móvil y escritorio:**
 
@@ -390,6 +396,8 @@ export class HeroCard {
   `<app-hero-card />`.
 - `input.required<Hero>()`: el dato que **entra** desde el componente padre.
 - `output<number>()`: el aviso que **sale** hacia el padre.
+- `imports: [UpperCasePipe]` trae el *pipe* `uppercase`, que muestra el
+  nombre en mayúsculas sin cambiar el dato (los pipes se explican más abajo).
 - La plantilla puede ir en el mismo archivo (`template`) o en uno aparte
   (`templateUrl: './hero-card.html'`), igual que los estilos.
 
@@ -429,8 +437,12 @@ export class HeroesPage {
 }
 ```
 
-`HeroCard` no sabe que existe `HeroStore`: recibe un héroe y avisa "me
-pidieron eliminar el 2". `HeroesPage` decide qué hacer con ese aviso. Ventajas:
+`HeroStore` es un **servicio**: una clase que guarda la lista de héroes y
+que varios componentes comparten. `inject(HeroStore)` se lo pide a Angular en
+lugar de crearlo con `new`; los servicios e `inject()` se explican más abajo,
+en *Servicios*. `HeroCard` no sabe que existe `HeroStore`: recibe un héroe y
+avisa "me pidieron eliminar el 2". `HeroesPage` decide qué hacer con ese
+aviso. Ventajas:
 `HeroCard` se puede reutilizar en otra pantalla y probar sin servicios. La
 regla práctica: pocas piezas inteligentes arriba (normalmente las páginas) y
 muchas presentacionales abajo.
@@ -459,14 +471,20 @@ export const routes: Routes = [
 <router-outlet />
 ```
 
+La ruta `'**'` atrapa cualquier dirección que no coincide con las anteriores
+y la manda a la raíz; por eso va al final. `routerLink` cambia de página sin
+recargar y `<router-outlet />` es el hueco donde se dibuja la página actual
+(los dos se ven con calma en los Módulos A3 y A4).
+
 Lo que dicen las diapositivas, en el Angular actual:
 
 - **Separar lógica**: cada página es su propio componente, y con
   `loadComponent` su código se descarga **sólo cuando alguien entra** a esa
   ruta (carga bajo demanda, *lazy loading*). En el build se ve como un archivo
   aparte.
-- **Control de acceso**: un *guard* decide si se puede entrar. Hoy es una
-  función simple:
+- **Control de acceso**: una ruta también puede decir quién puede entrar.
+  Eso lo hace un *guard*: una función que devuelve sí o no antes de abrir la
+  ruta. Hoy es una función simple (`CanActivateFn` es su tipo):
 
   ```ts
   export const authGuard: CanActivateFn = () => {
@@ -476,12 +494,17 @@ Lo que dicen las diapositivas, en el Angular actual:
   }
   ```
 
-  Ojo: un *guard* es comodidad para el usuario, no seguridad. El código
-  llega al navegador igual; los datos se protegen en el servidor.
-- **Estrategias de renderizado**: con SSR activo, cada ruta puede elegir si se
-  arma en el servidor, se genera en el build o se arma en el navegador
-  (`RenderMode.Server`, `RenderMode.Prerender`, `RenderMode.Client`, en el
-  archivo `app.routes.server.ts`).
+  `AuthService` sería el servicio que sabe si hay sesión iniciada, e
+  `inject()` se lo pide a Angular (ver *Servicios*). Si no hay sesión, el
+  *guard* devuelve la dirección de `/login` y Angular manda ahí al usuario.
+  En `02-bases` no hay nada de esto: aparece cuando un proyecto tiene login.
+  Un *guard* es comodidad, no seguridad: el código llega al navegador igual;
+  los datos se protegen en el servidor.
+- **Estrategias de renderizado**: con SSR activo, cada ruta puede elegir
+  dónde se dibuja: en el servidor, en el build o en el navegador
+  (`RenderMode.Server`, `RenderMode.Prerender` y `RenderMode.Client`, en el
+  archivo `app.routes.server.ts`). `02-bases` tampoco tiene ese archivo: es
+  una SPA, sin SSR.
 
 > **Legacy:** antes los *guards* eran clases que implementaban `CanActivate`,
 > y la carga bajo demanda se hacía con módulos (`loadChildren` apuntando a un
@@ -502,12 +525,6 @@ Hay tres tipos:
 propios, sin importar nada:
 
 ```html
-@if (store.total() === 0) {
-  <p>No hay héroes.</p>
-} @else {
-  <p>Hay {{ store.total() }} héroes.</p>
-}
-
 @for (hero of store.all(); track hero.id) {
   <app-hero-card [hero]="hero" />
 } @empty {
@@ -515,11 +532,11 @@ propios, sin importar nada:
 }
 ```
 
-- `track hero.id` es obligatorio: le dice a Angular cómo reconocer cada
-  elemento para no redibujar toda la lista cuando algo cambia.
-- `@empty` muestra algo cuando la lista está vacía.
-- `@switch` elige entre varios casos, y `@defer` carga una parte de la página
-  más tarde (por ejemplo, cuando aparece en pantalla).
+`@for` repite un bloque por cada elemento (y `track` le dice a Angular cómo
+reconocer a cada uno), `@if` muestra un bloque según una condición, `@switch`
+elige entre varios casos y `@defer` carga una parte de la página más tarde.
+Cómo se usan, y por qué `track` es obligatorio, está en el
+[Módulo A4](#el-nuevo-control-flow-for-if-y-let).
 
 > **Legacy:** `*ngIf`, `*ngFor` y `*ngSwitch` están marcadas como obsoletas
 > desde Angular 20. Las vas a ver en proyectos existentes:
@@ -598,8 +615,10 @@ export class HeroStore {
 }
 ```
 
-- El *signal* que se puede modificar es **privado**. Afuera sólo se expone una
-  versión de lectura (`asReadonly()`).
+- `signal<Hero[]>([...])` crea un *signal*: una caja con un valor que avisa
+  cuando cambia (se ve a fondo en el Módulo A3). El *signal* que se puede
+  modificar es **privado**. Afuera sólo se expone una versión de lectura
+  (`asReadonly()`).
 - Los cambios pasan **sólo por métodos** (`add`, `remove`). Así hay un solo
   lugar donde mirar cuando algo cambia mal. Es encapsulación ([Módulo 8](01-typescript-intro#módulo-8-clases-public-y-private)).
 - `computed` calcula valores derivados (el total) y se actualiza solo.
@@ -610,8 +629,9 @@ Para casos simples alcanza con esto. Cuando el estado crece mucho, existen
 librerías como NgRx (con su `SignalStore`), que siguen la misma idea con más
 reglas.
 
-**Fachada** (*facade*). Cuando una pantalla necesita hablar con varios
-servicios, una fachada los reúne detrás de una sola clase:
+**Fachada** (*facade*): una clase que junta varios servicios detrás de una
+sola puerta, para que la pantalla hable con uno solo. Cuando una pantalla
+necesita hablar con varios servicios, la fachada los reúne:
 
 ```ts
 @Injectable({ providedIn: 'root' })
@@ -629,7 +649,8 @@ export class HeroesFacade {
 }
 ```
 
-El componente sólo conoce `HeroesFacade` y sus acciones con nombre de negocio
+`Notifications` sería otro servicio, el que muestra avisos en pantalla. El
+componente sólo conoce `HeroesFacade` y sus acciones con nombre de negocio
 (`recruit`). Si mañana los héroes vienen de un servidor, cambia la fachada y no
 los componentes. Es como la recepción de un hotel: pides "una habitación" y no
 necesitas hablar con limpieza, cocina y reservas por separado.
@@ -687,7 +708,8 @@ original. Se escribe con `|` en la plantilla:
 ```
 
 Otros que vienen con Angular: `lowercase`, `titlecase`, `number`, `json`,
-`slice`, `keyvalue` y `async`.
+`slice`, `keyvalue` y `async` (este último lee valores que llegan con el
+tiempo, como la respuesta de un servidor; lo verás en la Parte 3).
 
 **Pipe propio:**
 
@@ -706,7 +728,12 @@ export class PowerLevelPipe implements PipeTransform {
 {{ hero.power | powerLevel }}   <!-- Legendario -->
 ```
 
-**Puros e impuros:**
+`name` es cómo se escribe en la plantilla, y `implements PipeTransform` obliga
+a la clase a tener el método `transform`, que es el que Angular llama.
+
+**Puros e impuros.** Un pipe **puro** da siempre el mismo resultado para la
+misma entrada, así que Angular puede guardarlo y no volver a calcular; uno
+**impuro** se ejecuta otra vez en cada revisión de la página:
 
 | Tipo                   | Cuándo se vuelve a ejecutar              | Costo |
 | ---------------------- | ---------------------------------------- | ----- |
@@ -801,9 +828,12 @@ componente intermedio inyecte el servicio.
 
 **Respuesta:**
 
-Varias cosas. No hay que importar nada: los bloques son parte de la plantilla.
-`@for` exige `track`, así que nadie olvida decirle a Angular cómo reconocer
-cada elemento, que era un problema de rendimiento frecuente con `*ngFor`.
+Menos cosas que olvidar y menos código: los bloques vienen con la plantilla,
+`track` es obligatorio y los tipos se entienden mejor dentro del bloque. En
+detalle: no hay que importar nada, porque los bloques son parte de la
+plantilla. `@for` exige `track`, así que nadie olvida decirle a Angular
+cómo reconocer cada elemento, que era un problema de rendimiento frecuente
+con `*ngFor`.
 Trae `@empty` y `@else` sin trucos con `ng-template`. Funciona mejor con los
 tipos: dentro de `@if (hero(); as h)`, Angular sabe que `h` existe. Y
 `*ngIf`, `*ngFor` y `*ngSwitch` están obsoletas desde la 20, así que el código
@@ -1272,31 +1302,20 @@ Para revisar los tipos sin construir: `npx tsc -p tsconfig.app.json --noEmit`.
 La forma habitual es `ng build`, que además revisa las plantillas HTML (más
 abajo).
 
-**Las reglas de la base, en simple:**
+**Las reglas de la base, en simple.** Tres te van a tocar al escribir código:
 
-| Opción                               | Qué hace                                                                                                  |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `noImplicitOverride`                 | Al sobrescribir un método del padre hay que escribir `override` (ver herencia en el Módulo 8)             |
-| `noPropertyAccessFromIndexSignature` | Si un objeto es un diccionario (`Record<string, number>`), se lee con `d['x']` y no con `d.x`             |
-| `noImplicitReturns`                  | Una función no puede devolver un valor en unos caminos y nada en otros                                    |
-| `noFallthroughCasesInSwitch`         | Igual que en el proyecto 01                                                                               |
-| `skipLibCheck`                       | Igual que en el proyecto 01                                                                               |
-| `isolatedModules`                    | Cada archivo debe poder compilarse solo, porque la herramienta los compila uno por uno                    |
-| `experimentalDecorators`             | Angular usa los decoradores clásicos (Módulo 10); aquí ya viene activado                                  |
-| `importHelpers`                      | Las funciones auxiliares que TypeScript necesita se toman de `tslib` en lugar de copiarse en cada archivo |
-| `target: ES2022`, `module: preserve` | Deja los `import` y `export` como están: el empaquetador se encarga de unirlos                            |
+| Opción                               | Qué hace                                                                                      |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `noImplicitOverride`                 | Al sobrescribir un método del padre hay que escribir `override` (ver herencia en el Módulo 8) |
+| `noPropertyAccessFromIndexSignature` | Si un objeto es un diccionario (`Record<string, number>`), se lee con `d['x']` y no con `d.x` |
+| `noImplicitReturns`                  | Una función no puede devolver un valor en unos caminos y nada en otros                        |
 
-**`angularCompilerOptions`: sólo en Angular.** Son reglas para el compilador de
-Angular, que entiende las plantillas HTML:
+Las demás opciones de la base vienen puestas para que el compilador de Angular
+funcione y no se tocan. Lo mismo vale para el bloque `angularCompilerOptions`,
+que son reglas sólo del compilador de Angular, el que entiende las plantillas
+HTML.
 
-- `strictInjectionParameters`: error si Angular no sabe qué entregar en una
-  inyección.
-- `strictInputAccessModifiers`: error si desde una plantilla le pasas un dato a
-  un `input` marcado como privado, protegido o de sólo lectura.
-- `enableI18nLegacyMessageIdFormat: false`: para las traducciones (i18n) usa
-  el formato nuevo de identificadores. No se toca.
-
-Además hay una regla que **no está escrita pero está activa**:
+Hay una regla que **no está escrita pero está activa** y conviene conocer:
 `strictTemplates`. Con ella, Angular revisa los tipos **dentro de las
 plantillas**: si escribes `{{ user().nme }}` en vez de `name`, `ng build` lo
 marca como error. TypeScript solo no puede hacerlo: no sabe leer HTML.
@@ -1458,9 +1477,12 @@ En el curso, el componente raíz se ve como `app.component.ts`,
 
 Es la misma estructura con otro nombre. Las versiones recientes de Angular
 dejaron de poner `.component` en el nombre del archivo; las anteriores lo
-ponían siempre. Nada cambia en cómo funciona: no hace falta renombrar nada. Si
-quieres los nombres antiguos en un proyecto nuevo, se pide con
-`ng new --file-name-style-guide=2016`.
+ponían siempre. En este proyecto conviven las dos formas: `ng new` generó
+`app.ts` con el estilo nuevo, y las páginas que se fueron agregando siguiendo
+el curso (`counter-page.component.ts`, `hero-page.component.ts`) llevan el
+sufijo antiguo, igual que en las diapositivas. Funcionan exactamente igual: es
+sólo el nombre del archivo. Si quieres los nombres antiguos en un proyecto
+nuevo, se pide con `ng new --file-name-style-guide=2016`.
 
 ### Las carpetas generadas
 
@@ -1859,10 +1881,11 @@ usar archivos externos, rutas relativas al `.ts`.
 
 ### Un ejemplo: el contador
 
-`02-bases/` ya tiene un componente sencillo para ver las piezas juntas: un
-número y tres botones. Aquí no se resuelve ningún problema; sólo se muestra
-cómo encajan las partes que acabas de ver. Vive en `src/app/pages/counter/`,
-con tres archivos que comparten el nombre base:
+El contador es la primera pieza del proyecto escrita a mano: un número y
+tres botones. Sirve para ver juntas las partes de un componente y, enseguida,
+para descubrir por qué un número normal y un *signal* no se comportan igual.
+Vive en `src/app/pages/counter/`, con tres archivos que comparten el nombre
+base:
 
 ```text
 src/app/pages/counter/
@@ -2351,9 +2374,9 @@ regla general: se sube lo que no se puede reconstruir a partir de otra cosa.
 
 **Respuesta:**
 
-Con el modo `Emulated`, el predeterminado. Angular marca cada elemento de la
-plantilla del componente con un atributo único (`_ngcontent-xxx`) y reescribe
-cada regla del CSS para exigir ese atributo: `p { … }` queda como
+Marcando cada elemento de la plantilla con un atributo único y reescribiendo
+el CSS para que exija ese atributo. Es el modo `Emulated`, el predeterminado.
+El atributo es `_ngcontent-xxx`, y una regla `p { … }` queda como
 `p[_ngcontent-xxx] { … }`. Así sólo alcanza a los elementos de ese componente.
 El elemento de la propia etiqueta se marca con otro atributo, que es el que
 usa `:host`. No usa nada especial del navegador: es sólo CSS con atributos.
@@ -2413,12 +2436,14 @@ aplicarlo en todo el proyecto.
 <!-- study-guide:section:angular-a4-specific-topics -->
 ## Módulo A4: Temas puntuales
 
-Este módulo recorre temas sueltos que se necesitan para armar una aplicación
-de varias páginas: moverse entre páginas, repetir y mostrar elementos según una
-condición, y poner clases según el estado. Se va llenando a medida que avanza
-el curso; por ahora cubre la navegación, el nuevo control flow, la
-comunicación entre componentes (`input()` y `output()`), los servicios y los
-efectos con `localStorage`.
+Este módulo construye una sola cosa en cuatro pasos: la página de personajes
+de Dragon Ball. Primero llegas a ella desde la barra de navegación sin
+recargar (`routerLink`). Después muestras la lista y dejas agregar personajes
+(`@for`, `@if`, signals). Luego la página crece y la repartes en tres
+componentes que se hablan (`input()` y `output()`). Y al final descubres que
+la lista se pierde al cambiar de página y al recargar, y la rescatas con un
+servicio y un `effect` que la guarda en `localStorage`. Cada paso arranca con
+el problema que dejó el anterior.
 
 El código sale de `02-bases/`: la barra de navegación en
 `src/app/components/shared/navbar/`, la página `dragonball` en
@@ -2496,21 +2521,11 @@ exactamente esa.
 ### Rutas que no existen: `**`
 
 La última ruta de la lista, `'**'`, atrapa cualquier dirección que no coincidió
-con ninguna. En lugar de mostrar una página, puede **redirigir**:
-
-```ts
-export const routes: Routes = [
-  { path: '', loadComponent: () => import('./pages/counter/counter-page.component').then((m) => m.CounterPageComponent) },
-  { path: 'hero', loadComponent: () => import('./pages/hero/hero-page.component').then((m) => m.HeroPageComponent) },
-  { path: 'dragonball', loadComponent: () => import('./pages/dragonball/dragonball-page.component').then((m) => m.DragonballPageComponent) },
-  { path: 'dragonball-super', loadComponent: () => import('./pages/dragonball-super/dragonball-super-page.component').then((m) => m.DragonballSuperPageComponent) },
-  { path: '**', redirectTo: '' },
-]
-```
-
-Si alguien escribe `/algo-que-no-existe`, termina en `/`. Va **al final**,
-porque el enrutador usa la primera ruta que coincide (ver el recorrido en el
-Módulo A3).
+con ninguna. En `02-bases` no muestra una página: **redirige** a la raíz con
+`redirectTo: ''`, así que quien escribe `/algo-que-no-existe` termina en `/`.
+Va **al final**, porque el enrutador usa la primera ruta que coincide. El
+arreglo completo de rutas del proyecto y ese recorrido están en el
+[Módulo A3](#appconfigts-y-approutests-cómo-se-conectan-las-rutas).
 
 ### El nuevo control flow: `@for`, `@if` y `@let`
 
@@ -2862,10 +2877,12 @@ el estado vive en un servicio o store, y un `effect` lo copia al
 
 ### Efectos y `localStorage`: persistir de verdad
 
-**Qué es un efecto secundario.** Una función normal recibe datos y devuelve un
-resultado. Un **efecto secundario** (*side effect*) es cuando, además, hace algo
-**fuera de sí misma**, en el mundo exterior: escribir en `localStorage`, mostrar
-algo en la consola, pedir datos a un servidor, tocar el DOM a mano.
+**El problema.** La lista ya sobrevive a la navegación, pero no a un F5.
+Queremos que, cada vez que cambie, se copie sola al `localStorage`, sin que
+cada método tenga que acordarse de llamar a un `guardar()`. Guardar en
+`localStorage`, escribir en la consola o pedir datos a un servidor son cosas
+que una función hace «hacia afuera», además de devolver un valor: a eso se le
+llama **efecto secundario** (*side effect*).
 
 **`effect()`** es la herramienta de Angular para eso: una función que **se
 ejecuta sola cada vez que cambia algún signal que lee**.
@@ -3016,9 +3033,10 @@ romperse con datos raros; no impide que el usuario modifique **sus propios**
 datos, porque están en su navegador. Si un dato importa de verdad (precios,
 permisos, saldos), la verificación definitiva se hace en el servidor.
 
-Y con *SSR* (el servidor arma la página) `localStorage` es del navegador y no
-siempre está disponible en el servidor, así que habría que protegerlo; en esta
-aplicación, que es una SPA, no hace falta.
+Con SSR (el servidor arma la página), el código del servicio también corre en
+el servidor, y ahí `localStorage` no existe: habría que comprobar que se está
+en el navegador antes de leerlo o escribirlo. Esta aplicación es una SPA, así
+que no hace falta.
 
 ### Errores comunes
 
@@ -3277,9 +3295,12 @@ compilar. La segunda parte de una imagen limpia de Nginx y copia **sólo** el
 resultado. La imagen final no tiene Node, ni `node_modules`, ni el código
 fuente: es más chica y tiene menos cosas que atacar.
 
-Se copia primero `package.json` y `package-lock.json` y después el resto para
-aprovechar la caché de Docker: si sólo cambió un componente, no reinstala las
-dependencias.
+`npm ci` es el `npm install` para máquinas: instala exactamente lo que dice
+`package-lock.json` y falla si no coincide. Docker guarda el resultado de cada
+línea del `Dockerfile` (una *capa*): si `package-lock.json` no cambió,
+reutiliza la de `npm ci`. Por eso se copian primero `package.json` y
+`package-lock.json` y después el resto: si sólo cambió un componente, no
+reinstala las dependencias.
 
 ### Nginx y las rutas de Angular
 
@@ -3339,8 +3360,8 @@ que sólo toca otras carpetas no redespliegue, y borrar la variable
 En Cloudflare hay un registro `A` llamado `angular-basics` que apunta a
 `<SERVER_IP>`, con el proxy activado (nube naranja). El modo SSL de
 Cloudflare es **Full (strict)**: exige que el servidor tenga un certificado
-válido, y ese certificado lo pide Traefik a Let's Encrypt cuando el
-contenedor ya está corriendo.
+válido, y ese certificado lo pide Traefik a Let's Encrypt (un servicio
+gratuito que emite certificados HTTPS) cuando el contenedor ya está corriendo.
 
 Si el despliegue falla, no hay contenedor ni ruta para el dominio. Traefik
 responde con un certificado propio que nadie reconoce y Cloudflare muestra
@@ -3352,8 +3373,10 @@ Cloudflare.
 No. La página no tiene backend: el formulario de `dragonball-super` guarda los
 personajes en el `localStorage` del navegador de cada visitante y nunca envía
 nada al servidor. Si alguien escribe código raro, queda en su propio
-navegador, y además Angular escapa lo que se muestra con `{{ }}`. El
-contenedor sólo tiene Nginx sirviendo archivos, sin claves ni acceso a otros
+navegador, y además Angular *escapa* lo que se muestra con `{{ }}`: si
+alguien escribe `<script>` como nombre, en la página aparece ese texto tal
+cual, no se ejecuta. El contenedor sólo tiene Nginx sirviendo archivos, sin
+claves ni acceso a otros
 servicios. Esto cambia cuando la aplicación empiece a llamar a una API: ahí
 la validación del servidor es la que importa.
 
@@ -3446,7 +3469,8 @@ actualizar a mano.
 No directamente, porque los datos nunca llegan al servidor: en este proyecto
 se guardan en el `localStorage` del propio visitante. Lo peor que puede hacer
 alguien es ensuciar su propio navegador, y Angular escapa lo que se muestra
-con interpolación, así que el texto no se ejecuta como HTML. Los riesgos
+con interpolación: un `<script>` escrito como nombre aparece como texto, no
+se ejecuta como HTML. Los riesgos
 reales pasan a ser otros: usar `innerHTML` o `bypassSecurityTrust*` con datos
 del usuario, guardar datos sensibles en `localStorage` (cualquier script de la
 página puede leerlos) y, el día que haya una API, confiar en la validación del

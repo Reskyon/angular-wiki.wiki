@@ -21,8 +21,8 @@ lees: cada módulo describe algo que se puede ver ahí.
   ([Módulo G2](#módulo-g2-rutas-con-carga-perezosa)), un dashboard partido en
   componentes ([Módulo G3](#módulo-g3-dashboard-modular-con-componentes-anidados)),
   un menú generado desde datos
-  ([Módulo G4](#módulo-g4-menú-dinámico-con-for-y-routerlink)) y las claves
-  fuera de git con environments y alias
+  ([Módulo G4](#módulo-g4-menú-dinámico-con-for-y-routerlink)) y los valores
+  que cambian por modo con environments y un alias
   ([Módulo G5](#módulo-g5-environments-y-path-alias)).
 - **De la API a la pantalla.** Pasar datos de padre a hijo con
   `input.required` ([Módulo G6](#módulo-g6-lista-de-gifs-con-inputrequired-y-signal)),
@@ -564,17 +564,10 @@ estado y siendo mucho más rápido.
 <!-- study-guide:section:gifs-g5-environments -->
 ## Módulo G5: Environments y path alias
 
-> **Actualización.** La parte de este módulo sobre `.env`, `set-env.mjs` y
-> `secrets.ts` describe cómo se hizo en el curso: la clave quedaba fuera de git
-> pero viajaba en el JavaScript del navegador. Después se reemplazó por un
-> proxy, y esas piezas ya no están en el proyecto. La forma actual está en el
-> [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy). Lo de los
-> environments y el alias sigue vigente.
-
 ### El problema que resuelve
 
 Hay valores que cambian según dónde corre la app: el nombre de la empresa, el
-eslogan, y más adelante las URLs de una API o sus claves. No conviene
+eslogan, y más adelante la URL de una API. No conviene
 escribirlos sueltos por todo el código. Los *environments* son archivos que
 guardan esos valores en un solo lugar, uno por cada modo (desarrollo y
 producción).
@@ -660,127 +653,25 @@ Todo lo que está en el código de Angular termina en el navegador, así que
 cualquiera puede leerlo. Por eso, antes de guardar una clave, hay que preguntarse
 si puede ser pública:
 
-| Tipo de dato                              | Ejemplo                       | Dónde va                          |
-| ----------------------------------------- | ----------------------------- | --------------------------------- |
-| Configuración normal                      | URL de la API, nombre de app  | `environment.ts`, en git          |
-| Clave pública de cliente, con límites     | Giphy, Google Maps            | En el front, pero fuera de git    |
-| Clave secreta o que cuesta dinero         | OpenAI, claves de base de datos | Nunca en el front: un servidor  |
+| Tipo de dato                      | Ejemplo                         | Dónde va                                                             |
+| --------------------------------- | ------------------------------- | -------------------------------------------------------------------- |
+| Configuración normal              | URL de la API, nombre de app    | `environment.ts`, en git                                             |
+| Clave que sólo gasta cuota        | Giphy, Google Maps              | Mejor detrás de un proxy; si va en el front, con límites y revocable |
+| Clave secreta o que cuesta dinero | OpenAI, claves de base de datos | Nunca en el front: un servidor                                       |
 
-La clave de Giphy es del segundo tipo: está pensada para usarse desde el
-navegador y tiene límite de uso. Aun así no conviene subirla al repositorio.
+La clave de Giphy no va en ningún environment. Lo que sí va es la URL del
+proxy, `giphyApiUrl: '/api/giphy/v1'`, que es relativa: el servidor que sirve
+la página agrega la clave y reenvía a Giphy. Cómo se hace, en el
+[Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy).
 
-### Mantener las claves fuera de git
+### Cómo se hacía antes
 
-La idea: un archivo `.env` local (ignorado por git) y un pequeño script que lo
-convierte en un archivo TypeScript, también ignorado.
-
-```text
-.env  ──►  scripts/set-env.mjs  ──►  src/environments/secrets.ts  ──►  environment.ts
-(ignorado)                            (ignorado, generado)              (en git)
-```
-
-1. **`.env`** (local, una variable por línea):
-
-   ```text
-   NG_APP_GIPHY_API_KEY=<GIPHY_API_KEY>
-   ```
-
-2. **`scripts/set-env.mjs`** lee cada línea y genera `secrets.ts`, pasando el
-   nombre: quita el prefijo `NG_APP_` y lo pasa a *camelCase*
-   (`NG_APP_GIPHY_API_KEY` se vuelve `giphyApiKey`). Sirve para
-   cualquier variable que agregues, sin tocar el script.
-
-   ```ts
-   // src/environments/secrets.ts (generado, no se edita ni se sube)
-   export const secrets = {
-     giphyApiKey: "<GIPHY_API_KEY>",
-   }
-   ```
-
-3. **`environment.ts`** y **`environment.development.ts`** la importan y la
-   exponen junto al resto de valores:
-
-   ```ts
-   import { secrets } from './secrets'
-
-   export const environment = {
-     production: true,
-     giphyApiKey: secrets.giphyApiKey,
-   }
-   ```
-
-4. **`package.json`** ejecuta el script solo antes de arrancar, compilar o
-   probar. npm ejecuta automáticamente un script llamado `pre<nombre>` antes de
-   `<nombre>`:
-
-   ```json
-   "prestart": "node scripts/set-env.mjs",
-   "prebuild": "node scripts/set-env.mjs",
-   "pretest": "node scripts/set-env.mjs"
-   ```
-
-5. **`.gitignore`** debe incluir `.env` y `src/environments/secrets.ts`. Sin
-   esta línea, el archivo generado se sube por accidente.
-
-Un `.env.template` (con valores de ejemplo, sí en git) sirve sólo de
-documentación: dice qué variables espera el proyecto.
-
-### En el despliegue (Coolify)
-
-En el servidor no existe tu `.env`. Las variables se cargan a mano en Coolify,
-y el script las lee directamente del entorno del build:
-
-- En Coolify, cada variable se crea con el prefijo `NG_APP_` y con
-  *Available at Buildtime* marcado. Por ejemplo, `NG_APP_GIPHY_API_KEY`.
-- Coolify declara solo los `ARG` de sus variables, así que el `Dockerfile` no
-  tiene que nombrarlas. Agregar una variable nueva es crearla en Coolify con el
-  prefijo.
-- El script quita el prefijo y pasa el nombre a *camelCase*:
-  `NG_APP_GIPHY_API_KEY` queda como `secrets.giphyApiKey`.
-- El prefijo es un filtro a propósito: sin él, el script exportaría también
-  variables del sistema (`PATH`, `HOME`...) al código del navegador. Una
-  variable sin el prefijo se ignora en el servidor.
-- En local, el `.env` usa los mismos nombres con prefijo que Coolify: es la
-  misma variable en los dos sitios. (El script también acepta nombres sin
-  prefijo en el `.env`, pero conviene no mezclar.)
-- `.dockerignore` debe incluir `.env` y `secrets.ts`, para que tus archivos
-  locales no se cuelen en la imagen.
-
-Intentamos primero una única variable `APP_ENV` con todo el `.env` en varias
-líneas, pero Coolify no la entregó al build. Pasar variables sueltas es lo que
-funciona, y es lo que conviene usar.
-
-### Por qué el prefijo `NG_APP_`
-
-Durante el build, el contenedor tiene muchas más variables que las tuyas: las del
-sistema (`PATH`, `HOME`...) y las que agrega Coolify. El script no puede adivinar
-cuáles quieres mostrar en el navegador, y exportarlas todas publicaría datos que
-no son tuyos. El prefijo es la marca que dice "esta sí va al front".
-
-Es una convención muy común en otras herramientas, con el mismo nombre en el
-`.env` y en la herramienta de despliegue:
-
-| Herramienta                  | Prefijo        |
-| ---------------------------- | -------------- |
-| Vite                         | `VITE_`        |
-| Next.js                      | `NEXT_PUBLIC_` |
-| Create React App             | `REACT_APP_`   |
-| SvelteKit y Astro            | `PUBLIC_`      |
-| Nuxt                         | `NUXT_PUBLIC_` |
-| Angular (`@ngx-env/builder`) | `NG_APP_`      |
-
-Angular no trae esto de serie, por eso aquí lo resuelve el script del proyecto
-con la misma idea.
-
-Sin prefijo también se podría, pero habría que decirle al script los nombres
-exactos (una lista dentro del script o en un archivo). Funciona, pero cada
-variable nueva obliga a editar esa lista, y un nombre olvidado no avisa. Con el
-prefijo, si te olvidas de ponerlo, el build falla en vez de publicar algo que no
-querías.
-
-Aunque la clave no esté en git, **sigue viajando dentro del JavaScript que
-descarga el navegador**. Esto sólo evita que quede en el historial del
-repositorio.
+En el curso, la clave de Giphy se guardaba en un `.env` local y un script la
+convertía en un archivo `secrets.ts`, ignorado por git, que los environments
+importaban. Así no quedaba en el historial del repositorio, pero seguía viajando
+dentro del JavaScript que descarga el navegador. Por eso se reemplazó por el
+proxy del [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy), y esas
+piezas ya no están en el proyecto.
 
 ### Errores comunes
 
@@ -788,24 +679,15 @@ repositorio.
 - Escribir el destino del alias sin `./`: sin `baseUrl`, el alias no resuelve.
 - Importar `environment.development.ts` directo: el modo producción quedaría
   usando valores de desarrollo.
-- Guardar claves secretas en estos archivos: terminan dentro del código que baja
-  el navegador.
-- Olvidar `secrets.ts` en el `.gitignore`: la clave se sube con el siguiente
-  commit y queda en el historial. Si ya pasó, hay que revocarla y crear otra;
-  borrarla del archivo no basta.
-- Crear la variable en Coolify sin el prefijo `NG_APP_`: el script la ignora y
-  el build falla diciendo que no encontró variables.
-- Agregar una variable al `.env` pero no a Coolify: funciona en tu máquina y en
-  producción llega vacía o el build falla.
-- Compilar sin haber generado `secrets.ts` (por ejemplo, ejecutar `ng build`
-  directo sin pasar por `npm run build`): el import no encuentra el archivo.
+- Guardar una clave en estos archivos: termina dentro del código que baja el
+  navegador. La de Giphy la agrega el proxy, no la aplicación.
 
 ### Resumen
 
 Los environments agrupan los valores que cambian por modo, y Angular elige el
 archivo correcto al compilar. El alias `@environments/*` acorta el import y se
-configura sólo con `paths`. Las claves públicas se mantienen fuera de git con
-un `.env` y un script que genera `secrets.ts`; las secretas no van en el front.
+configura sólo con `paths`. Las claves no van en estos archivos: la de Giphy la
+agrega un proxy ([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
 
 ### Preguntas de entrevista
 
@@ -822,33 +704,12 @@ archivo que entra al paquete final.
 
 **Respuesta:**
 
-No. Los archivos de environment se compilan dentro del código que se descarga
-en el navegador, y cualquiera puede leerlos. Sólo van valores públicos (URLs,
-nombres, banderas) o claves pensadas para el cliente, con límites de uso (como
-la de Giphy). Lo secreto, como una clave de OpenAI, debe vivir en un servidor
-que haga la llamada por el front.
+No. Todo lo que está en un environment termina en el JavaScript del navegador.
+Ahí sólo van valores públicos: URLs, nombres, banderas. Una clave, aunque sea
+de las que sólo gastan cuota, conviene que la agregue el servidor
+([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
 
-#### 3. Si la clave termina en el navegador de todas formas, ¿para qué sacarla de git?
-
-**Respuesta:**
-
-Porque son dos problemas distintos. Sacarla de git evita que quede en el
-historial y en copias del repositorio (forks, clones, copias de seguridad), de
-donde no se puede borrar fácilmente. No evita que alguien la vea en el
-navegador, por eso la clave pública debe tener límites (por dominio o por
-cuota) y poder revocarse.
-
-#### 4. ¿Cómo llegan las variables al build en Coolify si no existe el `.env`?
-
-**Respuesta:**
-
-Se crean a mano en Coolify como variables de build, con un prefijo común
-(`NG_APP_`). Coolify las pasa al build como `ARG`, y el script que corre antes
-de compilar lee las que tengan ese prefijo y genera `secrets.ts`. El prefijo
-evita exportar variables del sistema al navegador, y agregar una variable nueva
-no obliga a editar el `Dockerfile`.
-
-#### 5. ¿Qué es un path alias y qué ventaja tiene?
+#### 3. ¿Qué es un path alias y qué ventaja tiene?
 
 **Respuesta:**
 
@@ -856,7 +717,7 @@ Es un nombre corto para una carpeta, definido en `paths` de `tsconfig.json`
 (`@environments/*` apunta a `./src/environments/*`). Evita cadenas de `../../..`,
 que son difíciles de leer y se rompen si mueves el archivo de carpeta.
 
-#### 6. ¿Qué hago si TypeScript avisa que `baseUrl` está obsoleto?
+#### 4. ¿Qué hago si TypeScript avisa que `baseUrl` está obsoleto?
 
 **Respuesta:**
 
@@ -952,9 +813,9 @@ una columna en pantallas pequeñas, dos desde `sm` y tres desde `md`.
 ### `track` por posición
 
 `track idx` identifica cada imagen por su posición en la lista. Con una lista
-fija es suficiente. Cuando los datos vengan de una API, es mejor usar un valor
-propio de cada elemento (por ejemplo, el id del GIF): si la lista se reordena,
-Angular puede mover los elementos en vez de reconstruirlos.
+fija es suficiente; cuando los datos vengan de una API, cada GIF tendrá un id y
+será mejor usarlo (por qué, en el
+[Módulo G9](#módulo-g9-del-servicio-a-la-pantalla-con-signals)).
 
 ### Errores comunes
 
@@ -1034,14 +895,14 @@ el camino.
 // 1. fetch (nativa del navegador)
 const resp = await fetch('https://api.example.com/gifs?limit=10')
 if (!resp.ok) throw new Error('Algo salió mal')
-const data = (await resp.json()) as GifsResponse
+const data = (await resp.json()) as GiphyResponse
 ```
 
 ```ts
 // 2. Axios (librería externa)
 import axios from 'axios'
 
-const { data } = await axios.get<GifsResponse>('https://api.example.com/gifs', {
+const { data } = await axios.get<GiphyResponse>('https://api.example.com/gifs', {
   params: { limit: 10 },
 })
 ```
@@ -1053,7 +914,7 @@ import { HttpClient } from '@angular/common/http'
 private http = inject(HttpClient)
 
 this.http
-  .get<GifsResponse>('https://api.example.com/gifs', { params: { limit: 10 } })
+  .get<GiphyResponse>('https://api.example.com/gifs', { params: { limit: 10 } })
   .subscribe((data) => console.log(data))
 ```
 
@@ -1110,12 +971,14 @@ Fíjate en dos diferencias:
 4. **Errores más claros.** Un 404 o un 500 llega como error, no como "respuesta
    buena". Con `fetch` es fácil olvidar revisar `ok` y tratar un error como si
    fueran datos.
-5. **Tipado.** `get<GifsResponse>()` dice qué forma tiene la respuesta y el
+5. **Tipado.** `get<GiphyResponse>()` dice qué forma tiene la respuesta y el
    editor te ayuda con el autocompletado. Es sólo una promesa del tipo (no se
    comprueba en tiempo de ejecución), igual que con Axios.
 6. **Extras que ya trae.** Progreso de subida y descarga, protección contra
-   ataques CSRF (*XSRF*) y funcionamiento con renderizado en el servidor
-   (*SSR*), sin instalar nada más.
+   un ataque en el que otra página web manda peticiones a tu servidor
+   aprovechando tu sesión (CSRF, *cross-site request forgery*) y funcionamiento
+   cuando la página se genera primero en el servidor (SSR, *server-side
+   rendering*), sin instalar nada más.
 
 Una forma fácil de recordarlo: `fetch` es la herramienta básica, Axios es esa
 herramienta con comodidades, y `HttpClient` es la misma idea ya **conectada al
@@ -1147,8 +1010,8 @@ Y se usa desde un servicio, no desde la página:
 export class GifsService {
   private http = inject(HttpClient)
 
-  loadTrending() {
-    return this.http.get<GifsResponse>(`${environment.apiUrl}/gifs/trending`)
+  loadTrendingGifs() {
+    return this.http.get<GiphyResponse>(`${environment.giphyApiUrl}/gifs/trending`)
   }
 }
 ```
@@ -1259,166 +1122,6 @@ flexibilidad.
 
 ---
 
-<!-- study-guide:section:gifs-g8-deploy-coolify -->
-## Módulo G8: Desplegar en Coolify
-
-Este módulo cuenta cómo se publicó `03-gifs-app` en
-**https://angular-gifs.reskyon.com**. La receta es la misma que la de
-`02-bases`, y está explicada con calma en el
-[Módulo A5](02-bases#módulo-a5-desplegar-en-coolify): qué se publica, el
-`Dockerfile` en dos etapas, Nginx y el DNS. Aquí sólo va lo que cambia en esta
-app.
-
-> **Historia.** En el curso, la clave de Giphy entraba al build con variables
-> con prefijo `NG_APP_` y un script que la convertía en `secrets.ts`, y viajaba
-> dentro del JavaScript. Después se reemplazó por un proxy, y este módulo
-> describe la configuración actual. El cambio está contado en el
-> [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy) y la receta
-> general en el
-> [Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)
-> de CI/CD.
-
-### Lo que es igual
-
-- Un `Dockerfile` en dos etapas: Node compila y Nginx sirve los archivos.
-- La configuración de Nginx con el fallback a `index.html`, para que recargar
-  una ruta como `/dashboard/trending` no dé 404.
-- Un `.dockerignore` que deja fuera `node_modules`, `dist` y `.angular`.
-- Un push a `main` vuelve a desplegar.
-
-### Lo que cambia
-
-| Tema                     | `02-bases`                 | `03-gifs-app`                         |
-| ------------------------ | -------------------------- | ------------------------------------- |
-| Proyecto en Coolify      | `angular-basics`           | `angular-gifs`                        |
-| Dominio                  | `angular-basics.reskyon.com` | `angular-gifs.reskyon.com`          |
-| Base directory           | `/02-bases`                | `/03-gifs-app`                        |
-| Carpeta que se publica   | `dist/bases/browser`       | `dist/gifs-app/browser`               |
-| Configuración de Nginx   | `nginx.conf`               | `nginx.conf.template`, con un proxy   |
-| Claves                   | No tiene                   | Sí: la de Giphy, en el contenedor     |
-
-La carpeta de salida lleva el nombre del proyecto de Angular
-(`gifs-app` en `angular.json`), no el de la carpeta del repositorio. Si no
-coincide con el `COPY` del `Dockerfile`, el build se corta en ese paso porque
-no encuentra la carpeta.
-
-### El problema nuevo: la clave
-
-Esta app necesita una clave de Giphy, y no queremos ni subirla a git ni que
-viaje en el JavaScript del navegador. La solución es que la clave viva sólo en
-el servidor y que Nginx haga de proxy
-([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)). Para el
-despliegue, eso se traduce en tres cosas:
-
-1. La configuración de Nginx es una plantilla, `nginx.conf.template`, con
-   `${GIPHY_API_KEY}` donde va la clave. El `Dockerfile` la copia a
-   `/etc/nginx/templates/`, y la imagen la rellena al arrancar el contenedor.
-2. En Coolify se crea una sola variable, `GIPHY_API_KEY`, **de ejecución**
-   (sin marcar *Available at Buildtime*). El build no necesita la clave.
-3. El `.dockerignore` deja fuera el `.env` de tu computadora, para que la
-   clave local no entre a la imagen.
-
-Para cambiar la clave no se toca nada del código: se edita la variable en
-Coolify y se vuelve a desplegar.
-
-### La configuración en Coolify
-
-| Campo               | Valor                                       |
-| ------------------- | ------------------------------------------- |
-| Repositorio         | `Reskyon/angular-ufh`                       |
-| Rama                | `main`                                      |
-| Build pack          | Dockerfile                                  |
-| Base directory      | `/03-gifs-app`                              |
-| Dockerfile location | `/Dockerfile` (relativo a la base)          |
-| Ports exposes       | `80`                                        |
-| Dominio             | `https://angular-gifs.reskyon.com`          |
-| Watch paths         | vacío (cualquier push a `main` redespliega) |
-| Variables           | `GIPHY_API_KEY`, de ejecución               |
-
-### Cómo leer un despliegue que falla
-
-El log de Coolify cuenta qué pasó, y casi siempre basta con mirar tres cosas:
-
-- `Importing Reskyon/angular-ufh:main (commit sha …)`: qué commit se está
-  desplegando. Si no es el último, el despliegue lo disparó otra cosa (por
-  ejemplo, un cambio de variables) y el código puede ser viejo.
-- Un error de TypeScript del compilador: ya llegó a compilar, y el problema
-  está en el código, no en Coolify.
-- `Deployment failed. Removing the new version`: queda la versión anterior
-  publicada; el sitio no se cae.
-
-Si el despliegue sale bien pero la app no carga GIFs, el problema es la
-variable: sin `GIPHY_API_KEY` Nginx arranca igual y Giphy responde 401 a cada
-petición de `/api/giphy`.
-
-### Errores comunes
-
-- Marcar `GIPHY_API_KEY` como variable de build: no falla, pero Nginx no la
-  ve en ejecución y Giphy responde 401 a todo.
-- Cambiar el nombre del proyecto de Angular y olvidar el `COPY` del
-  `Dockerfile`: el build se corta porque no encuentra la carpeta.
-- Dejar el `.env` fuera del `.dockerignore`: la imagen termina con tu clave
-  local.
-- Cambiar las variables en Coolify antes del `push` que las usa: se
-  redespliega el código viejo con las variables nuevas y falla. No pasa nada
-  (queda el contenedor anterior), pero conviene crear la variable nueva,
-  hacer `push` y borrar la vieja al final.
-
-### Resumen
-
-Publicar `03-gifs-app` es la misma receta que `02-bases` con dos diferencias:
-otra carpeta de salida y una clave que entra como variable de ejecución y
-sólo conoce Nginx. El navegador nunca la ve: llama a `/api/giphy` y el
-contenedor reenvía a Giphy con la clave.
-
-### Preguntas de entrevista
-
-#### 1. ¿Por qué la clave es una variable de ejecución y no de build?
-
-**Respuesta:**
-
-Porque quien la usa es Nginx cuando el contenedor ya está corriendo, no
-`ng build`. Una variable de build quedaría grabada en la imagen o en el
-JavaScript; una de ejecución se le entrega al contenedor al arrancar, no está
-en la imagen y se puede cambiar sin reconstruir. Además, el build de una SPA
-no debería necesitar claves: si las necesita, es que van a terminar en el
-navegador.
-
-#### 2. El despliegue sale en verde pero la app no muestra GIFs. ¿Qué revisas?
-
-**Respuesta:**
-
-La variable `GIPHY_API_KEY` en Coolify: que exista, que no esté marcada como
-de build y que el valor sea el correcto. Nginx arranca igual sin ella, así que
-el despliegue no falla; lo que falla es cada petición a `/api/giphy`, con un
-401 de Giphy que se ve en la pestaña *Network*. Un `curl` al proxy con el
-`Referer` del sitio confirma el diagnóstico en segundos.
-
-#### 3. ¿Por qué la clave ya no es visible en el navegador?
-
-**Respuesta:**
-
-Porque la aplicación no la tiene: llama a una URL relativa de su propio
-servidor, y es Nginx, dentro del contenedor, quien agrega la clave y reenvía
-la petición a Giphy. La clave existe sólo como variable de entorno del
-contenedor. Antes, con la clave dentro del JavaScript, sacarla de git evitaba
-que quedara en el historial, pero no la ocultaba de quien abriera las
-herramientas de desarrollo.
-
-#### 4. ¿Por qué el build falla en el `COPY` aunque `ng build` terminó bien?
-
-**Respuesta:**
-
-Porque la segunda etapa copia una carpeta de salida concreta
-(`dist/gifs-app/browser`). Si el nombre del proyecto de Angular cambia, `ng
-build` escribe en otra carpeta y el `COPY` no la encuentra: Docker corta el
-build en ese paso con un "not found". Hay que mantener los dos nombres
-sincronizados.
-
-<!-- /study-guide:section:gifs-g8-deploy-coolify -->
-
----
-
 <!-- study-guide:section:gifs-g9-servicio-signals -->
 ## Módulo G9: Del servicio a la pantalla con signals
 
@@ -1447,6 +1150,29 @@ GifsService            pide los GIFs a la API y los guarda en una signal
 Y dos ayudantes: las `interfaces` (la forma de los datos) y el `GifMapper` (que
 convierte lo que manda la API en lo que usa la app).
 
+```ts
+// giphy.interfaces.ts
+export interface Gif {
+  id: string
+  url: string
+  title: string
+}
+
+export interface GiphyResponse {
+  data: GiphyItem[]
+}
+
+export interface GiphyItem {
+  id: string
+  title: string
+  images: { original: { url: string } }
+}
+```
+
+`Gif` es la forma que usa la app; `GiphyResponse` y `GiphyItem` son la forma en
+que responde Giphy. El `GiphyItem` real tiene decenas de campos más; aquí sólo
+los que usa el mapper.
+
 ### El servicio: guarda el dato y es el único que lo escribe
 
 ```ts
@@ -1459,7 +1185,7 @@ export class GifsService {
   trendingGifs = signal<Gif[]>([])
   trendingGifsLoading = signal<boolean>(true)
 
-  params: GifParams = { api_key: environment.giphyApiKey, limit: '20' }
+  params: GifParams = { limit: '20' }
 
   constructor() {
     this.loadTrendingGifs()
@@ -1486,14 +1212,9 @@ export class GifsService {
 }
 ```
 
-La búsqueda (`searchGifs`) también vive en este servicio y reutiliza
-`handleError`; se explica en el
-[Módulo G10](03-gifs-app#módulo-g10-buscar-gifs-reutilizando-el-servicio).
-
-Más adelante, la pantalla *Trending* se convierte en una galería **masonry**
-([Módulo G12](03-gifs-app#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos)) con
-**scroll infinito** ([Módulo G13](03-gifs-app#módulo-g13-scroll-infinito-con-paginación-por-offset)):
-el servicio deja de cargar una sola vez y pide más páginas a medida que se baja.
+Fíjate en que la clave de Giphy no aparece: la petición va a
+`/api/giphy/v1/...`, nuestro propio servidor, y es él quien la agrega
+([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
 
 - `signal<Gif[]>([])` arranca con una **lista vacía**: es el valor inicial, lo
   que se ve mientras llega la respuesta.
@@ -1502,6 +1223,17 @@ el servicio deja de cargar una sola vez y pide más páginas a medida que se baj
 - El servicio es `providedIn: 'root'`: hay una sola copia para toda la app. Su
   constructor corre la primera vez que alguien lo pide, así que la petición se
   hace **una vez** aunque cambies de pantalla y vuelvas.
+
+#### Lo que viene después
+
+La búsqueda (`searchGifs`) también vive en este servicio y reutiliza
+`handleError`; se explica en el
+[Módulo G10](03-gifs-app#módulo-g10-buscar-gifs-reutilizando-el-servicio).
+
+Más adelante, la pantalla *Trending* se convierte en una galería **masonry**
+([Módulo G12](03-gifs-app#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos)) con
+**scroll infinito** ([Módulo G13](03-gifs-app#módulo-g13-scroll-infinito-con-paginación-por-offset)):
+el servicio deja de cargar una sola vez y pide más páginas a medida que se baja.
 
 ### El mapper: la forma de la API no es la de tu app
 
@@ -1633,8 +1365,10 @@ gifsWithTitle = computed(() => this.gifService.trendingGifs().filter((g) => g.ti
 
 ### Por qué la pantalla se actualiza sola
 
-La app es *zoneless* (sin `zone.js`): Angular no revisa todo en cada evento.
-Redibuja un componente cuando una **señal que su plantilla leyó** cambia. Al
+La app es *zoneless*: no usa `zone.js`, una librería que vigilaba cada clic y
+cada respuesta de red para revisar toda la pantalla «por si acaso». Sin ella,
+Angular sólo redibuja un componente cuando cambia una **señal que su plantilla
+leyó**. Al
 escribir `gifService.trendingGifs()` en el HTML, la plantilla queda suscrita; en
 cuanto el servicio hace `set`, Angular sabe a quién redibujar.
 
@@ -1675,8 +1409,8 @@ quieres mostrar el resultado de una petición, `toSignal` es más corto.
   pública. Para evitarlo, el servicio puede exponer una versión de sólo lectura
   con `asReadonly()`.
 - **`track` por posición con datos de una API:** ahora cada GIF tiene `id`, así
-  que `track gif.id` es mejor que `track idx` (ver el
-  [Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal)).
+  que `track gif.id` es mejor que `track idx`: si la lista se reordena o crece,
+  Angular reconoce cada elemento en vez de redibujarlo.
 - **Llamar a la API desde la página:** la página no debería saber de dónde vienen
   los datos; para eso está el servicio.
 - **Usar `computed` sólo para reenviar:** si no transforma nada, es un paso de
@@ -1853,8 +1587,8 @@ Paso a paso:
 1. `trim()` quita espacios de los lados, y si queda vacío no se hace nada.
 2. `searchedGifsLoading.set(true)` avisa a la pantalla de que hay una búsqueda
    en marcha.
-3. `{ ...this.searchParams, q: query }` copia los parámetros fijos (`api_key`,
-   `limit`) y agrega el texto. Si una clave se repite, **gana la última**.
+3. `{ ...this.searchParams, q: query }` copia los parámetros fijos (`limit`) y
+   agrega el texto. Si una clave se repite, **gana la última**.
 4. `map(...)` transforma la respuesta **antes** de que llegue a `subscribe`: de
    `GiphyResponse` a `Gif[]`.
 5. `tap(...)` hace algo "de paso" sin cambiar el dato: aquí, guardar la búsqueda
@@ -1868,7 +1602,6 @@ Los parámetros tienen forma conocida, así que conviene tipar:
 
 ```ts
 export interface GifParams {
-  api_key: string
   limit: string
 }
 
@@ -1881,16 +1614,17 @@ export interface GifSearchParams extends GifParams {
 en el servicio:
 
 ```ts
-params: GifParams = { api_key: environment.giphyApiKey, limit: '20' }
+params: GifParams = { limit: '20' }
 searchParams: GifSearchParams = { ...this.params, q: '' }
 ```
 
 #### Por qué `params: this.params` da error y `{ ...this.params }` no
 
-`HttpClient` espera que `params` sea un objeto del tipo "cualquier nombre de
-texto → valor". Con una `interface`, TypeScript **no** acepta eso directamente,
-porque una interfaz queda "abierta" (otro archivo podría ampliarla) y no puede
-asegurar que todas sus claves encajen. Con un objeto literal o con `type`, sí.
+`HttpClient` quiere en `params` un objeto «nombre → valor» cualquiera. Un
+objeto declarado con `interface` no le vale tal cual, porque una `interface`
+puede ampliarse desde otro archivo y TypeScript no puede prometer que todas sus
+claves sean texto. El spread (`{ ...this.params }`) crea un objeto nuevo y
+anónimo, y eso sí le vale. Declararlo con `type` también lo arregla.
 
 ```ts
 // Falla: se pasa la interfaz tal cual
@@ -1899,13 +1633,6 @@ http.get(url, { params: this.params })
 // Funciona: el spread crea un objeto nuevo y anónimo
 http.get(url, { params: { ...this.params } })
 ```
-
-Alternativas que también compilan: declarar `type GifParams = { ... }` en lugar
-de `interface`, o usar `new HttpParams({ fromObject: { ...this.params } })`.
-
-El error confunde porque trae un segundo mensaje (que `response.data` no
-existe): es un efecto del primero. Al no coincidir ninguna versión de
-`http.get`, TypeScript pierde el tipo de la respuesta.
 
 ### Una función privada para el error
 
@@ -1966,11 +1693,11 @@ validaciones o varios campos, ya conviene un formulario reactivo.
 
 **Respuesta:**
 
-`HttpClient` pide un objeto de tipo "cualquier clave de texto → valor". Una
-`interface` no se considera compatible con ese tipo porque puede ampliarse desde
-otros archivos. El spread (`{ ...this.params }`) crea un objeto nuevo anónimo,
-que sí es compatible. Declarar el tipo con `type` en lugar de `interface`
-también lo resuelve.
+Porque `HttpClient` quiere en `params` un objeto «nombre → valor» cualquiera,
+y un objeto declarado con `interface` no le vale tal cual: una `interface` puede
+ampliarse desde otro archivo, así que TypeScript no puede prometer que todas sus
+claves sean texto. El spread (`{ ...this.params }`) crea un objeto nuevo y
+anónimo, y eso sí le vale. Declararlo con `type` también lo arregla.
 
 #### 3. ¿Qué hace `pipe(map(...))` antes de `subscribe`?
 
@@ -2003,7 +1730,7 @@ petición.
 
 **Respuesta:**
 
-Porque `api_key` y `limit` van siempre y `q` sólo en la búsqueda. Con `extends`,
+Porque `limit` va siempre y `q` sólo en la búsqueda. Con `extends`,
 lo común vive en un solo sitio: si cambia, se corrige una vez. Es el mismo
 criterio que en el servicio, donde `searchParams` se construye a partir de
 `params`.
@@ -2045,6 +1772,10 @@ la escribe; el menú, la persistencia y la página de historial la leen.
 
 ```ts
 searchHistory = signal<Record<string, Gif[]>>({})
+
+getHistoryGifs(query: string): Gif[] {
+  return this.searchHistory()[query] ?? []
+}
 ```
 
 Un `Record<string, Gif[]>` es un objeto donde cada **clave** es una búsqueda
@@ -2056,7 +1787,9 @@ y cada **valor** son los GIFs que devolvió:
 
 ¿Por qué un objeto y no un arreglo de `{ query, gifs }`? Porque buscar por
 clave es directo (`searchHistory()['cats']`) y repetir una búsqueda sólo
-sobrescribe su propia entrada.
+sobrescribe su propia entrada. `getHistoryGifs` es lo que usa la página de
+historial: devuelve la lista guardada para una búsqueda, o una lista vacía si
+no existe.
 
 ### La clave dinámica: `[query.toLowerCase()]`
 
@@ -2140,15 +1873,24 @@ searchHistory    ── computed + mapper ──►  MenuOption[]   mapeo de VIS
 
 ```ts
 // menu-options.mapper.ts
-static fromSearchHistory(history: Record<string, Gif[]>): MenuOption[] {
-  return Object.keys(history).map((key) => ({
-    icon: 'fa-solid fa-clock',
-    label: key,
-    route: `history/${key}`,
-    subLabel: 'Recent search',
-  }))
+export class MenuOptionsMapper {
+  static fromSearchHistory(history: Record<string, Gif[]>): MenuOption[] {
+    return Object.keys(history).map((key) => ({
+      icon: 'fa-solid fa-clock',
+      label: key,
+      route: `history/${key}`,
+      subLabel: 'Recent search',
+    }))
+  }
+
+  static mapHistoryToMenuOptions(history: Record<string, Gif[]>): MenuOption[] {
+    return this.fromSearchHistory(history)
+  }
 }
 ```
+
+El componente llama a `mapHistoryToMenuOptions`, que sólo delega en
+`fromSearchHistory`, el método que hace el trabajo.
 
 ### La ruta con parámetro: `history/:query`
 
@@ -2433,15 +2175,16 @@ Se lee de fuera hacia dentro:
 | `object-cover` | La imagen se recorta para llenar su caja sin deformarse |
 | `rounded-base` | Bordes redondeados |
 
-Tailwind parte del móvil: `grid-cols-2` vale para todo, y el prefijo `md:` lo
-cambia **desde** ese ancho hacia arriba.
+Tailwind parte del móvil, como en el
+[Módulo G6](#módulo-g6-lista-de-gifs-con-inputrequired-y-signal): `grid-cols-2` vale
+para todo y `md:` lo cambia desde ese ancho hacia arriba.
 
 ### Paso 4: el `track` de cada nivel
 
 - En el `@for` de **grupos** se usa `track $index`: un grupo no tiene
   identificador propio, y su posición alcanza.
-- En el `@for` de **imágenes** se usa `track gif.id`: cada GIF sí tiene un id,
-  y así Angular reconoce cada imagen aunque la lista crezca.
+- En el `@for` de **imágenes** se usa `track gif.id`: cada GIF sí tiene un id
+  (por qué importa, en el [Módulo G9](#módulo-g9-del-servicio-a-la-pantalla-con-signals)).
 
 ### Paso 5 (opcional): el tooltip
 
@@ -2488,9 +2231,7 @@ Si necesitas un masonry real, hay dos caminos:
   función llamada desde ahí) lo repite en cada ciclo de revisión. Va en el
   `computed`.
 - **Mutar la lista plana** con `push`: la señal no avisa y los grupos no se
-  recalculan. Hay que escribir un arreglo nuevo (`update(list => [...list, ...])`).
-- **`track $index` en las imágenes:** funciona, pero al crecer la lista Angular
-  trata los elementos como "otros". Con el `id` los reconoce.
+  recalculan (ver el [Módulo G9](#módulo-g9-del-servicio-a-la-pantalla-con-signals)).
 - **No ponerle altura ni scroll al contenedor** cuando se quiere scroll
   infinito: ver el
   [Módulo G13](03-gifs-app#módulo-g13-scroll-infinito-con-paginación-por-offset).
@@ -2532,24 +2273,6 @@ Los grupos de una misma fila se alinean por arriba, y la fila siguiente
 empieza debajo del grupo más alto. Si las alturas son muy distintas, quedan
 huecos. Un masonry real reparte cada elemento en la columna más corta, o usa
 columnas CSS (`columns-*`), que el navegador equilibra solo.
-
-#### 4. ¿Qué es mejor aquí: `track $index` o `track gif.id`, y por qué?
-
-**Respuesta:**
-
-Para las imágenes, `track gif.id`: Angular identifica cada elemento por su id y,
-si la lista crece o se reordena, reutiliza el DOM de las imágenes que ya
-existían en vez de reconstruirlas. Para los grupos, `$index` es suficiente
-porque no tienen un identificador propio.
-
-#### 5. ¿Por qué `md:grid-cols-4` y no `grid-cols-4` con una media query?
-
-**Respuesta:**
-
-Porque Tailwind trabaja "desde el móvil": `grid-cols-2` aplica a todos los
-anchos y el prefijo `md:` lo sobrescribe a partir de cierto ancho. Evita
-escribir CSS aparte y deja claro, en el propio HTML, cuántas columnas hay en
-cada tamaño.
 
 <!-- /study-guide:section:gifs-g12-masonry -->
 
@@ -2594,7 +2317,7 @@ En el servicio:
 ```ts
 const PAGE_SIZE = 20
 
-private params: GifParams = { api_key: environment.giphyApiKey, limit: PAGE_SIZE.toString() }
+private params: GifParams = { limit: PAGE_SIZE.toString() }
 private trendingPage = signal<number>(0)
 ```
 
@@ -2723,6 +2446,12 @@ Dos detalles:
 Si el usuario sale de *Trending* (por ejemplo, a *Search*) y vuelve, Angular
 **destruye y vuelve a crear** el componente: el scroll se pierde y la lista
 parece empezar de cero, aunque los datos sigan en el servicio.
+
+Ojo con la diferencia respecto al
+[Módulo G11](#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia): ahí
+la ruta era la misma (`history/:query`) y sólo cambiaba el parámetro, por eso
+Angular reutilizaba el componente. Aquí se cambia a otra ruta (`search`), y la
+página de *Trending* se destruye del todo.
 
 La solución es guardar la posición en un servicio, que **no** se destruye:
 
@@ -3005,7 +2734,8 @@ repositorio con varios proyectos y dejas `webRoot` como `${workspaceFolder}`.
 
 1. Abre la carpeta correcta (o crea el `launch.json` de arriba si abres la raíz).
 2. Si abriste la raíz, levanta el servidor: en `03-gifs-app`, `npm start`
-   (también genera `secrets.ts`, que la app necesita).
+   (necesita el `.env` con `GIPHY_API_KEY`, porque el proxy de desarrollo la lee
+   al arrancar; ver el [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
 3. Abre **Run and Debug** (`Ctrl+Shift+D`), elige la configuración y pulsa `F5`.
    Se abre una ventana nueva de Chrome con la app.
 4. Pon un breakpoint: clic en el margen junto al número de línea, o `F9`.
@@ -3129,6 +2859,7 @@ valor hay que evaluar la llamada, añadiendo `miSignal()` al panel **Watch** o
 escribiéndola en la consola de depuración.
 
 <!-- /study-guide:section:gifs-g14-debug-vscode -->
+
 ---
 
 <!-- study-guide:section:gifs-g15-api-key-proxy -->
@@ -3136,16 +2867,20 @@ escribiéndola en la consola de depuración.
 
 ### El problema que resuelve
 
-Hasta el Módulo G8 la clave de Giphy se mantenía fuera de git, pero viajaba
-igual en el JavaScript de la aplicación: cualquiera que abriera la pestaña
-*Network* del navegador en `angular-gifs.reskyon.com` la veía en cada
-petición (`?api_key=…`). Para una clave de Giphy el daño es pequeño (alguien
+En el curso, la clave de Giphy se sacaba de git con un `.env` y un script (el
+[Módulo G5](#módulo-g5-environments-y-path-alias) lo cuenta en «Cómo se
+hacía antes»), pero viajaba igual en el JavaScript de la aplicación:
+cualquiera que abriera la pestaña *Network* del navegador en
+`angular-gifs.reskyon.com` la veía en cada petición (`?api_key=…`). Para una clave de Giphy el daño es pequeño (alguien
 podría gastar la cuota), pero la costumbre es mala: con una clave de OpenAI o
 de una base de datos sería un problema de verdad.
 
 Lo ideal sería decirle a Giphy «esta clave sólo vale desde mi dominio», como
 permite Google con sus claves. Giphy no ofrece esa opción. Entonces la
 protección se hace de nuestro lado.
+
+Este módulo cuenta el cambio; el [Módulo G8](#módulo-g8-desplegar-en-coolify) ya
+muestra el despliegue con esta forma nueva.
 
 ### Definición simple
 
@@ -3189,7 +2924,16 @@ para esto, que se configura con un archivo y se registra en `angular.json`:
 
 ```js
 // proxy.conf.mjs
-const apiKey = process.env.GIPHY_API_KEY ?? env.GIPHY_API_KEY // env: el .env parseado
+import { existsSync, readFileSync } from 'node:fs'
+import { parseEnv } from 'node:util'
+
+const env = existsSync('.env') ? parseEnv(readFileSync('.env', 'utf8')) : {}
+const apiKey = process.env.GIPHY_API_KEY ?? env.GIPHY_API_KEY
+
+if (!apiKey) {
+  console.error('[proxy] GIPHY_API_KEY is missing. Copy .env.template to .env and fill it in.')
+  process.exit(1)
+}
 
 export default {
   '/api/giphy': {
@@ -3364,3 +3108,142 @@ permite acotar la sustitución a un prefijo con `NGINX_ENVSUBST_FILTER`, por
 ejemplo a las variables que empiezan por `GIPHY_`.
 
 <!-- /study-guide:section:gifs-g15-api-key-proxy -->
+
+---
+
+<!-- study-guide:section:gifs-g8-deploy-coolify -->
+## Módulo G8: Desplegar en Coolify
+
+Este módulo cuenta cómo se publicó `03-gifs-app` en
+**https://angular-gifs.reskyon.com**. La receta es la misma que la de
+`02-bases`, y está explicada con calma en el
+[Módulo A5](02-bases#módulo-a5-desplegar-en-coolify): qué se publica, el
+`Dockerfile` en dos etapas, Nginx y el DNS. Aquí sólo va lo que cambia en esta
+app.
+
+### Lo que es igual
+
+- Un `Dockerfile` en dos etapas: Node compila y Nginx sirve los archivos.
+- La configuración de Nginx con el fallback a `index.html`, para que recargar
+  una ruta como `/dashboard/trending` no dé 404.
+- Un `.dockerignore` que deja fuera `node_modules`, `dist` y `.angular`.
+- Un push a `main` vuelve a desplegar.
+
+### Lo que cambia
+
+| Tema                     | `02-bases`                 | `03-gifs-app`                         |
+| ------------------------ | -------------------------- | ------------------------------------- |
+| Proyecto en Coolify      | `angular-basics`           | `angular-gifs`                        |
+| Dominio                  | `angular-basics.reskyon.com` | `angular-gifs.reskyon.com`          |
+| Base directory           | `/02-bases`                | `/03-gifs-app`                        |
+| Carpeta que se publica   | `dist/bases/browser`       | `dist/gifs-app/browser`               |
+| Configuración de Nginx   | `nginx.conf`               | `nginx.conf.template`, con un proxy   |
+| Claves                   | No tiene                   | Sí: la de Giphy, en el contenedor     |
+
+La carpeta de salida lleva el nombre del proyecto de Angular
+(`gifs-app` en `angular.json`), no el de la carpeta del repositorio. Si no
+coincide con el `COPY` del `Dockerfile`, el build se corta en ese paso porque
+no encuentra la carpeta.
+
+### El problema nuevo: la clave
+
+Esta app necesita la clave de Giphy, y en el
+[Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy) viste que la
+agrega Nginx, no el navegador: la clave vive sólo en el servidor. Para el
+despliegue, eso se traduce en tres cosas:
+
+1. La configuración de Nginx es una plantilla, `nginx.conf.template`, con
+   `${GIPHY_API_KEY}` donde va la clave. El `Dockerfile` la copia a
+   `/etc/nginx/templates/`, y la imagen la rellena al arrancar el contenedor.
+2. En Coolify se crea una sola variable, `GIPHY_API_KEY`, **de ejecución**
+   (sin marcar *Available at Buildtime*). El build no necesita la clave.
+3. El `.dockerignore` deja fuera el `.env` de tu computadora, para que la
+   clave local no entre a la imagen.
+
+Para cambiar la clave no se toca nada del código: se edita la variable en
+Coolify y se vuelve a desplegar.
+
+### La configuración en Coolify
+
+| Campo               | Valor                                       |
+| ------------------- | ------------------------------------------- |
+| Repositorio         | `Reskyon/angular-ufh`                       |
+| Rama                | `main`                                      |
+| Build pack          | Dockerfile                                  |
+| Base directory      | `/03-gifs-app`                              |
+| Dockerfile location | `/Dockerfile` (relativo a la base)          |
+| Ports exposes       | `80`                                        |
+| Dominio             | `https://angular-gifs.reskyon.com`          |
+| Watch paths         | vacío (cualquier push a `main` redespliega) |
+| Variables           | `GIPHY_API_KEY`, de ejecución               |
+
+### Cómo leer un despliegue que falla
+
+El log de Coolify cuenta qué pasó, y casi siempre basta con mirar tres cosas:
+
+- `Importing Reskyon/angular-ufh:main (commit sha …)`: qué commit se está
+  desplegando. Si no es el último, el despliegue lo disparó otra cosa (por
+  ejemplo, un cambio de variables) y el código puede ser viejo.
+- Un error de TypeScript del compilador: ya llegó a compilar, y el problema
+  está en el código, no en Coolify.
+- `Deployment failed. Removing the new version`: queda la versión anterior
+  publicada; el sitio no se cae.
+
+Si el despliegue sale bien pero la app no carga GIFs, el problema es la
+variable: sin `GIPHY_API_KEY` Nginx arranca igual y Giphy responde 401 a cada
+petición de `/api/giphy`.
+
+### Errores comunes
+
+- Marcar `GIPHY_API_KEY` como variable de build: no falla, pero Nginx no la
+  ve en ejecución y Giphy responde 401 a todo.
+- Cambiar el nombre del proyecto de Angular y olvidar el `COPY` del
+  `Dockerfile`: el build se corta porque no encuentra la carpeta.
+- Dejar el `.env` fuera del `.dockerignore`: la imagen termina con tu clave
+  local.
+- Cambiar las variables en Coolify antes del `push` que las usa: se
+  redespliega el código viejo con las variables nuevas y falla. No pasa nada
+  (queda el contenedor anterior), pero conviene crear la variable nueva,
+  hacer `push` y borrar la vieja al final.
+
+### Resumen
+
+Publicar `03-gifs-app` es la misma receta que `02-bases` con dos diferencias:
+otra carpeta de salida y una clave que entra como variable de ejecución y
+sólo conoce Nginx. El navegador nunca la ve: llama a `/api/giphy` y el
+contenedor reenvía a Giphy con la clave.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué la clave es una variable de ejecución y no de build?
+
+**Respuesta:**
+
+Porque quien la usa es Nginx cuando el contenedor ya está corriendo, no
+`ng build`. Una variable de build quedaría grabada en la imagen o en el
+JavaScript; una de ejecución se le entrega al contenedor al arrancar, no está
+en la imagen y se puede cambiar sin reconstruir. Además, el build de una SPA
+no debería necesitar claves: si las necesita, es que van a terminar en el
+navegador.
+
+#### 2. El despliegue sale en verde pero la app no muestra GIFs. ¿Qué revisas?
+
+**Respuesta:**
+
+La variable `GIPHY_API_KEY` en Coolify: que exista, que no esté marcada como
+de build y que el valor sea el correcto. Nginx arranca igual sin ella, así que
+el despliegue no falla; lo que falla es cada petición a `/api/giphy`, con un
+401 de Giphy que se ve en la pestaña *Network*. Un `curl` al proxy con el
+`Referer` del sitio confirma el diagnóstico en segundos.
+
+#### 3. ¿Por qué el build falla en el `COPY` aunque `ng build` terminó bien?
+
+**Respuesta:**
+
+Porque la segunda etapa copia una carpeta de salida concreta
+(`dist/gifs-app/browser`). Si el nombre del proyecto de Angular cambia, `ng
+build` escribe en otra carpeta y el `COPY` no la encuentra: Docker corta el
+build en ese paso con un "not found". Hay que mantener los dos nombres
+sincronizados.
+
+<!-- /study-guide:section:gifs-g8-deploy-coolify -->
