@@ -1034,8 +1034,9 @@ En un SVG, los atributos se enlazan con **`[attr.nombre]`**, no con `[nombre]`:
 ```ts
 // top-menu.component.ts
 export class TopMenuComponent {
-  iconSize = 24
-  viewBox = `0 0 ${this.iconSize} ${this.iconSize}`
+  private readonly iconGrid = 24                       // cuadrícula del dibujo
+  viewBox = `0 0 ${this.iconGrid} ${this.iconGrid}`    // fijo: depende del dibujo
+  iconSize = 22                                         // tamaño en pantalla
 }
 ```
 
@@ -1069,37 +1070,71 @@ Esto se comprobó compilando las dos formas en el proyecto.
 
 ### El `viewBox` y el tamaño
 
-Son dos cosas distintas:
+Son dos cosas distintas, y mezclarlas es el error más común con iconos:
 
-- **`viewBox`** es el sistema de coordenadas del dibujo (`0 0 24 24`: un lienzo
-  de 24 por 24 unidades).
-- **`width` y `height`** son el tamaño en pantalla: escalan ese lienzo.
+- **`viewBox`** es el sistema de coordenadas **del dibujo**: la cuadrícula en la
+  que se trazó el icono (`0 0 24 24`: un lienzo de 24 por 24 unidades).
+- **`width` y `height`** son el tamaño **en pantalla**: escalan ese lienzo.
 
-Por eso el `viewBox` de estos iconos debe coincidir con el lienzo para el que
-se dibujó el icono (24 por 24), y el tamaño se cambia con `width` y `height`:
-el dibujo se escala sin deformarse.
-
-En el proyecto, el `viewBox` se arma a partir de `iconSize`:
-
-```ts
-iconSize = 24
-viewBox = `0 0 ${this.iconSize} ${this.iconSize}`
+```text
+viewBox  →  depende del DIBUJO                  (24: no cambia)
+width    →  depende de DÓNDE SE MUESTRA         (iconSize: sí cambia)
 ```
 
-Aquí cambia la **escala** de las unidades del lienzo y no sólo el tamaño: si
-se cambia `iconSize` a 32, el `viewBox` pasa a `0 0 32 32`, pero los trazos del
-icono siguen dibujados para 24. Para ampliar un icono sin deformarlo, lo
-correcto es dejar `viewBox="0 0 24 24"` fijo y cambiar sólo `width` y `height`.
+#### El error: derivar el `viewBox` del tamaño
+
+```ts
+iconSize = 22
+viewBox = `0 0 ${this.iconSize} ${this.iconSize}`   // 0 0 22 22  ✗
+```
+
+Parece lógico (el icono mide 22, el lienzo mide 22), pero el dibujo sigue
+trazado para 24 unidades. Con `viewBox="0 0 22 22"`, las dos últimas unidades
+quedan **fuera del lienzo y se recortan**; y si el tamaño sube a 48, el
+`viewBox` pasa a `0 0 48 48` y el icono no crece: queda del mismo tamaño
+dentro de una caja mayor.
+
+#### La solución: dos variables
+
+```ts
+export class TopMenuComponent {
+  // La cuadrícula en la que se dibujaron los iconos. No cambia con el tamaño.
+  private readonly iconGrid = 24
+  viewBox = `0 0 ${this.iconGrid} ${this.iconGrid}`
+
+  // Tamaño en pantalla. Cambiar este valor redimensiona todos los iconos.
+  iconSize = 22
+}
+```
+
+```html
+<svg [attr.width]="iconSize" [attr.height]="iconSize" [attr.viewBox]="viewBox">
+```
+
+La plantilla no cambia: sigue enlazando las tres propiedades. Lo que cambia es
+**de dónde sale cada una**. Ahora, `iconSize` puede valer 16, 22 o 48 y el
+dibujo siempre se escala completo, sin recortes.
+
+#### Cómo se comprobó
+
+Midiendo el dibujo real en el navegador, con el mismo icono:
+
+| Caja | `viewBox` | Dibujo resultante |
+| ---- | --------- | ---------------- |
+| 24 px | `0 0 24 24` | 23 px (referencia) |
+| 48 px | `0 0 24 24` (fijo) | **46 px**: se amplía al doble |
+| 48 px | `0 0 48 48` (derivado) | **23 px**: no crece |
+| 22 px | `0 0 24 24` (solución) | **21 px**: escala 22/24 |
 
 ### El orden de los campos de la clase
 
 ```ts
-iconSize = 24
-viewBox = `0 0 ${this.iconSize} ${this.iconSize}`   // usa iconSize
+private readonly iconGrid = 24
+viewBox = `0 0 ${this.iconGrid} ${this.iconGrid}`   // usa iconGrid
 ```
 
-Los campos de una clase se inicializan **en orden**. `viewBox` usa `iconSize`,
-así que debe ir después. Si se escribieran al revés, `iconSize` valdría
+Los campos de una clase se inicializan **en orden**. `viewBox` usa `iconGrid`,
+así que debe ir después. Si se escribieran al revés, `iconGrid` valdría
 `undefined` en ese momento y TypeScript lo marca.
 
 Si `iconSize` pasa a ser una entrada (`input()`) o una señal, el `viewBox` **no**
@@ -1136,8 +1171,10 @@ enlace.
 
 ### Instructivo: un icono SVG con tamaño dinámico
 
-1. Copia el SVG con su `viewBox` original y déjalo así.
-2. En la clase, una propiedad con el tamaño (`iconSize = 24`).
+1. Copia el SVG con su `viewBox` original y déjalo así: es la cuadrícula del
+   dibujo (`iconGrid`).
+2. En la clase, una propiedad con el **tamaño en pantalla** (`iconSize = 22`),
+   distinta de la cuadrícula.
 3. En el `<svg>`, `[attr.width]="iconSize"` y `[attr.height]="iconSize"`.
 4. En los trazos, `stroke="currentColor"` (o `fill="currentColor"`) para
    heredar el color.
@@ -1149,8 +1186,9 @@ enlace.
 ### Errores comunes
 
 - **`[width]` en vez de `[attr.width]`:** la plantilla no compila.
-- **Cambiar el `viewBox` para cambiar el tamaño:** el dibujo no se escala; sólo
-  crece la caja que lo contiene. El tamaño es `width` y `height`.
+- **Derivar el `viewBox` del tamaño** (`0 0 ${iconSize} ${iconSize}`): con un
+  tamaño menor que la cuadrícula recorta el icono, y con uno mayor no lo
+  escala. El `viewBox` depende del dibujo; el tamaño es `width` y `height`.
 - **Poner un color fijo en el trazo:** el icono no sigue al tema. Usa
   `currentColor`.
 - **Declarar `viewBox` antes que `iconSize`:** `iconSize` aún no tiene valor.
