@@ -28,6 +28,7 @@ sitio web en [angular-wiki.reskyon.com](https://angular-wiki.reskyon.com/).
   - [Parte 2: Angular](02-bases)
   - [Parte 3: GIFs App](03-gifs-app)
   - [Parte 4: Country App](04-country-app)
+  - [Parte 5: CI/CD y despliegue](05-ci-cd-y-despliegue)
 - [Hoja de atajos de Angular](cheatsheet): referencia rápida de sintaxis, con
   lo que es legacy y su forma actual.
 

@@ -32,6 +32,7 @@ curso.
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new` y estructura de carpetas |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas con carga perezosa, dashboard, menú, environments, lista  |
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI (el resto de módulos se irán agregando)                |
+| [Parte 5: CI/CD y despliegue](05-ci-cd-y-despliegue)     | —                      | Cómo se publican las apps y la wiki: Action, `wiki-ref`, `prepare.py`, Coolify |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
 ## Mapa general
@@ -78,6 +79,11 @@ angular-ufh/
                                 Módulo C1: instalar Tailwind CSS y daisyUI
                                 Módulo C2: elegir y cambiar el tema de daisyUI
                                 Módulo C3: rutas por funcionalidad con loadChildren
+└── (sin carpeta)                Parte 5: CI/CD y despliegue        → página 05-ci-cd-y-despliegue
+                                Módulo P1: el panorama completo
+                                Módulo P2: de la edición de la wiki al sitio web
+                                Módulo P3: cómo se configura todo en Coolify
+                                Módulo P4: cómo contarlo en una entrevista o charla
 ```
 
 ## Ruta recomendada
@@ -137,3 +143,12 @@ angular-ufh/
 | C1    | Instalar Tailwind CSS y daisyUI | Usar clases de componentes como `btn` en Angular  |
 | C2    | Temas de daisyUI                | Elegir un tema y cambiarlo mientras la app corre  |
 | C3    | Rutas por funcionalidad         | Dividir las rutas con `loadChildren` y carga perezosa |
+
+**Parte 5: CI/CD y despliegue** ([05-ci-cd-y-despliegue](05-ci-cd-y-despliegue))
+
+| Etapa | Tema                                 | Resultado esperado                                         |
+| ----- | ------------------------------------ | ---------------------------------------------------------- |
+| P1    | El panorama completo                 | Dibujar de memoria los repositorios y los dos flujos       |
+| P2    | De la edición de la wiki al sitio    | Explicar la Action, `wiki-ref`, `prepare.py` y `--strict`  |
+| P3    | Configuración en Coolify             | Reproducir el montaje: *Base directory*, Docker, dominios  |
+| P4    | Contarlo en una entrevista o charla  | Explicarlo en 30 segundos, 2 minutos y con demostración    |
