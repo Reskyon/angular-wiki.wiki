@@ -1183,6 +1183,10 @@ enlace.
 6. Si se repite mucho, un componente `icon` con `input()` para el nombre y el
    tamaño.
 
+> En el [Módulo C7](04-country-app#módulo-c7-un-menú-dirigido-por-datos) los
+> trazos de los iconos pasan a un arreglo de datos y la plantilla genera cada
+> opción con un `@for`, en lugar de repetir el `<svg>` por cada icono.
+
 ### Errores comunes
 
 - **`[width]` en vez de `[attr.width]`:** la plantilla no compila.
@@ -1233,3 +1237,292 @@ rodea, de modo que cambia con el tema, con el estado del botón o con una clase
 de color, sin definir colores en el SVG.
 
 <!-- /study-guide:section:country-c6-svg -->
+
+---
+
+<!-- study-guide:section:country-c7-menu-datos -->
+## Módulo C7: Un menú dirigido por datos
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para convertir cualquier lista repetida de la plantilla en datos.
+
+### El problema que resuelve
+
+El menú del [Módulo C5](04-country-app#módulo-c5-componentes-compartidos-y-de-funcionalidad)
+tenía tres `<li>` casi idénticos. Cada uno repetía unas veinte líneas de HTML
+(la etiqueta `<a>`, el `<svg>`, sus atributos) y sólo cambiaban dos cosas: el
+trazo del icono y el texto. Agregar una cuarta opción significaba copiar y pegar
+todo ese bloque otra vez.
+
+La solución es separar **lo que cambia** (los datos) de **lo que se repite** (la
+estructura), y que la plantilla recorra los datos con un `@for`.
+
+```text
+Antes                                   Después
+<li> icono 1 + texto 1 </li>            datos:   [ {…}, {…}, {…}, {…} ]
+<li> icono 2 + texto 2 </li>            plantilla: @for (opción de datos) { <li> … </li> }
+<li> icono 3 + texto 3 </li>
+(para una más: copiar otro bloque)      (para una más: agregar un objeto al arreglo)
+```
+
+### Las piezas, cada una en su carpeta
+
+```text
+src/app/country/
+├── interfaces/country.interfaces.ts   la FORMA de una opción  (TopMenuOption)
+├── constants/country.constants.ts     los DATOS               (menuOptions)
+├── utils/country.utils.ts             una función auxiliar    (hyphenatedToTitleCase)
+└── components/top-menu/               el componente que los muestra
+```
+
+| Carpeta | Qué guarda | Por qué separado |
+| ------- | ---------- | ---------------- |
+| `interfaces/` | Los tipos de TypeScript | Se importan desde varios archivos sin traer datos |
+| `constants/` | Valores fijos y listas | Un solo sitio donde cambiar el contenido |
+| `utils/` | Funciones pequeñas sin estado | Se pueden probar y reutilizar solas |
+
+### Paso 1: la interfaz
+
+```ts
+// country/interfaces/country.interfaces.ts
+export type Target = '_self' | '_blank'
+
+export interface TopMenuOption {
+  label: string
+  route: string
+  // The "d" attribute of the icon path, drawn on a 24 x 24 grid
+  iconPath: string
+  target?: Target
+}
+```
+
+- **`label`** es el texto visible; **`route`**, adónde lleva; **`iconPath`**, el
+  trazo del icono (sólo el atributo `d`: el resto del `<svg>` es igual en
+  todos).
+- **`target?`** es **opcional** (el signo `?`): las opciones internas no lo
+  necesitan.
+- **`Target`** es una **unión de literales**: sólo admite exactamente esos dos
+  textos. Si se escribe `'_blank '` (con un espacio) o `'_other'`, TypeScript lo
+  rechaza al instante. Las uniones se explican en el
+  [Módulo 1 de TypeScript](01-typescript-intro#módulo-1-tipos-básicos-literales-y-uniones).
+
+### Paso 2: los datos, como constantes
+
+```ts
+// country/constants/country.constants.ts
+const BY_CAPITAL = 'by-capital'
+const BY_COUNTRY = 'by-country'
+const BY_REGION = 'by-region'
+const WIKI = 'Wiki'
+const URL_WIKI = 'https://angular-wiki.reskyon.com/'
+
+export const menuOptions: TopMenuOption[] = [
+  {
+    label: hyphenatedToTitleCase(BY_CAPITAL),
+    route: BY_CAPITAL,
+    iconPath: 'M.5 15.5v-2.25S6 10.5 …',
+    target: '_self',
+  },
+  // … by-country y by-region, con la misma forma …
+  {
+    label: WIKI,
+    route: URL_WIKI,
+    iconPath: 'm12.165 7.835l1.3-1.3a3.536 …',
+    target: '_blank',
+  },
+]
+```
+
+Tres detalles de diseño:
+
+- **Los textos van en constantes** (`BY_CAPITAL`...): se escriben una sola vez y
+  se reutilizan. Un error de tipeo en un texto repetido no da aviso; en una
+  constante, sí.
+- **La etiqueta se deriva de la ruta.** En lugar de escribir `'By Capital'` a
+  mano, se parte de `'by-capital'` y se convierte con una función (paso 3). Así
+  ruta y etiqueta no pueden desincronizarse.
+- **`: TopMenuOption[]`** hace que TypeScript compruebe cada objeto contra la
+  interfaz: si falta `label` o sobra una propiedad, lo marca.
+
+### Paso 3: la función auxiliar
+
+```ts
+// country/utils/country.utils.ts
+export const hyphenatedToTitleCase = (text: string): string =>
+  text
+    .split('-')
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ')
+```
+
+Convierte una palabra con guiones en un título: `by-capital` pasa a
+`By Capital` y una palabra sin guion (`singuion`) sólo gana su mayúscula
+inicial (`Singuion`). Cómo funciona, paso a paso:
+
+1. `split('-')` parte el texto en trozos por cada guion.
+2. `filter(...)` descarta los trozos vacíos (guiones al principio, al final o
+   repetidos).
+3. `map(...)` pone la primera letra en mayúscula y el resto en minúscula.
+4. `join(' ')` los une con un espacio.
+
+No necesita un caso especial para las palabras sin guion: quedan en un solo
+trozo y el resto de pasos funciona igual.
+
+### Paso 4: el componente expone los datos
+
+```ts
+// top-menu.component.ts
+import { menuOptions } from '../../constants/country.constants'
+import { TopMenuOption } from '../../interfaces/country.interfaces'
+
+export class TopMenuComponent {
+  menuOptions: TopMenuOption[] = menuOptions
+  // … iconSize, viewBox …
+}
+```
+
+La plantilla sólo ve lo que está en la **clase** del componente. Importar
+`menuOptions` en el archivo no basta: hay que asignarlo a una propiedad para que
+el HTML pueda usarlo.
+
+### Paso 5: la plantilla con `@for`
+
+```html
+<ul class="menu bg-base-200 sm:menu-horizontal rounded-box w-full">
+  @for (option of menuOptions; track option.route) {
+    <li>
+      <a>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          [attr.width]="iconSize"
+          [attr.height]="iconSize"
+          [attr.viewBox]="viewBox"
+        >
+          <path d="M0 0h24v24H0z" fill="none" />
+          <path fill="none" stroke="currentColor" [attr.d]="option.iconPath" />
+        </svg>
+
+        {{ option.label }}
+      </a>
+    </li>
+  }
+</ul>
+```
+
+- **`@for ... track option.route`:** `track` es obligatorio y le dice a Angular
+  cómo reconocer cada elemento. Aquí la ruta sirve de identificador, porque es
+  única.
+- **`[attr.d]="option.iconPath"`:** el trazo del icono viene de los datos. Es el
+  mismo `[attr.nombre]` del
+  [Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding): en un SVG se
+  enlazan atributos, no propiedades.
+- **`{{ option.label }}`:** el texto, con doble llave.
+
+Se comprobó en el navegador: el menú muestra cuatro opciones (*By Capital*,
+*By Country*, *By Region* y *Wiki*), cada icono con su trazo, con tamaño 18 y el
+`viewBox` fijo en `0 0 24 24`.
+
+### Estado actual: `route` y `target` todavía no se usan
+
+Esto es importante para no confundirse: las opciones ya traen `route` y
+`target`, pero la etiqueta `<a>` de la plantilla **todavía no los usa**. Se
+comprobó en el navegador: ninguno de los cuatro enlaces tiene `href`,
+`routerLink` ni `target`, así que hacer clic no navega.
+
+El paso siguiente depende del tipo de destino:
+
+| Destino | Cómo enlazarlo |
+| ------- | -------------- |
+| **Interno** (`by-capital`, una ruta de la app) | `[routerLink]="option.route"`: navega sin recargar la página y resuelve la ruta relativa desde donde está el componente |
+| **Externo** (`https://…`, como la *Wiki*) | `[attr.href]="option.route"` con `[attr.target]="option.target"` y `rel="noopener"` |
+
+`routerLink` sólo sirve para rutas **de la aplicación**: una dirección externa
+necesita un `href` normal. Y al abrir una pestaña nueva (`_blank`), `rel="noopener"`
+evita que la página abierta pueda acceder a la ventana que la abrió.
+
+Además, hoy sólo existe la ruta hija `by-capital`; `by-country` y `by-region`
+todavía no están en `country.routes.ts`, y el comodín las llevaría de vuelta a
+`by-capital`.
+
+### Instructivo: convertir una lista repetida en datos
+
+1. Identifica qué cambia entre las copias (aquí, el trazo y el texto) y qué se
+   repite (todo lo demás).
+2. Crea una **interfaz** con lo que cambia (`label`, `route`, `iconPath`...).
+   Lo que no siempre aparece, como opcional (`target?`).
+3. Para un valor que sólo admite unas pocas opciones, usa una **unión de
+   literales** (`'_self' | '_blank'`).
+4. Crea un arreglo tipado (`: TopMenuOption[]`) en un archivo de constantes. Los
+   textos que se repiten, como constantes.
+5. Si un dato se puede derivar de otro (la etiqueta de la ruta), escribe una
+   **función** en `utils/` en vez de duplicarlo.
+6. En el componente, asigna el arreglo a una propiedad de la clase.
+7. En la plantilla, un `@for` con `track` sobre una propiedad única, y los
+   enlaces de datos (`{{ }}`, `[attr.…]`) dentro.
+
+### Errores comunes
+
+- **Importar el arreglo y no asignarlo a una propiedad del componente:** la
+  plantilla no lo ve.
+- **Olvidar `track` en el `@for`:** Angular exige indicar cómo identificar cada
+  elemento.
+- **`[d]` en vez de `[attr.d]`:** en un SVG se enlazan atributos.
+- **Escribir `target` como texto libre** (`string`) en lugar de una unión: un
+  error de tipeo (`'_blank '`) pasa sin aviso.
+- **Usar `routerLink` con una dirección externa:** Angular la trata como una
+  ruta interna y no navega al sitio.
+- **Un `track` que no es único** (por ejemplo, dos opciones con la misma ruta):
+  Angular las confunde.
+- **Repetir el texto y la etiqueta a mano:** pueden quedar desincronizados; mejor
+  derivar la etiqueta de la ruta.
+
+### Resumen
+
+Para evitar un HTML repetido, se separan los datos de la estructura: una
+**interfaz** describe cada opción, un **arreglo tipado** en `constants/` las
+contiene, una **función** en `utils/` deriva lo que se puede derivar, el
+componente asigna el arreglo a una propiedad y la plantilla lo recorre con un
+`@for`. Agregar una opción pasa a ser agregar un objeto. En el estado actual,
+`route` y `target` ya están en los datos pero el enlace todavía no los usa.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué ventaja tiene un menú dirigido por datos frente a un HTML repetido?
+
+**Respuesta:**
+
+Separa lo que cambia de lo que se repite: la estructura se escribe una vez
+(el `@for` con su `<li>`) y el contenido vive en un arreglo. Agregar, quitar o
+reordenar opciones es tocar los datos, no copiar bloques de HTML, y TypeScript
+puede comprobar que cada opción tiene la forma correcta.
+
+#### 2. ¿Por qué `Target` es una unión de literales y no un `string`?
+
+**Respuesta:**
+
+Porque sólo hay dos valores válidos (`'_self'` y `'_blank'`). Con `string`
+cualquier texto se aceptaría, incluso uno con un error de tipeo, que fallaría en
+silencio en el navegador. Con la unión, TypeScript rechaza lo que no sea uno de
+los dos y el editor sugiere las opciones al escribir.
+
+#### 3. ¿Por qué la etiqueta se calcula con una función a partir de la ruta?
+
+**Respuesta:**
+
+Para tener un único origen: la ruta (`by-capital`) es el dato y la etiqueta
+(`By Capital`) se deriva de ella. Si la etiqueta se escribiera a mano, ruta y
+texto podrían desincronizarse al cambiar uno. La función, además, es pequeña y
+sin estado, así que se puede probar sola y reutilizar.
+
+#### 4. ¿Cuándo usarías `routerLink` y cuándo `href`?
+
+**Respuesta:**
+
+`routerLink` para rutas **de la aplicación**: Angular navega sin recargar la
+página y resuelve rutas relativas. `href` para direcciones **externas**, donde el
+navegador debe cargar otro sitio; si se abre en otra pestaña (`target="_blank"`)
+conviene añadir `rel="noopener"`. Usar `routerLink` con una URL externa no
+funciona, porque se interpreta como una ruta interna.
+
+<!-- /study-guide:section:country-c7-menu-datos -->

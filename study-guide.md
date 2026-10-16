@@ -87,6 +87,7 @@ angular-ufh/
                                 Módulo C4: un layout con rutas hijas
                                 Módulo C5: componentes compartidos y de funcionalidad
                                 Módulo C6: iconos SVG con data binding
+                                Módulo C7: un menú dirigido por datos
 ```
 
 ## Ruta recomendada
@@ -158,3 +159,4 @@ angular-ufh/
 | C4    | Layout con rutas hijas          | Compartir un menú entre pantallas con `children` y `<router-outlet />` |
 | C5    | Componentes compartidos         | Decidir qué va en `shared` y qué en la funcionalidad |
 | C6    | Iconos SVG con data binding     | Enlazar atributos de un SVG con `[attr.nombre]`   |
+| C7    | Menú dirigido por datos         | Pasar una lista repetida a interfaz, constantes y `@for` |
