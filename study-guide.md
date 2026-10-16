@@ -89,6 +89,7 @@ angular-ufh/
                                 Módulo C6: iconos SVG con data binding
                                 Módulo C7: un menú dirigido por datos
                                 Módulo C8: enlaces internos y externos en un menú
+                                Módulo C9: búsqueda y lista: componentes reutilizables que se hablan
 ```
 
 ## Ruta recomendada
@@ -162,3 +163,4 @@ angular-ufh/
 | C6    | Iconos SVG con data binding     | Enlazar atributos de un SVG con `[attr.nombre]`   |
 | C7    | Menú dirigido por datos         | Pasar una lista repetida a interfaz, constantes y `@for` |
 | C8    | Enlaces internos y externos     | Usar `routerLink` o `href` y compartir contenido con `NgTemplateOutlet` |
+| C9    | Búsqueda y lista                | Comunicar padre e hijo con `input()` y `output()` |

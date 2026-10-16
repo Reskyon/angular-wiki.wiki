@@ -1268,18 +1268,20 @@ Antes                                   Después
 ### Las piezas, cada una en su carpeta
 
 ```text
-src/app/country/
-├── interfaces/top-menu.interfaces.ts  la FORMA de una opción  (TopMenuOption)
-├── constants/country.constants.ts     los DATOS               (menuOptions)
-├── utils/country.utils.ts             una función auxiliar    (hyphenatedToTitleCase)
-└── components/top-menu/               el componente que los muestra
+src/app/
+├── country/
+│   ├── interfaces/top-menu.interfaces.ts  la FORMA de una opción  (TopMenuOption)
+│   ├── constants/country.constants.ts     los DATOS               (menuOptions)
+│   └── components/top-menu/               el componente que los muestra
+└── shared/
+    └── utils/strings.utils.ts             una función auxiliar    (hyphenatedToTitleCase)
 ```
 
 | Carpeta | Qué guarda | Por qué separado |
 | ------- | ---------- | ---------------- |
 | `interfaces/` | Los tipos de TypeScript | Se importan desde varios archivos sin traer datos |
 | `constants/` | Valores fijos y listas | Un solo sitio donde cambiar el contenido |
-| `utils/` | Funciones pequeñas sin estado | Se pueden probar y reutilizar solas |
+| `shared/utils/` | Funciones pequeñas sin estado y sin relación con un tema concreto | Se pueden probar y reutilizar solas, desde cualquier funcionalidad |
 
 ### Paso 1: la interfaz
 
@@ -1310,9 +1312,11 @@ export interface TopMenuOption {
 
 ```ts
 // country/constants/country.constants.ts
-const BY_CAPITAL = 'by-capital'
-const BY_COUNTRY = 'by-country'
-const BY_REGION = 'by-region'
+import { hyphenatedToTitleCase } from '@utils/strings.utils'
+
+export const BY_CAPITAL = 'by-capital'
+export const BY_COUNTRY = 'by-country'
+export const BY_REGION = 'by-region'
 const WIKI = 'Wiki'
 const URL_WIKI = 'https://angular-wiki.reskyon.com/'
 
@@ -1347,7 +1351,7 @@ Tres detalles de diseño:
 ### Paso 3: la función auxiliar
 
 ```ts
-// country/utils/country.utils.ts
+// shared/utils/strings.utils.ts
 export const hyphenatedToTitleCase = (text: string): string =>
   text
     .split('-')
@@ -1431,9 +1435,9 @@ use, y ahí hay una trampa: una de las opciones (la *Wiki*) es un sitio externo 
 las dos ramas, está en el
 [Módulo C8](04-country-app#módulo-c8-enlaces-internos-y-externos-en-un-menú).
 
-Además, hoy sólo existe la ruta hija `by-capital`; `by-country` y `by-region`
-todavía no están en `country.routes.ts`, y el comodín las llevaría de vuelta a
-`by-capital`.
+Las rutas hijas `by-country` y `by-region` ya existen: se agregan en el
+[Módulo C9](04-country-app#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan),
+donde cada pantalla compone una búsqueda y una lista.
 
 ### Instructivo: convertir una lista repetida en datos
 
@@ -1769,11 +1773,40 @@ Cada enlace conserva su icono y su texto, y el tipo compila sin errores.
 - `let-option` no tiene tipo: dentro de la plantilla, `option` es de tipo
   `any`. Es una limitación conocida de las plantillas con contexto.
 
-### Qué falta
+### Marcar la opción activa: `routerLinkActive`
 
-Las rutas `by-country` y `by-region` generan su enlace bien, pero **todavía no
-existen** en `country.routes.ts`: el comodín las devuelve a `by-capital`. No es
-un fallo del enlace.
+Sólo la rama **interna** lleva una directiva más, para resaltar la opción de la
+pantalla en la que se está:
+
+```html
+<a
+  [routerLink]="option.route"
+  class="btn"
+  [routerLinkActive]="'btn-primary'"
+  [routerLinkActiveOptions]="{ exact: true }"
+>
+```
+
+| Pieza | Qué hace |
+| ----- | -------- |
+| `[routerLinkActive]="'btn-primary'"` | Agrega esa clase **cuando la ruta del enlace es la activa** y la quita cuando no lo es |
+| `[routerLinkActiveOptions]="{ exact: true }"` | La clase sólo se pone si la dirección coincide **exactamente**, no si sólo empieza igual |
+| `class="btn"` | La clase que siempre tiene |
+
+El texto `'btn-primary'` va entre comillas simples **dentro** de las comillas del
+atributo porque se está enlazando una expresión de TypeScript (un texto), no un
+nombre. Los enlaces externos no la llevan: nunca van a ser la ruta activa de la
+app.
+
+Se comprobó en el navegador: en cada pantalla, **sólo** la opción de esa ruta
+tiene `btn-primary`.
+
+### Qué faltaba
+
+Cuando se documentó este módulo, las rutas `by-country` y `by-region` generaban
+su enlace bien pero no existían todavía en `country.routes.ts`, y el comodín las
+devolvía a `by-capital`. Ya existen: ver el
+[Módulo C9](04-country-app#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan).
 
 ### Instructivo: un menú con enlaces internos y externos
 
@@ -1875,3 +1908,312 @@ además `ngTemplateOutletInjector`, para elegir el inyector con el que se dibuja
 la plantilla, que casi nunca hace falta.
 
 <!-- /study-guide:section:country-c8-enlaces -->
+
+---
+
+<!-- study-guide:section:country-c9-busqueda-lista -->
+## Módulo C9: Búsqueda y lista: componentes reutilizables que se hablan
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para repetir el patrón en otras pantallas.
+
+### El problema que resuelve
+
+Las tres pantallas de `country` (por capital, por país y por región) se parecen
+mucho: una caja de búsqueda arriba y una tabla de resultados abajo. Escribir ese
+HTML tres veces es el mismo problema del
+[Módulo C7](04-country-app#módulo-c7-un-menú-dirigido-por-datos): al cambiar
+algo hay que cambiarlo en tres sitios.
+
+La solución es partir esas piezas en **componentes reutilizables** y que cada
+pantalla sólo las **componga**.
+
+```text
+src/app/country/
+├── components/
+│   ├── search/    country-search   la caja de búsqueda y su botón
+│   └── list/      country-list     la tabla de resultados
+└── pages/
+    ├── by-capital/    usa  search + list
+    ├── by-country/    usa  search + list
+    └── by-region/     usa  list           (sin búsqueda, de momento)
+```
+
+### Paso 1: las rutas de las nuevas pantallas
+
+Las dos pantallas que faltaban entran como rutas hijas del layout
+(Módulo C4):
+
+```ts
+// country.routes.ts
+children: [
+  { path: 'by-capital', component: ByCapitalComponent },
+  { path: 'by-country', component: ByCountryComponent },
+  { path: 'by-region', component: ByRegionComponent },
+  { path: '**', redirectTo: 'by-capital' },
+],
+```
+
+Con esto, los enlaces del menú ya no caen en el comodín: cada opción lleva a su
+propia pantalla. Se comprobó en el navegador:
+
+| Dirección | Opción activa del menú | Caja de búsqueda | Tabla |
+| --------- | ---------------------- | ---------------- | ----- |
+| `/country/by-capital` | By Capital | *Search By Capital* | Sí |
+| `/country/by-country` | By Country | *Search By Country* | Sí |
+| `/country/by-region` | By Region | No tiene | Sí |
+
+### Paso 2: el componente de búsqueda, con entrada y salida
+
+```ts
+// components/search/search.component.ts
+import { Component, input, output } from '@angular/core'
+
+@Component({
+  selector: 'country-search',
+  templateUrl: './search.component.html',
+})
+export class SearchComponent {
+  searchCriteria = input.required<string>()
+  searchValue = output<string>()
+
+  onSearch(value: string) {
+    this.searchValue.emit(value.trim())
+  }
+}
+```
+
+```html
+<!-- components/search/search.component.html -->
+<section class="flex flex-row gap-2 my-2">
+  <input
+    type="text"
+    class="input input-bordered mr-2 w-56"
+    [placeholder]="`Search ${searchCriteria()}`"
+    autofocus
+    #capitalInput
+    (keyup.enter)="onSearch(capitalInput.value)"
+  />
+  <button class="btn btn-primary" (click)="onSearch(capitalInput.value)">Search</button>
+</section>
+```
+
+Un componente que se reutiliza necesita dos cosas: **recibir** datos de quien lo
+usa y **avisar** de lo que pasa dentro. Para eso están:
+
+| Pieza | Para qué | Se parece a... |
+| ----- | -------- | -------------- |
+| `input.required<string>()` | **Recibe** un dato del padre. Es **obligatorio**: si el padre no lo da, no compila | El argumento de una función |
+| `output<string>()` | **Avisa** al padre de algo, con un valor | Un aviso, o una función de respuesta (*callback*) |
+| `.emit(valor)` | Lanza ese aviso | "Llamar a la función de respuesta" |
+
+Cómo funciona la búsqueda:
+
+1. `#capitalInput` es un nombre para la caja de texto dentro de la plantilla
+   (una *variable de referencia*): así se lee su valor con `capitalInput.value`.
+2. Hay **dos maneras de buscar** y las dos llaman al mismo método: pulsar
+   **Enter** en la caja (`(keyup.enter)`) o hacer clic en el botón (`(click)`).
+3. `onSearch` recorta los espacios de los lados con `trim()` y **emite** el valor
+   limpio. Así quien lo reciba nunca tiene que limpiarlo.
+4. El texto de ayuda (`placeholder`) se arma con el criterio que llega por
+   `searchCriteria`: *Search By Capital*, *Search By Country*...
+
+Como `placeholder` es una **propiedad** de la caja de texto, se enlaza con
+`[placeholder]`. Es lo contrario del SVG del
+[Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding), donde hacía
+falta `[attr.…]`.
+
+Para más sobre `input()` y `output()`, ver el
+[Módulo A4](02-bases#módulo-a4-temas-puntuales).
+
+### Paso 3: la pantalla compone las piezas
+
+```ts
+// pages/by-country/by-country.component.ts
+import { hyphenatedToTitleCase } from '@utils/strings.utils'
+
+@Component({
+  selector: 'country-by-country',
+  imports: [SearchComponent, ListComponent],
+  templateUrl: './by-country.component.html',
+})
+export class ByCountryComponent {
+  BY_COUNTRY = hyphenatedToTitleCase(BY_COUNTRY)
+
+  onSearch(value: string) {
+    console.log('Searching for country:', value)
+  }
+}
+```
+
+```html
+<!-- pages/by-country/by-country.component.html -->
+<country-search [searchCriteria]="BY_COUNTRY" (searchValue)="onSearch($event)" />
+
+<country-list />
+```
+
+Las dos líneas del medio son la conversación entre padre e hijo:
+
+```text
+ByCountryComponent  ──  [searchCriteria]="BY_COUNTRY"  ──►  SearchComponent
+   (el padre)            el dato BAJA                          (el hijo)
+
+ByCountryComponent  ◄──  (searchValue)="onSearch($event)"  ──  SearchComponent
+                          el aviso SUBE
+```
+
+- **`[searchCriteria]="BY_COUNTRY"`** (corchetes) manda un dato **hacia abajo**,
+  a la entrada del hijo. El valor `'By Country'` sale de la constante de la ruta
+  convertida con la función del Módulo C7.
+- **`(searchValue)="onSearch($event)"`** (paréntesis) escucha el aviso que viene
+  **hacia arriba**. `$event` es lo que el hijo pasó a `.emit()`: el texto ya
+  recortado.
+- **`imports: [SearchComponent, ListComponent]`:** como siempre, un componente
+  sólo puede usar en su plantilla lo que está en su `imports`.
+
+Se comprobó en el navegador: al escribir `"  peru  "` y pulsar **Enter**, la
+consola mostró `Searching for country: peru`; al escribir `"  chile "` y hacer
+clic en el botón, `Searching for country: chile`. En los dos casos, sin espacios.
+
+#### Un detalle de nombres
+
+La propiedad se llama igual que la constante importada
+(`BY_COUNTRY = hyphenatedToTitleCase(BY_COUNTRY)`). Funciona, porque el valor se
+calcula con la constante del archivo, pero confunde al leerlo: no se ve cuál es
+cuál. Un nombre distinto para la propiedad (`criteria`, por ejemplo) evita esa
+duda.
+
+### Paso 4: la lista, por ahora sólo la estructura
+
+```html
+<!-- components/list/list.component.html (abreviado) -->
+<table class="table table-md mt-2 w-full">
+  <thead>
+    <tr>
+      <th>#</th><th>Icon</th><th>Flag</th><th>Name</th><th>Capital</th><th>Population</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>#</th><td>Icon</td><td>Flag</td><td>Name</td><td>Capital</td><td>Population</td><td></td>
+    </tr>
+  </tbody>
+</table>
+```
+
+Todavía es un esqueleto: una fila de ejemplo con los nombres de las columnas. El
+siguiente paso natural es que reciba la lista de países con un `input()` y la
+recorra con un `@for`, igual que el menú del Módulo C7.
+
+### Un alias para las utilidades: `@utils`
+
+La función `hyphenatedToTitleCase` ya no está en `country/utils/`: se movió a
+`shared/utils/strings.utils.ts`, porque convertir texto no es algo propio de los
+países y puede servir en cualquier parte. Para no escribir rutas largas, se
+declaró un **alias** en `tsconfig.json`:
+
+```json
+"paths": {
+  "@utils/*": ["./src/app/shared/utils/*"]
+}
+```
+
+```ts
+// antes (ruta relativa)
+import { hyphenatedToTitleCase } from '../../../shared/utils/strings.utils'
+
+// ahora (alias)
+import { hyphenatedToTitleCase } from '@utils/strings.utils'
+```
+
+Los alias se explican con calma en el
+[Módulo G5](03-gifs-app#módulo-g5-environments-y-path-alias).
+
+### Instructivo: una pantalla de búsqueda con piezas reutilizables
+
+1. Crea el componente de búsqueda con una **entrada** obligatoria
+   (`input.required<string>()`) para lo que cambia (el criterio) y una
+   **salida** (`output<string>()`) para avisar del resultado.
+2. En su plantilla, una caja con variable de referencia (`#nombre`) y un botón;
+   los dos llaman al mismo método (`(keyup.enter)` y `(click)`).
+3. En ese método, limpia el valor (`trim()`) y emítelo con `.emit(...)`.
+4. Crea el componente de lista aparte, también reutilizable.
+5. En cada pantalla, importa los dos en `imports` y escribe sus etiquetas.
+6. Pasa el dato hacia abajo con `[entrada]="valor"` y escucha el aviso con
+   `(salida)="metodo($event)"`.
+7. Agrega la ruta de la pantalla como hija del layout.
+8. Pon las funciones generales en `shared/utils/` y un alias en `tsconfig.json`.
+
+### Errores comunes
+
+- **No pasar la entrada obligatoria:** `input.required` obliga al padre a darla;
+  sin ella, la plantilla no compila.
+- **Leer la entrada sin paréntesis:** en el hijo se escribe `searchCriteria()`.
+  Sin paréntesis se obtiene la señal, no su valor.
+- **Emitir el valor sin limpiar:** el padre recibiría los espacios y tendría que
+  recortarlos en cada pantalla.
+- **Olvidar `$event` en el padre:** `(searchValue)="onSearch()"` llama al método
+  sin el valor.
+- **Corchetes por paréntesis, o al revés:** `[...]` manda datos hacia abajo;
+  `(...)` escucha avisos que suben.
+- **Usar el componente sin ponerlo en `imports`:** Angular no reconoce la
+  etiqueta.
+- **Repetir el HTML de la búsqueda en cada pantalla:** es justo lo que los
+  componentes evitan.
+- **Poner un alias en `tsconfig.json` y no reiniciar el servidor:** el editor
+  puede seguir marcando error hasta que se reinicia.
+
+### Resumen
+
+Las pantallas de `country` componen dos piezas reutilizables: una búsqueda con
+una **entrada** (`searchCriteria`) y una **salida** (`searchValue`), y una lista.
+El dato baja con corchetes y el aviso sube con paréntesis. La búsqueda limpia el
+valor antes de emitirlo, y las funciones generales viven en `shared/utils/` con
+un alias.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cómo se comunica un componente hijo con su padre en Angular?
+
+**Respuesta:**
+
+El padre le **pasa datos** al hijo con una entrada (`input()`), escrita con
+corchetes en la plantilla del padre. El hijo **avisa** al padre con una salida
+(`output()`) y `.emit(valor)`, y el padre la escucha con paréntesis,
+`(salida)="metodo($event)"`. Los datos bajan y los avisos suben.
+
+#### 2. ¿Qué diferencia hay entre `input()` e `input.required()`?
+
+**Respuesta:**
+
+`input()` es opcional (puede quedar sin valor o tener uno por defecto).
+`input.required()` obliga al padre a darla: si falta, Angular no compila. Se usa
+para datos sin los cuales el componente no tiene sentido, como el criterio de
+búsqueda.
+
+#### 3. ¿Para qué sirve `$event` en `(searchValue)="onSearch($event)"`?
+
+**Respuesta:**
+
+Es el valor que el hijo pasó a `.emit()`. Con `$event` el método del padre
+recibe ese valor; sin él se ejecutaría el método, pero sin saber qué se emitió.
+
+#### 4. ¿Por qué `onSearch` hace `trim()` antes de emitir?
+
+**Respuesta:**
+
+Para que cualquiera que use el componente reciba un valor limpio, sin espacios
+al principio ni al final. Si no, cada pantalla tendría que repetir esa limpieza
+y bastaría olvidarla en una para que las búsquedas fallen por un espacio.
+
+#### 5. ¿Por qué se mueve una función a `shared/utils/` y se le crea un alias?
+
+**Respuesta:**
+
+Porque una función que no depende de un tema (convertir texto) no pertenece a
+una funcionalidad concreta y puede servir en todas. El alias de `tsconfig.json`
+(`@utils/*`) evita rutas relativas largas y frágiles, que se rompen al mover
+archivos.
+
+<!-- /study-guide:section:country-c9-busqueda-lista -->

@@ -62,6 +62,7 @@ Hay **un solo** `.prettierrc` en la raíz del repositorio:
   "printWidth": 100,
   "singleQuote": true,
   "semi": false,
+  "endOfLine": "auto",
   "overrides": [
     { "files": "*.html", "options": { "parser": "angular" } }
   ]
@@ -88,6 +89,7 @@ al de la raíz por completo, hay que repetir **todas** las opciones:
   "printWidth": 120,
   "singleQuote": true,
   "semi": true,
+  "endOfLine": "auto",
   "overrides": [
     { "files": "*.html", "options": { "parser": "angular" } }
   ]
@@ -175,6 +177,13 @@ quita. Con la extensión **ESLint** (`dbaeumer.vscode-eslint`) aparecen
 subrayados en el editor.
 
 ### Cosas a tener en cuenta
+
+- **`endOfLine: "auto"`:** en Windows, con `core.autocrlf=true`, git deja los
+  archivos con final de línea CRLF en el disco. Prettier exige LF por defecto y
+  daría por mal formateado un archivo que está bien. Con `auto` respeta el final
+  de línea que ya tiene cada archivo y `format:check` sólo marca lo que de
+  verdad no cumple. Un `.prettierrc` de proyecto debe repetir esta opción,
+  porque reemplaza al de la raíz por completo.
 
 - **Primera pasada:** el código que genera `ng new` trae punto y coma, así que
   el primer `npm run format` cambia muchos archivos. Conviene hacerlo en un
