@@ -496,6 +496,11 @@ export default countryRoutes
   `import('./country/country.routes')` en el padre sin indicar el nombre de
   nada.
 
+> En el [Módulo C4](04-country-app#módulo-c4-un-layout-con-rutas-hijas) esta
+> ruta `''` deja de mostrar una sola pantalla: pasa a ser un *layout* con
+> rutas hijas y su propio comodín. Desde entonces, `/country/otra` ya no cae
+> en el inicio sino en `by-capital`.
+
 ### Cómo se arman las direcciones
 
 ```text
@@ -648,3 +653,534 @@ un archivo aparte por funcionalidad y sólo lo descarga cuando el usuario entra,
 por lo que la carga inicial es menor).
 
 <!-- /study-guide:section:country-c3-rutas-por-feature -->
+
+---
+
+<!-- study-guide:section:country-c4-layout -->
+## Módulo C4: Un layout con rutas hijas
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para repetirlo en otra funcionalidad.
+
+### El problema que resuelve
+
+En el [Módulo C3](04-country-app#módulo-c3-rutas-por-funcionalidad-con-loadchildren)
+cada ruta de `country` mostraba una sola pantalla. Pero todas las pantallas de
+esa funcionalidad (por capital, por país, por región) van a compartir lo mismo:
+un **menú superior**. Si cada página lo incluyera por su cuenta, habría que
+repetirlo en todas y cambiarlo en todas.
+
+La solución es un **layout**: un componente que dibuja lo común y deja un hueco
+para la pantalla que cambia.
+
+```text
+┌──────────────────────────────────────────┐
+│  CountryLayoutComponent                  │
+│  ┌────────────────────────────────────┐  │
+│  │ <country-top-menu />   ← siempre   │  │
+│  └────────────────────────────────────┘  │
+│  ┌────────────────────────────────────┐  │
+│  │ <router-outlet />                  │  │
+│  │   by-capital  |  by-country | ...  │  │ ← cambia según la ruta
+│  └────────────────────────────────────┘  │
+└──────────────────────────────────────────┘
+```
+
+### Paso 1: el layout
+
+```ts
+// country-layout.component.ts
+@Component({
+  selector: 'app-country-layout',
+  imports: [RouterOutlet, TopMenuComponent],
+  templateUrl: './country-layout.component.html',
+})
+export class CountryLayoutComponent {}
+```
+
+```html
+<!-- country-layout.component.html -->
+<country-top-menu />
+<section class="px-4">
+  <router-outlet />
+</section>
+```
+
+Dos detalles importantes:
+
+- El layout tiene **su propio `<router-outlet />`**: es donde se dibujarán las
+  pantallas hijas. El que está en `app.html` dibuja el layout; el del layout
+  dibuja la pantalla.
+- Hay que importar `RouterOutlet` en el layout, y también el componente del
+  menú, porque las plantillas sólo conocen lo que está en `imports`.
+
+### Paso 2: las rutas con `children`
+
+```ts
+// country.routes.ts
+export const countryRoutes: Routes = [
+  {
+    path: '',
+    component: CountryLayoutComponent,
+    children: [
+      {
+        path: 'by-capital',
+        component: ByCapitalComponent,
+      },
+      {
+        path: '**',
+        redirectTo: 'by-capital',
+      },
+    ],
+  },
+]
+
+export default countryRoutes
+```
+
+La ruta del layout tiene **`component` y `children`** a la vez: es lo que la
+convierte en un layout. Su `path: ''` no añade nada a la dirección, de modo que
+las hijas cuelgan directamente de `/country`.
+
+| Dirección | Qué dibuja |
+| --------- | ---------- |
+| `/country/by-capital` | El layout con `ByCapitalComponent` en su hueco |
+| `/country` | Cae en el comodín hijo y **redirige** a `/country/by-capital` |
+| `/country/lo-que-sea` | También redirige a `/country/by-capital` |
+| `/lo-que-sea` | Está fuera de `country`: cae en el comodín general y vuelve al inicio |
+
+Esto se comprobó en el navegador: en `/country` la barra de direcciones termina
+en `/country/by-capital`, y en la página aparecen el layout, el menú y la
+pantalla de capital.
+
+### Dos comodines, dos alcances
+
+Ahora hay **dos** `**`, y cada uno actúa en su nivel:
+
+```text
+app.routes.ts      **  →  redirige al inicio ('')
+country.routes.ts  **  →  redirige a 'by-capital'   (sólo dentro de /country)
+```
+
+El de la funcionalidad tiene prioridad dentro de `/country`, porque Angular
+entra primero en esa rama. Por eso, desde que existe el layout, `/country/otra`
+**ya no cae en el inicio**, como pasaba en el Módulo C3: cae en `by-capital`.
+
+### ¿Por qué las hijas no usan `loadComponent`?
+
+Las pantallas hijas se importan con un `import` normal y no de forma perezosa.
+La razón: el layout sólo se carga cuando se entra en `country`, y las pantallas
+de esa funcionalidad se necesitan justo en ese momento. Separarlas en archivos
+distintos no ahorra nada. La carga perezosa ya ocurre un nivel arriba, con
+`loadChildren`.
+
+Por la misma regla del proyecto, `CountryLayoutComponent` y
+`ByCapitalComponent` llevan `export class` con nombre: se importan de forma
+normal en el archivo de rutas.
+
+### Instructivo: un layout para otra funcionalidad
+
+1. Crea el componente layout en `<feature>/layouts/<nombre>-layout/`.
+2. En su plantilla, pon lo común (menú, cabecera, barra lateral) y un
+   `<router-outlet />` para el contenido.
+3. Importa `RouterOutlet` y los componentes que use en el `imports` del layout.
+4. En `<feature>.routes.ts`, una ruta con `path: ''`, `component: <Layout>` y
+   `children: [...]` con las pantallas.
+5. Agrega un comodín `**` como **última hija**, con `redirectTo` hacia la
+   pantalla por defecto.
+6. Para una pantalla nueva, se añade una entrada en `children`; el layout no se
+   toca.
+
+### Errores comunes
+
+- **Olvidar el `<router-outlet />` dentro del layout:** el menú se ve, pero las
+  pantallas nunca aparecen.
+- **Poner el comodín antes que las demás hijas:** captura todo y las hijas
+  siguientes no se alcanzan.
+- **Escribir `redirectTo: '/by-capital'` con barra:** es una ruta absoluta desde
+  la raíz de la aplicación, no desde `country`. Sin barra es relativa a donde
+  está la regla.
+- **Repetir el menú en cada página:** es justo lo que el layout evita.
+- **Poner el layout como ruta sin `children`:** funciona como una pantalla más,
+  pero no tiene dónde dibujar las demás.
+
+### Resumen
+
+Un layout es una ruta con `component` y `children`: el componente dibuja lo
+común y su `<router-outlet />` dibuja la pantalla hija que corresponda. Así el
+menú se escribe una sola vez. El comodín de la funcionalidad actúa dentro de
+`/country` y el general queda para el resto.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cuándo usarías un layout con rutas hijas?
+
+**Respuesta:**
+
+Cuando varias pantallas comparten una estructura (menú, cabecera, barra
+lateral) y sólo cambia el contenido. El layout se escribe una vez y las rutas
+hijas se dibujan en su `<router-outlet />`. Evita repetir esa estructura en cada
+página y cambiarla en varios sitios.
+
+#### 2. ¿Cuántos `<router-outlet />` hay en esta aplicación y para qué sirve cada uno?
+
+**Respuesta:**
+
+Dos. El de `app.html` dibuja la ruta de primer nivel (inicio o el layout de
+`country`). El del layout dibuja la pantalla hija (`by-capital`...). Cada
+`<router-outlet />` dibuja las rutas del nivel en el que está.
+
+#### 3. ¿Qué pasa al entrar en `/country`, si sólo hay una hija llamada `by-capital`?
+
+**Respuesta:**
+
+La ruta del layout (`path: ''`) coincide, pero ninguna hija coincide con una
+dirección vacía; entonces actúa el comodín hijo, que redirige a `by-capital`.
+La dirección termina siendo `/country/by-capital` y se ve el layout con esa
+pantalla.
+
+#### 4. ¿Qué diferencia hay entre el comodín de `app.routes.ts` y el de `country.routes.ts`?
+
+**Respuesta:**
+
+El alcance. El de `country.routes.ts` sólo se evalúa dentro de `/country` y
+manda a la pantalla por defecto de esa funcionalidad; el de `app.routes.ts`
+atiende todo lo demás y manda al inicio. Angular entra primero en la rama que
+coincide con el prefijo, así que dentro de `/country` manda el de la
+funcionalidad.
+
+<!-- /study-guide:section:country-c4-layout -->
+
+---
+
+<!-- study-guide:section:country-c5-componentes -->
+## Módulo C5: Componentes compartidos y de funcionalidad
+
+### El problema que resuelve
+
+A medida que crecen las pantallas, aparecen piezas que se repiten: un pie de
+página, un menú. La pregunta es **dónde viven** y **quién las puede usar**. Si
+todo está en una carpeta común, no se sabe qué depende de qué.
+
+### La regla: compartido o de la funcionalidad
+
+| Carpeta | Para qué | Ejemplo | Selector |
+| ------- | -------- | ------- | -------- |
+| `shared/components/` | Piezas que usa **toda la aplicación** | `footer` | `app-footer` |
+| `<feature>/components/` | Piezas que sólo usa **esa funcionalidad** | `country/components/top-menu` | `country-top-menu` |
+
+```text
+src/app/
+├── app.html                      usa  <app-footer />
+├── shared/
+│   ├── components/footer/        FooterComponent        (toda la app)
+│   └── pages/home-page/
+└── country/
+    ├── components/top-menu/      TopMenuComponent       (sólo country)
+    ├── layouts/country-layout/   usa  <country-top-menu />
+    └── pages/by-capital/
+```
+
+La razón de separar: si mañana se borra o se mueve la funcionalidad `country`,
+todo lo que es suyo se va con ella y no deja piezas sueltas. Lo que está en
+`shared` se supone usado por varias partes.
+
+### El prefijo del selector
+
+El **prefijo** del selector (`app-` o `country-`) indica de dónde es el
+componente cuando se lo ve en una plantilla. `<country-top-menu />` dice que es
+del menú de `country`; `<app-footer />` es de toda la aplicación. Es una
+convención del proyecto, no una obligación del framework.
+
+### Cómo se usa un componente
+
+Un componente standalone no se declara en ningún módulo: se **importa** donde
+se va a usar.
+
+```ts
+// app.ts
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet, FooterComponent],
+  templateUrl: './app.html',
+})
+export class App {}
+```
+
+```html
+<!-- app.html -->
+<main class="m-auto flex flex-grow flex-col min-h-screen">
+  <router-outlet />
+  <div class="flex-1 flex-grow">
+    <app-footer />
+  </div>
+</main>
+```
+
+Dos pasos y los dos hacen falta: **importarlo** en el `imports` del componente
+que lo usa y **escribir su etiqueta** en la plantilla. Si falta el primero,
+Angular avisa de que el elemento no se conoce.
+
+Aquí el pie de página queda en `app.html`, **fuera** de las rutas: aparece en
+todas las pantallas (inicio y `country`) sin que cada una lo incluya.
+
+### Un detalle del pie de página: el año
+
+```ts
+// footer.component.ts
+export class FooterComponent {
+  currentYear = new Date().getFullYear()
+}
+```
+
+```html
+<p>Copyright © {{ currentYear }} Reskyon - All rights reserved</p>
+```
+
+El año sale de una propiedad de la clase y se muestra con **doble llave**. Es
+un error típico al copiar ejemplos pensados para React escribir
+`{new Date().getFullYear()}` con llave simple: en Angular, la llave simple se
+interpreta como el inicio de una expresión especial y la plantilla no compila.
+
+### Un componente por responsabilidad
+
+| Componente | Responsabilidad |
+| ---------- | --------------- |
+| `App` | La raíz: outlet principal y pie de página |
+| `CountryLayoutComponent` | La estructura de la funcionalidad (menú + hueco) |
+| `TopMenuComponent` | El menú de navegación |
+| `ByCapitalComponent` | La pantalla de búsqueda por capital |
+
+Cada uno hace una cosa, y por eso se puede cambiar o reemplazar sin tocar los
+demás.
+
+### Instructivo: añadir un componente compartido
+
+1. Decide el alcance: si lo usará toda la app va en `shared/components/<nombre>/`;
+   si es de una funcionalidad, en `<feature>/components/<nombre>/`.
+2. Crea el componente con un selector con el prefijo que corresponda
+   (`app-…`, `<feature>-…`).
+3. Exporta la clase con nombre (`export class`): se importará en otro
+   componente, no por una ruta.
+4. Impórtalo en el `imports` del componente que lo va a usar.
+5. Escribe la etiqueta en su plantilla.
+
+### Errores comunes
+
+- **Escribir la etiqueta sin importar el componente:** Angular dice que el
+  elemento no se conoce.
+- **Importar el componente y no usarlo:** el compilador avisa de que el import
+  sobra.
+- **Meter en `shared` algo que sólo usa una funcionalidad:** `shared` se vuelve
+  un cajón de todo y se pierde la ventaja de separar.
+- **Usar `export default` en estos componentes:** el `default` es sólo para lo
+  que se carga por una ruta con `import()`.
+- **Llave simple en la plantilla** (`{ expresión }`): hay que usar doble llave
+  (`{{ expresión }}`).
+
+### Resumen
+
+Lo que usa toda la aplicación va en `shared/`; lo que usa una funcionalidad,
+en su propia carpeta `components/`. El prefijo del selector deja ver el origen.
+Un componente standalone se importa en el `imports` de quien lo usa y se escribe
+su etiqueta en la plantilla; el pie de página, al estar en `app.html`, aparece
+en todas las pantallas.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cómo decides si un componente va en `shared` o en una funcionalidad?
+
+**Respuesta:**
+
+Por quién lo usa. Si lo necesitan varias partes de la aplicación (un pie de
+página, un botón), va en `shared`. Si sólo tiene sentido dentro de una
+funcionalidad (el menú de países), va con ella. Así, borrar la funcionalidad no
+deja componentes huérfanos y `shared` no se convierte en un cajón de todo.
+
+#### 2. ¿Qué hace falta para usar un componente standalone en una plantilla?
+
+**Respuesta:**
+
+Dos cosas: importar su clase en el `imports` del componente que lo usa, y
+escribir su selector como etiqueta en la plantilla. Con sólo la etiqueta, Angular
+no sabe qué componente es; con sólo el import, no se dibuja.
+
+#### 3. ¿Por qué el pie de página está en `app.html` y no dentro de cada pantalla?
+
+**Respuesta:**
+
+Porque debe verse en todas las pantallas. Al ponerlo en la plantilla raíz, fuera
+del `<router-outlet />`, se muestra siempre sin repetirlo ni olvidarlo en
+ninguna página.
+
+<!-- /study-guide:section:country-c5-componentes -->
+
+---
+
+<!-- study-guide:section:country-c6-svg -->
+## Módulo C6: Iconos SVG con data binding
+
+### El problema que resuelve
+
+Los iconos del menú son SVG escritos directamente en la plantilla. Se ven bien,
+pero tienen tamaño fijo (`width="24" height="24"`) repetido en cada icono. Si
+mañana se quiere uno de 32 píxeles, hay que cambiar muchos sitios. Lo natural
+es guardar el tamaño en **una variable de la clase** y enlazarlo.
+
+### La regla: `[attr.nombre]`
+
+En un SVG, los atributos se enlazan con **`[attr.nombre]`**, no con `[nombre]`:
+
+```ts
+// top-menu.component.ts
+export class TopMenuComponent {
+  iconSize = 24
+  viewBox = `0 0 ${this.iconSize} ${this.iconSize}`
+}
+```
+
+```html
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  [attr.width]="iconSize"
+  [attr.height]="iconSize"
+  [attr.viewBox]="viewBox"
+>
+  <path d="M0 0h24v24H0z" fill="none" />
+  <path fill="none" stroke="currentColor" d="..." />
+</svg>
+```
+
+| Qué se enlaza | Forma |
+| ------------- | ----- |
+| Un atributo del SVG (`width`, `height`, `viewBox`, `fill`, `d`...) | `[attr.width]="valor"` |
+| Una clase | `[class.activo]="condicion"` o `[class]="expresion"` |
+| Un estilo | `[style.fill]="color"` |
+| Texto dentro del SVG | `{{ valor }}` |
+| Un evento | `(click)="metodo()"` |
+
+### Por qué no `[width]`
+
+Con corchetes simples, Angular enlaza una **propiedad del elemento en el DOM**.
+En un `<svg>`, `width` no es una propiedad simple sino un objeto especial del
+navegador, y Angular no la reconoce: la plantilla no compila. `[attr.width]`,
+en cambio, escribe directamente el **atributo** HTML, que es lo que se necesita.
+Esto se comprobó compilando las dos formas en el proyecto.
+
+### El `viewBox` y el tamaño
+
+Son dos cosas distintas:
+
+- **`viewBox`** es el sistema de coordenadas del dibujo (`0 0 24 24`: un lienzo
+  de 24 por 24 unidades).
+- **`width` y `height`** son el tamaño en pantalla: escalan ese lienzo.
+
+Por eso el `viewBox` de estos iconos debe coincidir con el lienzo para el que
+se dibujó el icono (24 por 24), y el tamaño se cambia con `width` y `height`:
+el dibujo se escala sin deformarse.
+
+En el proyecto, el `viewBox` se arma a partir de `iconSize`:
+
+```ts
+iconSize = 24
+viewBox = `0 0 ${this.iconSize} ${this.iconSize}`
+```
+
+Aquí cambia la **escala** de las unidades del lienzo y no sólo el tamaño: si
+se cambia `iconSize` a 32, el `viewBox` pasa a `0 0 32 32`, pero los trazos del
+icono siguen dibujados para 24. Para ampliar un icono sin deformarlo, lo
+correcto es dejar `viewBox="0 0 24 24"` fijo y cambiar sólo `width` y `height`.
+
+### El orden de los campos de la clase
+
+```ts
+iconSize = 24
+viewBox = `0 0 ${this.iconSize} ${this.iconSize}`   // usa iconSize
+```
+
+Los campos de una clase se inicializan **en orden**. `viewBox` usa `iconSize`,
+así que debe ir después. Si se escribieran al revés, `iconSize` valdría
+`undefined` en ese momento y TypeScript lo marca.
+
+Si en el futuro `iconSize` pasa a ser una entrada (`input()`) o una señal, el
+`viewBox` debe ser un `computed`, para que se recalcule cuando el tamaño
+cambie.
+
+### Color: `currentColor`
+
+```html
+<path fill="none" stroke="currentColor" d="..." />
+```
+
+`currentColor` significa "el color del texto de este elemento". El icono toma
+el color de su contenedor: dentro del menú de daisyUI cambia con el tema y con
+el estado (activo, hover) sin escribir ningún color.
+
+### De dónde salen los iconos
+
+Los de este proyecto vienen de **Iconify**, un catálogo de conjuntos de iconos.
+Desde ahí se copia el SVG y se pega en la plantilla, o se importa como
+componente. Pegado en la plantilla es lo más sencillo, y permite este tipo de
+enlace.
+
+### Instructivo: un icono SVG con tamaño dinámico
+
+1. Copia el SVG con su `viewBox` original y déjalo así.
+2. En la clase, una propiedad con el tamaño (`iconSize = 24`).
+3. En el `<svg>`, `[attr.width]="iconSize"` y `[attr.height]="iconSize"`.
+4. En los trazos, `stroke="currentColor"` (o `fill="currentColor"`) para
+   heredar el color.
+5. Para algo que cambia según datos: `[attr.fill]`, `[attr.d]`,
+   `[class.…]` o `[style.…]`.
+6. Si se repite mucho, un componente `icon` con `input()` para el nombre y el
+   tamaño.
+
+### Errores comunes
+
+- **`[width]` en vez de `[attr.width]`:** la plantilla no compila.
+- **Cambiar el `viewBox` para cambiar el tamaño:** el dibujo no se escala; sólo
+  crece la caja que lo contiene. El tamaño es `width` y `height`.
+- **Poner un color fijo en el trazo:** el icono no sigue al tema. Usa
+  `currentColor`.
+- **Declarar `viewBox` antes que `iconSize`:** `iconSize` aún no tiene valor.
+- **Olvidar `xmlns`:** al pegar un SVG suelto, conviene conservar su
+  `xmlns="http://www.w3.org/2000/svg"`.
+
+### Resumen
+
+En un SVG se enlaza con `[attr.nombre]`, porque Angular enlaza propiedades del
+DOM y las medidas del SVG son atributos. El tamaño se cambia con `width` y
+`height`, nunca con el `viewBox`, que define el lienzo. `currentColor` hace que
+el icono herede el color del texto y siga al tema.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué `[width]` no funciona en un `<svg>` y `[attr.width]` sí?
+
+**Respuesta:**
+
+`[width]` enlaza una **propiedad** del elemento en el DOM, y en un `<svg>` esa
+propiedad no es un valor simple sino un objeto especial del navegador, que
+Angular no reconoce. `[attr.width]` enlaza el **atributo**, que es un texto, y
+eso sí se puede asignar. Es la regla general para cualquier atributo que no sea
+una propiedad.
+
+#### 2. ¿Cuál es la diferencia entre `viewBox` y `width`/`height`?
+
+**Respuesta:**
+
+`viewBox` define el sistema de coordenadas interno del dibujo (el lienzo);
+`width` y `height` definen el tamaño con que ese lienzo se muestra. Cambiando
+`width` y `height` el dibujo se escala sin deformarse; cambiar el `viewBox`
+cambia qué parte del lienzo se ve y puede recortar o desplazar el icono.
+
+#### 3. ¿Para qué sirve `currentColor`?
+
+**Respuesta:**
+
+Es un valor de CSS que equivale al color de texto del elemento. Usado en el
+`stroke` o `fill` de un SVG, el icono toma el mismo color que el texto que lo
+rodea, de modo que cambia con el tema, con el estado del botón o con una clase
+de color, sin definir colores en el SVG.
+
+<!-- /study-guide:section:country-c6-svg -->

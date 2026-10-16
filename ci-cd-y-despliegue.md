@@ -1,6 +1,6 @@
-# Parte 5: CI/CD y despliegue
+# CI/CD y despliegue
 
-Esta página es una parte de la [guía de estudio](study-guide); allí están el
+Esta página acompaña a la [guía de estudio](study-guide); allí están el
 mapa general y la ruta recomendada. Aquí no se estudia Angular: se explica
 **cómo llega todo lo que se escribe hasta internet** (las tres aplicaciones y
 esta misma wiki) y cómo está montado. Sirve para repasar y para contarlo en una
@@ -205,6 +205,7 @@ Además, **reescribe el bloque `nav:` de `mkdocs.yml`**:
 nav:
   - Inicio                 ← fijo (index.md)
   - Guía de estudio        ← fijo
+  - CI/CD y despliegue     ← página extra declarada en el script (EXTRA)
   - <H1 de 01-…>           ┐
   - <H1 de 02-…>           │ una entrada por cada página NN-nombre.md,
   - <H1 de 03-…>           │ ordenada por número, con su primer "# "
@@ -214,9 +215,12 @@ nav:
 
 Consecuencias prácticas:
 
-- **Una página nueva con nombre `NN-nombre.md` aparece sola en el menú.** Por
-  eso esta misma página se llama `05-ci-cd-y-despliegue`.
-- **Una página con otro nombre hace fallar el build** (el script lo detiene a
+- **Una página nueva con nombre `NN-nombre.md` aparece sola en el menú**,
+  ordenada por su número.
+- **Las páginas que no son una parte del curso** (como esta, `ci-cd-y-despliegue`)
+  se declaran en una lista del script (`EXTRA`) y salen entre la Guía de estudio
+  y la Parte 1. Si la página no existe en la wiki, simplemente no entra.
+- **Una página con otro nombre, que no está en esa lista, hace fallar el build** (el script lo detiene a
   propósito para que nadie publique una página que no sale en el menú).
 - Una página sin título `# ` también falla: no tendría texto para el menú.
 - El contenido de las páginas **no se modifica**; sólo cambian los enlaces
