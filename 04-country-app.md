@@ -1977,7 +1977,7 @@ export class SearchComponent {
   searchCriteria = input.required<string>()
   searchValue = output<string>()
 
-  onSearch(value: string) {
+  handleSearch(value: string) {
     this.searchValue.emit(value.trim())
   }
 }
@@ -1992,9 +1992,9 @@ export class SearchComponent {
     [placeholder]="`Search ${searchCriteria()}`"
     autofocus
     #capitalInput
-    (keyup.enter)="onSearch(capitalInput.value)"
+    (keyup.enter)="handleSearch(capitalInput.value)"
   />
-  <button class="btn btn-primary" (click)="onSearch(capitalInput.value)">Search</button>
+  <button class="btn btn-primary" (click)="handleSearch(capitalInput.value)">Search</button>
 </section>
 ```
 
@@ -2013,7 +2013,7 @@ Cómo funciona la búsqueda:
    (una *variable de referencia*): así se lee su valor con `capitalInput.value`.
 2. Hay **dos maneras de buscar** y las dos llaman al mismo método: pulsar
    **Enter** en la caja (`(keyup.enter)`) o hacer clic en el botón (`(click)`).
-3. `onSearch` recorta los espacios de los lados con `trim()` y **emite** el valor
+3. `handleSearch` recorta los espacios de los lados con `trim()` y **emite** el valor
    limpio. Así quien lo reciba nunca tiene que limpiarlo.
 4. El texto de ayuda (`placeholder`) se arma con el criterio que llega por
    `searchCriteria`: *Search By Capital*, *Search By Country*...
@@ -2025,6 +2025,31 @@ falta `[attr.…]`.
 
 Para más sobre `input()` y `output()`, ver el
 [Módulo A4](02-bases#módulo-a4-temas-puntuales).
+
+#### Cómo nombrar la salida y el método
+
+La documentación de Angular da **dos reglas distintas**, y conviene no
+mezclarlas:
+
+| Regla | Qué dice | Dónde |
+| ----- | -------- | ----- |
+| Nombre de una **salida** | Usar *camelCase*; **evitar el prefijo `on`**; evitar nombres que choquen con un evento del DOM | [Outputs → Choosing event names](https://angular.dev/guide/components/outputs#choosing-event-names) |
+| Nombre de un **método** que atiende un evento | Nombrarlo por **lo que hace**, no por el evento que lo dispara (`saveUserData()` mejor que `handleClick()`) | [Style guide → Name event handlers for what they do](https://angular.dev/style-guide#name-event-handlers-for-what-they-do-not-for-the-triggering-event) |
+
+Cómo queda en este módulo:
+
+- **La salida, `searchValue`**, cumple la primera regla: está en *camelCase*,
+  no lleva `on` y no coincide con ningún evento del DOM. Por eso no se llama
+  `search`, que sí es el nombre de un evento real de las cajas de búsqueda.
+- **El método del hijo se llama `handleSearch`**, con el prefijo `handle` que
+  se usa en el proyecto para los métodos que atienden eventos.
+- **En las pantallas, el método sigue llamándose `onSearch`.**
+
+La guía de estilo prefiere un nombre que diga la acción (por ejemplo,
+`emitSearch` en el hijo, o `searchByCountry` en la pantalla) y admite un
+nombre genérico con `handle…` cuando la lógica es larga y reparte el trabajo
+entre otros métodos. Lo importante es elegir **una convención y mantenerla** en
+todo el proyecto.
 
 ### Paso 3: la pantalla compone las piezas
 
@@ -2151,6 +2176,11 @@ Los alias se explican con calma en el
   sin ella, la plantilla no compila.
 - **Leer la entrada sin paréntesis:** en el hijo se escribe `searchCriteria()`.
   Sin paréntesis se obtiene la señal, no su valor.
+- **Ponerle `on` al nombre de una salida** (`onSearch = output<string>()`): la
+  documentación pide evitarlo. Los nombres con `on` se parecen a los de los
+  eventos del DOM.
+- **Llamar a la salida como un evento del DOM** (`search`, `click`, `change`): se
+  confunde con el evento nativo del elemento.
 - **Emitir el valor sin limpiar:** el padre recibiría los espacios y tendría que
   recortarlos en cada pantalla.
 - **Olvidar `$event` en el padre:** `(searchValue)="onSearch()"` llama al método
@@ -2199,7 +2229,7 @@ búsqueda.
 Es el valor que el hijo pasó a `.emit()`. Con `$event` el método del padre
 recibe ese valor; sin él se ejecutaría el método, pero sin saber qué se emitió.
 
-#### 4. ¿Por qué `onSearch` hace `trim()` antes de emitir?
+#### 4. ¿Por qué `handleSearch` hace `trim()` antes de emitir?
 
 **Respuesta:**
 
@@ -2215,5 +2245,17 @@ Porque una función que no depende de un tema (convertir texto) no pertenece a
 una funcionalidad concreta y puede servir en todas. El alias de `tsconfig.json`
 (`@utils/*`) evita rutas relativas largas y frágiles, que se rompen al mover
 archivos.
+
+#### 6. ¿Por qué se recomienda no usar el prefijo `on` en el nombre de una salida?
+
+**Respuesta:**
+
+Porque las salidas se escuchan en la plantilla con los mismos paréntesis que los
+eventos del navegador, y los nombres con `on` (`onclick`, `onsearch`) son los
+de los eventos nativos. Un nombre sin prefijo y en *camelCase* (`searchValue`)
+deja claro que es una salida del componente y no un evento del DOM; además, por
+la misma razón, no conviene que el nombre coincida con uno (`click`,
+`search`). La regla es sobre el **nombre de la salida**; para los métodos, la
+guía de estilo recomienda nombrarlos por lo que hacen.
 
 <!-- /study-guide:section:country-c9-busqueda-lista -->
