@@ -28,7 +28,7 @@ curso.
 
 | Página                                                   | Proyecto               | Qué cubre                                                                     |
 | -------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
-| [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo se publican las apps y la wiki: Action, `wiki-ref`, `prepare.py`, Coolify |
+| [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo se publican las apps y la wiki: Action, `wiki-ref`, `prepare.py`, Coolify, claves |
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new` y estructura de carpetas |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
@@ -44,6 +44,7 @@ angular-ufh/
 │                               Módulo P2: de la edición de la wiki al sitio web
 │                               Módulo P3: cómo se configura todo en Coolify
 │                               Módulo P4: cómo contarlo en una entrevista o charla
+│                               Módulo P5: proteger las claves: .env, variables y proxy
 ├── 01-typescript-intro/        Parte 1: TypeScript sin framework  → página 01-typescript-intro
 │   └── src/topics/
 │       ├── 01-basic-types.ts             Módulo 1: tipos básicos
@@ -103,6 +104,7 @@ angular-ufh/
 | P2    | De la edición de la wiki al sitio    | Explicar la Action, `wiki-ref`, `prepare.py` y `--strict`  |
 | P3    | Configuración en Coolify             | Reproducir el montaje: *Base directory*, Docker, dominios  |
 | P4    | Contarlo en una entrevista o charla  | Explicarlo en 30 segundos, 2 minutos y con demostración    |
+| P5    | Proteger las claves                  | Dejar una clave de API fuera de git y del navegador        |
 
 **Parte 1: TypeScript** ([01-typescript-intro](01-typescript-intro))
 

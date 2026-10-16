@@ -3,7 +3,7 @@
 Esta página acompaña a la [guía de estudio](study-guide); allí están el
 mapa general y la ruta recomendada. Aquí no se estudia Angular: se explica
 **cómo llega todo lo que se escribe hasta internet** (las tres aplicaciones y
-esta misma wiki) y cómo está montado. Sirve para repasar y para contarlo en una
+esta misma wiki), cómo está montado y cómo se protegen las claves de API. Sirve para repasar y para contarlo en una
 entrevista o en una charla técnica.
 
 ---
@@ -372,11 +372,12 @@ etapa 2  nginx:alpine
 
 ### Variables de entorno y claves (el caso de `03-gifs-app`)
 
-La clave de Giphy no se sube a git. Se crea en Coolify como variable de
-*build* con el prefijo `NG_APP_`; un script (`set-env.mjs`) la convierte en un
-archivo que la app importa. La explicación completa, con su porqué, está en el
-[Módulo G5](03-gifs-app#módulo-g5-environments-y-path-alias) y el despliegue de
-esa app en el
+La clave de Giphy no se sube a git ni llega al navegador. Se crea en Coolify
+como variable de **ejecución** (`GIPHY_API_KEY`), y Nginx, que hace de proxy
+dentro del contenedor, la agrega a cada petición que reenvía a Giphy. La
+receta completa está en el
+[Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy) y el
+despliegue de esa app en el
 [Módulo G8](03-gifs-app#módulo-g8-desplegar-en-coolify).
 
 ### Del dominio al contenedor
@@ -425,7 +426,7 @@ Conocer los límites del montaje es parte de la respuesta:
 | No hay pruebas ni `lint` automáticos antes de publicar | Una GitHub Action en cada *pull request* con `ng test`, `npm run lint` y `npm run format:check` |
 | Se publica directo desde `main` | Ramas de *preview* o un entorno de *staging* |
 | Sin *health check* | Activarlo, para que Coolify sólo cambie al contenedor nuevo cuando responda |
-| Claves en variables de *build* | Para secretos reales, un backend (en el front, todo es público) |
+| La clave de Giphy va por un proxy en Nginx, sin autenticación | Para una API que cobre, un backend con usuarios autenticados (Módulo P5) |
 
 ### Errores comunes
 
@@ -595,3 +596,290 @@ en Coolify. También acotaría los *Watch paths* para que un cambio en un
 proyecto no redespliegue los demás.
 
 <!-- /study-guide:section:platform-p4-entrevista -->
+---
+
+<!-- study-guide:section:platform-p5-claves -->
+## Módulo P5: Proteger las claves: `.env`, variables y proxy
+
+### El problema que resuelve
+
+Casi toda aplicación habla con una API que pide una clave. La clave es un
+texto, y un texto puede terminar en tres lugares donde no debería: en git
+(cualquiera con acceso al repositorio la ve, para siempre, en el historial),
+en el navegador (cualquiera que abra las herramientas de desarrollo la ve) y
+en una imagen de Docker (cualquiera que descargue la imagen la ve). Este
+módulo explica cómo se evitan los tres con `03-gifs-app` de ejemplo, qué se
+logró, y en qué casos hace falta cada parte.
+
+Este es el módulo de referencia para reproducir la configuración. Los
+detalles de cómo quedó el código de la app están en el
+[Módulo G15](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy).
+
+### Definición simple
+
+Una clave puede vivir en tres sitios, de menos a más seguro:
+
+```text
+1. En el código                  -> está en git y en el navegador        (nunca)
+2. En .env + bundle              -> fuera de git, pero en el navegador   (sólo claves públicas)
+3. En el servidor, con un proxy  -> fuera de git y fuera del navegador   (claves secretas, y buena práctica para todas)
+```
+
+- **`.env`**: un archivo con `NOMBRE=valor`, ignorado por git, que vive sólo
+  en tu computadora. Es el sustituto local de las variables de entorno.
+- **Variable de entorno**: un valor que el sistema le entrega a un programa
+  al arrancar, sin que esté escrito en ningún archivo del proyecto. En Coolify
+  se crean en el panel; en Docker se pasan con `-e`.
+- **Proxy**: un intermediario. El navegador le pide los datos a nuestro
+  servidor, y nuestro servidor, que es el único que conoce la clave, se los
+  pide a la API.
+
+### Lo que logramos
+
+`03-gifs-app` pasó del nivel 2 al nivel 3:
+
+| | Antes (Módulo G8 original) | Después (Módulo G15) |
+| --- | --- | --- |
+| Dónde está la clave en local | `.env` → script → `secrets.ts` → dentro del JavaScript | `.env`, leída por el proxy de `ng serve` |
+| Dónde está en producción | Variable de **build** en Coolify → dentro del JavaScript | Variable de **ejecución** en Coolify → Nginx, dentro del contenedor |
+| ¿Está en git? | No | No |
+| ¿Está en el navegador? | **Sí**, en cada petición a Giphy | **No**: el navegador llama a `/api/giphy` |
+| ¿Quién puede usarla? | Cualquiera que la copie de la pestaña *Network* | Sólo páginas de nuestro dominio, con un límite por IP |
+| Piezas | script `set-env.mjs`, `secrets.ts`, prefijo `NG_APP_` | `proxy.conf.mjs` y `nginx.conf.template` |
+
+### En qué caso aplicarlo
+
+Para este proyecto, el nivel 2 alcanzaba: una clave de Giphy sólo gasta cuota.
+El nivel 3 se hizo para aprender la práctica correcta antes de necesitarla.
+Las dos reglas que conviene fijar para cuando la clave sí importe:
+
+- **Clave pública de cliente** (Giphy, Google Maps, Firebase): puede ir al
+  navegador. Protégela con lo que ofrece el proveedor: restricción por dominio
+  (*HTTP referrer*) y cuotas. Giphy, en el plan gratuito, no ofrece restricción
+  por dominio, y por eso la protección se hizo de nuestro lado.
+- **Clave secreta** (OpenAI, Stripe, bases de datos, cualquier cosa que cobre
+  o lea datos privados): **nunca** al front, ni siquiera por `.env`. Va en un
+  backend pequeño que recibe la petición del navegador y la reenvía con la
+  clave; el navegador sólo conoce tu backend. El proxy de este módulo es la
+  versión mínima de ese backend.
+
+La prueba mental: «si esta clave aparece en Twitter mañana, ¿qué pierdo?». Si
+la respuesta es «cuota», es pública. Si es «dinero o datos», es secreta y
+necesita backend.
+
+Cuando el próximo proyecto del curso use una API con cobro, ese es el momento
+de montar el backend de verdad, con la misma idea.
+
+### Cómo reproducirlo, paso a paso
+
+Receta para una aplicación Angular servida con Nginx en Docker, como las de
+este repositorio. `NOMBRE_API` es la API; cámbialo por la tuya.
+
+**1. La clave en `.env`, fuera de git.**
+
+```text
+# .env (ignorado)
+NOMBRE_API_KEY=<NOMBRE_API_KEY>
+```
+
+- `.gitignore` incluye `.env`; `.dockerignore` también, para que la clave
+  local no entre a la imagen.
+- `.env.template` va en git con el mismo nombre y un marcador en lugar del
+  valor: es la documentación de qué variables existen.
+
+**2. La aplicación llama a una URL relativa, sin clave.**
+
+```ts
+// environment.ts y environment.development.ts
+nombreApiUrl: '/api/nombre/v1'
+```
+
+El servicio pide `${nombreApiUrl}/...` con sus parámetros normales y sin
+`api_key`. Como la URL es relativa, la petición va al mismo servidor que
+sirvió la página, en local y en producción.
+
+**3. El proxy de desarrollo (`ng serve`).** Crea `proxy.conf.mjs` en la raíz
+del proyecto y regístralo en `angular.json`:
+
+```json
+"serve": {
+  "options": { "proxyConfig": "proxy.conf.mjs" }
+}
+```
+
+```js
+// proxy.conf.mjs
+import { existsSync, readFileSync } from 'node:fs'
+import { parseEnv } from 'node:util'
+
+const env = existsSync('.env') ? parseEnv(readFileSync('.env', 'utf8')) : {}
+const apiKey = process.env.NOMBRE_API_KEY ?? env.NOMBRE_API_KEY
+
+if (!apiKey) {
+  console.error('[proxy] NOMBRE_API_KEY is missing. Copy .env.template to .env and fill it in.')
+  process.exit(1)
+}
+
+export default {
+  '/api/nombre': {
+    target: 'https://api.nombre.com',
+    changeOrigin: true,
+    rewrite: (path) => {
+      const url = new URL(path.replace(/^\/api\/nombre/, ''), 'https://api.nombre.com')
+      url.searchParams.set('api_key', apiKey)
+      return url.pathname + url.search
+    },
+  },
+}
+```
+
+Si la API pide la clave en un encabezado en lugar de en la URL, en Vite se
+usa `configure: (proxy) => proxy.on('proxyReq', (req) => req.setHeader('Authorization', `Bearer ${apiKey}`))`
+en lugar de `rewrite`.
+
+**4. El proxy de producción (Nginx).** Renombra `nginx.conf` a
+`nginx.conf.template` y agrega el bloque del proxy antes de las `location`
+que ya tenía:
+
+```nginx
+limit_req_zone $binary_remote_addr zone=nombre:1m rate=5r/s;
+
+server {
+    listen 80;
+    server_name app.ejemplo.com localhost;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location ^~ /api/nombre/ {
+        valid_referers server_names;
+        if ($invalid_referer) {
+            return 403;
+        }
+
+        limit_req zone=nombre burst=20 nodelay;
+
+        set $args $args&api_key=${NOMBRE_API_KEY};
+        proxy_pass https://api.nombre.com/;
+        proxy_set_header Host api.nombre.com;
+        proxy_ssl_server_name on;
+    }
+
+    # ... las location de siempre (caché de estáticos, fallback a index.html)
+}
+```
+
+- `server_name` lleva el dominio real y `localhost`, porque `valid_referers
+  server_names` compara contra esa lista.
+- Para una clave en encabezado:
+  `proxy_set_header Authorization "Bearer ${NOMBRE_API_KEY}";` en lugar de
+  `set $args`.
+
+**5. El `Dockerfile` copia la plantilla, no la configuración.**
+
+```dockerfile
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+```
+
+La imagen oficial de Nginx rellena al arrancar las variables de entorno de
+todo lo que haya en `/etc/nginx/templates/` y deja el resultado en
+`/etc/nginx/conf.d/`. Sólo sustituye variables de entorno que existan, así que
+`$args`, `$uri` y las demás de Nginx no se tocan. El build ya no necesita
+ninguna clave: se quitan los `ARG` y los scripts que la metían.
+
+**6. La variable en Coolify, de ejecución.** En *Environment Variables*, crea
+`NOMBRE_API_KEY` con el mismo nombre que en `.env` y **sin** marcar
+*Available at Buildtime*. La usa Nginx cuando el contenedor arranca, no el
+build. Cambiar variables en Coolify dispara un redespliegue por sí solo.
+
+**7. Probar.** Siempre las mismas tres peticiones, en local y en producción:
+
+```bash
+# Imagen local
+docker build -t app .
+docker run --rm -p 8080:80 -e NOMBRE_API_KEY=<NOMBRE_API_KEY> app
+
+# 1. Sin Referer: debe dar 403 (la protección funciona)
+curl -i http://localhost:8080/api/nombre/v1/recurso?limit=1
+# 2. Con Referer propio: debe dar 200 y el JSON de la API
+curl -i -H "Referer: http://localhost:8080/" http://localhost:8080/api/nombre/v1/recurso?limit=1
+# 3. Una ruta de la app: debe dar 200 con el index.html
+curl -i http://localhost:8080/dashboard
+```
+
+Y una cuarta, de una sola vez: buscar la clave en `dist/` después de
+`ng build`. No tiene que aparecer.
+
+### Qué protege cada pieza
+
+| Pieza | Protege de... | No protege de... |
+| --- | --- | --- |
+| `.env` + `.gitignore` + `.dockerignore` | Que la clave quede en git o en la imagen | Que se vea en el navegador |
+| Proxy (dev y Nginx) | Que la clave se vea en el navegador | Nada: es la base |
+| `valid_referers` | Que otro sitio web use el proxy desde un navegador | Un script o `curl` que falsifique el encabezado |
+| `limit_req` | Que un script gaste la cuota a toda velocidad | Un abuso lento repartido entre muchas IPs |
+| Variable de ejecución en Coolify | Que la clave quede grabada en la imagen | Que alguien con acceso al panel la lea |
+
+### Errores comunes
+
+- Creer que «fuera de git» es «protegida». Si la clave va en el JavaScript,
+  está en el navegador.
+- Marcar la variable como *Available at Buildtime* en Coolify: Nginx no la ve
+  en ejecución y la API responde 401 a todo.
+- Dejar en Coolify la variable vieja (`NG_APP_…`) y la nueva a la vez: no
+  rompe nada, pero confunde. Se borra la que ya no se usa.
+- Olvidar el `/` final en `proxy_pass https://api.nombre.com/`: Nginx manda la
+  ruta completa con `/api/nombre/` y la API responde 404.
+- Probar con `curl` sin `Referer` y pensar que el proxy está roto: el 403 es
+  la protección.
+- Cambiar las variables en Coolify antes de hacer `push`: el redespliegue
+  automático usa el código viejo con las variables nuevas y falla. No pasa
+  nada (queda el contenedor anterior), pero el orden correcto es crear la
+  variable nueva, hacer `push`, y recién después borrar la vieja.
+
+### Resumen
+
+Una clave tiene que vivir en el servidor: en `.env` en tu computadora y como
+variable de ejecución en Coolify. La aplicación llama a una URL relativa y un
+proxy agrega la clave: `ng serve` con `proxy.conf.mjs` en local, Nginx con una
+plantilla en producción. Para una clave pública es una buena práctica; para
+una secreta es la única opción.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué diferencia hay entre una variable de build y una de ejecución, y cuál usarías para una clave de API?
+
+**Respuesta:**
+
+Una variable de build existe mientras se construye la imagen: sirve para
+decidir qué se compila, y todo lo que se use en ese momento queda grabado en
+la imagen o en el JavaScript. Una variable de ejecución se le entrega al
+contenedor al arrancar: no está en la imagen, y se puede cambiar sin
+reconstruir. Una clave de API va siempre en ejecución: la lee el proceso que
+hace la petición (Nginx o un backend), nunca el build. Si una clave se usa en
+el build de una SPA, termina en el navegador por definición.
+
+#### 2. Explica cómo evitas que una clave de API llegue al navegador en una SPA, en local y en producción.
+
+**Respuesta:**
+
+La SPA no conoce la clave: llama a una URL relativa de su propio servidor
+(`/api/nombre`). Ese servidor hace de proxy: agrega la clave y reenvía la
+petición a la API. En local el servidor es `ng serve`, y su proxy se configura
+con un archivo (`proxy.conf.mjs`) que lee la clave de `.env`. En producción
+el servidor es Nginx, con una plantilla que la imagen rellena al arrancar con
+la variable de entorno del contenedor. La aplicación es la misma en los dos
+casos; sólo cambia quién hace de proxy.
+
+#### 3. ¿Por qué un proxy con revisión de `Referer` no equivale a autenticación?
+
+**Respuesta:**
+
+Porque el `Referer` lo pone el cliente. Un navegador lo escribe solo y no
+deja cambiarlo desde JavaScript, así que sirve para que otra página web no use
+nuestro proxy. Pero `curl` o un script envían el `Referer` que quieran. La
+revisión reduce el abuso casual, y el límite de peticiones por IP lo hace
+lento, pero si el recurso cuesta dinero hace falta autenticar a quien pide
+(usuarios con sesión o tokens) y, mejor aún, que el backend decida qué puede
+pedir cada uno.
+
+<!-- /study-guide:section:platform-p5-claves -->

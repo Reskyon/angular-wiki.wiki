@@ -1262,13 +1262,6 @@ flexibilidad.
 <!-- study-guide:section:gifs-g8-deploy-coolify -->
 ## Módulo G8: Desplegar en Coolify
 
-> **Actualización.** Las variables de build con prefijo `NG_APP_` de este
-> módulo ya no se usan. Hoy la clave es una única variable de ejecución,
-> `GIPHY_API_KEY`, que lee Nginx al arrancar el contenedor; el build no
-> necesita ninguna clave. Está explicado en el
-> [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy). El resto del
-> módulo (Dockerfile, Nginx, Coolify) sigue igual.
-
 Este módulo cuenta cómo se publicó `03-gifs-app` en
 **https://angular-gifs.reskyon.com**. La receta es la misma que la de
 `02-bases`, y está explicada con calma en el
@@ -1276,11 +1269,20 @@ Este módulo cuenta cómo se publicó `03-gifs-app` en
 `Dockerfile` en dos etapas, Nginx y el DNS. Aquí sólo va lo que cambia en esta
 app.
 
+> **Historia.** En el curso, la clave de Giphy entraba al build con variables
+> con prefijo `NG_APP_` y un script que la convertía en `secrets.ts`, y viajaba
+> dentro del JavaScript. Después se reemplazó por un proxy, y este módulo
+> describe la configuración actual. El cambio está contado en el
+> [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy) y la receta
+> general en el
+> [Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)
+> de CI/CD.
+
 ### Lo que es igual
 
 - Un `Dockerfile` en dos etapas: Node compila y Nginx sirve los archivos.
-- Un `nginx.conf` con el fallback a `index.html`, para que recargar una ruta
-  como `/dashboard/trending` no dé 404.
+- La configuración de Nginx con el fallback a `index.html`, para que recargar
+  una ruta como `/dashboard/trending` no dé 404.
 - Un `.dockerignore` que deja fuera `node_modules`, `dist` y `.angular`.
 - Un push a `main` vuelve a desplegar.
 
@@ -1292,7 +1294,8 @@ app.
 | Dominio                  | `angular-basics.reskyon.com` | `angular-gifs.reskyon.com`          |
 | Base directory           | `/02-bases`                | `/03-gifs-app`                        |
 | Carpeta que se publica   | `dist/bases/browser`       | `dist/gifs-app/browser`               |
-| Claves                   | No tiene                   | Sí: la de Giphy, fuera de git         |
+| Configuración de Nginx   | `nginx.conf`               | `nginx.conf.template`, con un proxy   |
+| Claves                   | No tiene                   | Sí: la de Giphy, en el contenedor     |
 
 La carpeta de salida lleva el nombre del proyecto de Angular
 (`gifs-app` en `angular.json`), no el de la carpeta del repositorio. Si no
@@ -1301,20 +1304,22 @@ no encuentra la carpeta.
 
 ### El problema nuevo: la clave
 
-Esta app necesita una clave de Giphy, y no queremos subirla a git. En tu
-computadora sale del `.env`, pero en Coolify no existe ese archivo. La solución
-completa está en el [Módulo G5](03-gifs-app#módulo-g5-environments-y-path-alias);
-en resumen:
+Esta app necesita una clave de Giphy, y no queremos ni subirla a git ni que
+viaje en el JavaScript del navegador. La solución es que la clave viva sólo en
+el servidor y que Nginx haga de proxy
+([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)). Para el
+despliegue, eso se traduce en tres cosas:
 
-1. En Coolify se crea cada variable con el prefijo `NG_APP_` y con
-   *Available at Buildtime* marcado.
-2. Coolify las pasa al build, y el script `scripts/set-env.mjs` (que corre solo
-   antes de `npm run build`) las convierte en `secrets.ts`.
-3. El `.dockerignore` deja fuera el `.env` y el `secrets.ts` de tu computadora,
-   para que la imagen use lo que dice Coolify y no tus archivos locales.
+1. La configuración de Nginx es una plantilla, `nginx.conf.template`, con
+   `${GIPHY_API_KEY}` donde va la clave. El `Dockerfile` la copia a
+   `/etc/nginx/templates/`, y la imagen la rellena al arrancar el contenedor.
+2. En Coolify se crea una sola variable, `GIPHY_API_KEY`, **de ejecución**
+   (sin marcar *Available at Buildtime*). El build no necesita la clave.
+3. El `.dockerignore` deja fuera el `.env` de tu computadora, para que la
+   clave local no entre a la imagen.
 
-Para agregar una variable nueva no se toca el `Dockerfile`: se crea en Coolify
-con el mismo nombre que en tu `.env`, y se vuelve a desplegar.
+Para cambiar la clave no se toca nada del código: se edita la variable en
+Coolify y se vuelve a desplegar.
 
 ### La configuración en Coolify
 
@@ -1328,71 +1333,77 @@ con el mismo nombre que en tu `.env`, y se vuelve a desplegar.
 | Ports exposes       | `80`                                        |
 | Dominio             | `https://angular-gifs.reskyon.com`          |
 | Watch paths         | vacío (cualquier push a `main` redespliega) |
+| Variables           | `GIPHY_API_KEY`, de ejecución               |
 
 ### Cómo leer un despliegue que falla
 
-El log de Coolify cuenta qué pasó, y casi siempre basta con tres líneas:
+El log de Coolify cuenta qué pasó, y casi siempre basta con mirar tres cosas:
 
-- `[set-env] ... generated (N variables)`: el script corrió. Si `N` es 0 o el
-  script termina con "No variables found", faltan variables con el prefijo.
-- Una advertencia de Docker con `ARG "NG_APP_..."`: confirma que Coolify sí
-  está pasando esa variable. Si el nombre que aparece es otro (por ejemplo, sin
-  prefijo), esa es la que hay que renombrar.
+- `Importing Reskyon/angular-ufh:main (commit sha …)`: qué commit se está
+  desplegando. Si no es el último, el despliegue lo disparó otra cosa (por
+  ejemplo, un cambio de variables) y el código puede ser viejo.
 - Un error de TypeScript del compilador: ya llegó a compilar, y el problema
   está en el código, no en Coolify.
+- `Deployment failed. Removing the new version`: queda la versión anterior
+  publicada; el sitio no se cae.
 
-Un despliegue que falla no reemplaza la versión que ya estaba publicada.
+Si el despliegue sale bien pero la app no carga GIFs, el problema es la
+variable: sin `GIPHY_API_KEY` Nginx arranca igual y Giphy responde 401 a cada
+petición de `/api/giphy`.
 
 ### Errores comunes
 
-- Crear la variable sin el prefijo `NG_APP_`: el script la ignora a propósito.
-- No marcar *Available at Buildtime*: la variable existe, pero no llega al
-  build.
-- Probar con `APP_ENV` (todo el `.env` en una sola variable de varias líneas):
-  funciona al probar la imagen en tu computadora, pero Coolify no la entregó al
-  build. Se usan variables sueltas.
+- Marcar `GIPHY_API_KEY` como variable de build: no falla, pero Nginx no la
+  ve en ejecución y Giphy responde 401 a todo.
 - Cambiar el nombre del proyecto de Angular y olvidar el `COPY` del
   `Dockerfile`: el build se corta porque no encuentra la carpeta.
 - Dejar el `.env` fuera del `.dockerignore`: la imagen termina con tu clave
   local.
+- Cambiar las variables en Coolify antes del `push` que las usa: se
+  redespliega el código viejo con las variables nuevas y falla. No pasa nada
+  (queda el contenedor anterior), pero conviene crear la variable nueva,
+  hacer `push` y borrar la vieja al final.
 
 ### Resumen
 
 Publicar `03-gifs-app` es la misma receta que `02-bases` con dos diferencias:
-otra carpeta de salida y una clave que entra por variables de build con
-prefijo `NG_APP_`. La clave sigue viajando en el JavaScript del navegador; lo
-que se evita es subirla a git.
+otra carpeta de salida y una clave que entra como variable de ejecución y
+sólo conoce Nginx. El navegador nunca la ve: llama a `/api/giphy` y el
+contenedor reenvía a Giphy con la clave.
 
 ### Preguntas de entrevista
 
-#### 1. ¿Por qué el `Dockerfile` no necesita cambiar cuando se agrega una variable nueva?
+#### 1. ¿Por qué la clave es una variable de ejecución y no de build?
 
 **Respuesta:**
 
-Porque Coolify declara por su cuenta los `ARG` de las variables que se crean en
-su panel, y el script que corre antes de `ng build` lee del entorno todas las
-que empiezan por `NG_APP_`. Agregar una variable es crearla en Coolify con el
-prefijo y volver a desplegar.
+Porque quien la usa es Nginx cuando el contenedor ya está corriendo, no
+`ng build`. Una variable de build quedaría grabada en la imagen o en el
+JavaScript; una de ejecución se le entrega al contenedor al arrancar, no está
+en la imagen y se puede cambiar sin reconstruir. Además, el build de una SPA
+no debería necesitar claves: si las necesita, es que van a terminar en el
+navegador.
 
-#### 2. El build falla con "No variables found". ¿Qué revisas?
-
-**Respuesta:**
-
-Que la variable exista en Coolify **con el prefijo** `NG_APP_` y con *Available
-at Buildtime* marcado. El script ignora a propósito las que no llevan prefijo,
-así que una variable con nombre correcto pero sin prefijo no se ve. En el log,
-la advertencia de Docker con `ARG "..."` muestra qué nombre está llegando
-realmente.
-
-#### 3. ¿Por qué la clave sigue siendo visible si no está en git?
+#### 2. El despliegue sale en verde pero la app no muestra GIFs. ¿Qué revisas?
 
 **Respuesta:**
 
-Porque una SPA se ejecuta en el navegador: todo lo que necesita (incluida la
-clave) tiene que estar dentro del JavaScript que se descarga. Sacarla de git
-evita que quede en el historial del repositorio, pero no la oculta de quien
-abra las herramientas de desarrollo. Por eso sólo sirve para claves públicas
-de cliente, con límites de uso; las secretas necesitan un servidor.
+La variable `GIPHY_API_KEY` en Coolify: que exista, que no esté marcada como
+de build y que el valor sea el correcto. Nginx arranca igual sin ella, así que
+el despliegue no falla; lo que falla es cada petición a `/api/giphy`, con un
+401 de Giphy que se ve en la pestaña *Network*. Un `curl` al proxy con el
+`Referer` del sitio confirma el diagnóstico en segundos.
+
+#### 3. ¿Por qué la clave ya no es visible en el navegador?
+
+**Respuesta:**
+
+Porque la aplicación no la tiene: llama a una URL relativa de su propio
+servidor, y es Nginx, dentro del contenedor, quien agrega la clave y reenvía
+la petición a Giphy. La clave existe sólo como variable de entorno del
+contenedor. Antes, con la clave dentro del JavaScript, sacarla de git evitaba
+que quedara en el historial, pero no la ocultaba de quien abriera las
+herramientas de desarrollo.
 
 #### 4. ¿Por qué el build falla en el `COPY` aunque `ng build` terminó bien?
 
@@ -3249,7 +3260,10 @@ plantilla ahí y no a `conf.d/` directamente. Las variables propias de Nginx
 
 En Coolify la clave se crea como variable **de ejecución** (sin marcar
 *Available at Buildtime*): la usa Nginx cuando el contenedor arranca, no el
-build. De hecho, el build ya no necesita ninguna clave.
+build. De hecho, el build ya no necesita ninguna clave. La receta general,
+para repetirla en otro proyecto, está en el
+[Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)
+de CI/CD.
 
 ### Lo que desaparece
 
