@@ -186,6 +186,10 @@ sólo el resultado a una caja pequeña que sólo sabe servirlo (Nginx).
 | `WIKI_MIRROR_TOKEN` | Secreto con permiso de escritura sobre el repositorio público; `GITHUB_TOKEN` sólo alcanza para leer el privado |
 | `wiki-ref` | Un archivo con **un solo commit**: la versión exacta de la wiki que debe tener el sitio |
 
+El archivo del workflow, explicado línea por línea (qué es un YAML de
+Actions, dónde viven los secretos, qué hace cada comando), está en el
+[Módulo P6](ci-cd-y-despliegue#módulo-p6-la-action-mirror-wiki-línea-por-línea).
+
 ### Por qué existe `wiki-ref`
 
 El sitio se construye a partir de la **wiki**, pero Coolify sólo sabe reaccionar
@@ -920,3 +924,358 @@ lento, pero si el recurso cuesta dinero hace falta autenticar a quien pide
 pedir cada uno.
 
 <!-- /study-guide:section:platform-p5-claves -->
+
+---
+
+<!-- study-guide:section:platform-p6-action-anatomia -->
+## Módulo P6: La Action `Mirror wiki`, línea por línea
+
+### El problema que resuelve
+
+El [Módulo P2](ci-cd-y-despliegue#módulo-p2-de-la-edición-de-la-wiki-al-sitio-web)
+cuenta **qué** hace la Action. Este módulo abre el archivo y explica **cómo**
+lo hace, línea por línea: qué es un workflow, quién le da permiso para tocar
+cada repositorio, dónde viven los secretos (y por qué no están en el archivo)
+y qué hace cada comando de shell. Sirve para poder modificarlo sin miedo y
+para explicar en una entrevista cómo funciona una GitHub Action por dentro.
+
+### Definición simple
+
+Una GitHub Action **no es un script**. Es un archivo YAML en
+`.github/workflows/` que GitHub lee y ejecuta por ti. Adentro sí hay trozos
+de shell (los bloques `run:`), pero el YAML es quien dice *cuándo* correrlos,
+*dónde* y *con qué permisos*.
+
+La analogía: una receta pegada en la heladera de una cocina ajena.
+
+- **La cocina** es una máquina virtual de GitHub (`runs-on: ubuntu-latest`).
+  Nace vacía, hace lo que dice la receta y se destruye. No queda nada guardado.
+- **La receta** es el YAML, con tres partes: *cuándo cocinar* (`on:`), *qué
+  puede tocar* (`permissions:` y los secretos) y *los pasos* (`steps:`).
+- **Cada paso** es una línea de la receta. Si un paso falla, los siguientes
+  no corren.
+
+Tú no ejecutas nada. GitHub mira el archivo, espera a que ocurra uno de los
+disparadores, y cocina solo.
+
+### El archivo completo
+
+Vive en `.github/workflows/mirror-wiki.yml` del repositorio privado
+`github.com/Reskyon/angular-ufh`. Se puede mostrar entero porque **no contiene
+ningún secreto**: donde dice `${{ secrets.WIKI_MIRROR_TOKEN }}` hay sólo el
+*nombre* de un secreto; el valor lo guarda GitHub aparte (más abajo se explica
+dónde).
+
+```yaml
+name: Mirror wiki
+
+on:
+  gollum: # a wiki page was created or edited
+  workflow_dispatch: # manual run from the Actions tab
+  schedule:
+    - cron: '17 6 * * *' # daily fallback in case a push didn't trigger gollum
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-wiki
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    env:
+      SOURCE: ${{ github.repository }}.wiki.git
+      TARGET: Reskyon/angular-wiki.wiki.git
+    steps:
+      - name: Clonar la wiki privada
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git clone --quiet "https://x-access-token:${TOKEN}@github.com/${SOURCE}" wiki
+
+      - name: Publicar en la wiki pública
+        working-directory: wiki
+        env:
+          TOKEN: ${{ secrets.WIKI_MIRROR_TOKEN }}
+        run: |
+          branch=$(git rev-parse --abbrev-ref HEAD)
+          git remote add public "https://x-access-token:${TOKEN}@github.com/${TARGET}"
+          git push --force public "HEAD:${branch}"
+          echo "Copiado ${SOURCE} (${branch}) -> ${TARGET} en $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Actualizar wiki-ref del sitio
+        working-directory: wiki
+        env:
+          TOKEN: ${{ secrets.WIKI_MIRROR_TOKEN }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          git clone --quiet --depth 1 "https://x-access-token:${TOKEN}@github.com/Reskyon/angular-wiki.git" ../site
+          cd ../site
+          if [ "$(cat wiki-ref 2>/dev/null)" = "$sha" ]; then
+            echo "wiki-ref ya apunta a ${sha:0:7}" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "$sha" > wiki-ref
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet -am "chore: publish wiki ${sha:0:7}"
+          git push --quiet origin HEAD:main
+          echo "wiki-ref actualizado a ${sha:0:7}: Coolify redespliega el sitio" >> "$GITHUB_STEP_SUMMARY"
+```
+
+Un dato que hace falta para entender todo lo demás: **una wiki de GitHub es
+un repositorio git aparte**. Si el repositorio es `Reskyon/angular-ufh`, su
+wiki vive en `Reskyon/angular-ufh.wiki.git`, y se puede clonar, hacer commits
+y `push` como cualquier otro. La Action aprovecha exactamente eso.
+
+### Cuándo corre: `on:`
+
+Tres disparadores, cada uno con un propósito:
+
+| Disparador | Cuándo | Para qué está |
+| --- | --- | --- |
+| `gollum` | Alguien crea o edita una página de la wiki | El caso normal. *Gollum* es el nombre del motor de wikis de GitHub; por eso el evento se llama así |
+| `workflow_dispatch` | Pulsas *Run workflow* en la pestaña *Actions* | Probar o forzar una copia sin tocar la wiki |
+| `schedule` con `cron: '17 6 * * *'` | Todos los días a las 06:17 UTC | Red de seguridad: si un `git push` directo a la wiki no disparó `gollum`, se copia igual al día siguiente |
+
+¿Por qué 06:17 y no 06:00? A las horas en punto miles de repositorios tienen
+crons agendados, y GitHub a veces los atrasa o los salta. Un minuto raro
+evita la cola.
+
+### Quién puede tocar qué: `permissions:` y los secretos
+
+```yaml
+permissions:
+  contents: read
+```
+
+Cada ejecución recibe gratis un token automático, `GITHUB_TOKEN`, que sólo
+sirve para el repositorio donde vive el workflow. Esta línea lo deja en
+**sólo lectura**: alcanza para clonar la wiki privada y nada más. Si alguien
+lograra meter un comando malicioso en el workflow, no podría escribir en
+`angular-ufh`.
+
+Pero ese token **no sirve para otro repositorio**. Para escribir en
+`Reskyon/angular-wiki` hace falta una segunda llave: `WIKI_MIRROR_TOKEN`, un
+*personal access token* creado a mano con permiso de escritura sobre
+`Reskyon/angular-wiki` y guardado como **secreto** del repositorio.
+
+Dónde vive un secreto, y por qué no sale en el archivo:
+
+- Se crea en el repositorio, en *Settings → Secrets and variables → Actions*.
+  Se escribe el valor una vez; después GitHub sólo muestra el nombre. Ni
+  siquiera quien lo creó puede volver a leerlo: sólo reemplazarlo o borrarlo.
+- El workflow lo pide por nombre con `${{ secrets.NOMBRE }}`. GitHub lo
+  inyecta en la máquina virtual **sólo mientras corre ese paso**, y se borra
+  con la máquina al terminar.
+- En los logs sale como `***`. Si un comando intenta imprimirlo, GitHub lo
+  tapa.
+
+Con la analogía: el cocinero tiene llave de lectura de su propia despensa
+(automática) y una llave de escritura de la despensa del vecino que tú le
+dejaste en un sobre cerrado (el secreto). La receta sólo dice «usa el sobre
+que dice `WIKI_MIRROR_TOKEN`».
+
+### Que no se pisen dos ejecuciones: `concurrency:`
+
+```yaml
+concurrency:
+  group: mirror-wiki
+  cancel-in-progress: false
+```
+
+Si editas tres páginas en un minuto, `gollum` dispara tres veces. Sin esto,
+tres copias correrían a la vez y harían `push --force` en desorden. Con
+`concurrency`, GitHub pone en fila a todas las ejecuciones con el mismo
+nombre de grupo. `cancel-in-progress: false` significa: la que está corriendo
+termina, la siguiente espera.
+
+### Las variables del job: `env:`
+
+```yaml
+env:
+  SOURCE: ${{ github.repository }}.wiki.git
+  TARGET: Reskyon/angular-wiki.wiki.git
+```
+
+`${{ github.repository }}` lo rellena GitHub con `Reskyon/angular-ufh`, así el
+archivo no lleva el nombre del repositorio escrito a mano. `SOURCE` queda en
+`Reskyon/angular-ufh.wiki.git` (la wiki privada) y `TARGET` es la wiki
+pública. Los pasos usan estos dos nombres en vez de repetir las URLs.
+
+### Paso 1: clonar la wiki privada
+
+```bash
+git clone --quiet "https://x-access-token:${TOKEN}@github.com/${SOURCE}" wiki
+```
+
+Expandido, es `git clone https://x-access-token:<token>@github.com/Reskyon/angular-ufh.wiki.git wiki`.
+
+La forma `x-access-token:<token>@` es la manera de autenticarse por HTTPS sin
+que git pida usuario y contraseña: el usuario es literalmente el texto
+`x-access-token`, y la contraseña es el token. Aquí `TOKEN` es el
+`GITHUB_TOKEN` automático, que alcanza porque sólo lee. Queda una carpeta
+`wiki` con toda la wiki y su historial.
+
+### Paso 2: publicar en la wiki pública
+
+```bash
+branch=$(git rev-parse --abbrev-ref HEAD)
+git remote add public "https://x-access-token:${TOKEN}@github.com/${TARGET}"
+git push --force public "HEAD:${branch}"
+echo "Copiado ..." >> "$GITHUB_STEP_SUMMARY"
+```
+
+`working-directory: wiki` hace que todo esto corra dentro de la carpeta
+recién clonada. Línea por línea:
+
+1. **`branch=$(...)`** averigua cómo se llama la rama de la wiki. Las wikis
+   antiguas usan `master`, las nuevas `main`. Preguntar en vez de suponer
+   evita que se rompa por eso.
+2. **`git remote add public ...`** agrega un segundo destino al clon. El clon
+   ya conoce a `origin` (la wiki privada); ahora también conoce a `public`
+   (la wiki de `angular-wiki`). Fíjate que aquí `TOKEN` ya es
+   `WIKI_MIRROR_TOKEN`, la llave con permiso de escritura.
+3. **`git push --force public HEAD:${branch}`** manda lo que tengo (`HEAD`) a
+   la rama del mismo nombre en `public`. El `--force` es lo que hace que sea
+   un **espejo** y no una fusión: la wiki pública queda idéntica a la privada,
+   aunque alguien haya editado la pública a mano. Es intencional: la privada
+   manda.
+4. **`echo ... >> "$GITHUB_STEP_SUMMARY"`** escribe en un archivo especial.
+   Lo que se escribe ahí aparece como texto en la página de la ejecución, en
+   la pestaña *Actions*. Es como dejar una nota pegada diciendo «copié tal
+   commit».
+
+### Paso 3: avisar al sitio que hay wiki nueva
+
+Es el paso menos obvio. El sitio `angular-wiki.reskyon.com` no lee la wiki en
+vivo: se construye desde el **repositorio** `Reskyon/angular-wiki` (el de
+código, no su wiki), y ese repositorio tiene un archivo `wiki-ref` con **un
+solo hash de commit**: la versión de la wiki con la que se tiene que
+construir el sitio (el porqué está en el
+[Módulo P2](ci-cd-y-despliegue#por-qué-existe-wiki-ref)).
+
+```bash
+sha=$(git rev-parse HEAD)
+```
+
+Guarda el hash del commit de la wiki que acabamos de copiar. Algo como
+`6639e9e6925e...`.
+
+```bash
+git clone --quiet --depth 1 ".../Reskyon/angular-wiki.git" ../site
+cd ../site
+```
+
+Clona el repositorio del sitio al lado de la carpeta `wiki`. `--depth 1` trae
+sólo el último commit, sin historial, porque no hace falta y es más rápido.
+
+```bash
+if [ "$(cat wiki-ref 2>/dev/null)" = "$sha" ]; then
+  echo "wiki-ref ya apunta a ..." >> "$GITHUB_STEP_SUMMARY"
+  exit 0
+fi
+```
+
+Si `wiki-ref` ya tiene ese hash, no hay nada nuevo: sale con éxito sin hacer
+commit. Esto es lo que vuelve inofensivo al cron diario: si la wiki no
+cambió, no genera un commit vacío ni un despliegue por nada. El
+`2>/dev/null` tapa el error por si el archivo no existiera todavía.
+
+```bash
+echo "$sha" > wiki-ref
+git config user.name 'github-actions[bot]'
+git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+git commit --quiet -am "chore: publish wiki ${sha:0:7}"
+git push --quiet origin HEAD:main
+```
+
+Si el hash es distinto: escribe el nuevo en el archivo, configura un autor
+(git se niega a hacer commit sin nombre y correo; ese correo es la cuenta
+pública del bot de GitHub Actions, no un secreto), hace el commit con un
+mensaje como `chore: publish wiki 6639e9e` (`${sha:0:7}` son los primeros
+siete caracteres del hash, para que se lea) y lo envía a `main`.
+
+Ese `push` a `main` es lo que Coolify está mirando. Ve un commit nuevo,
+reconstruye el sitio, y el `Dockerfile` lee `wiki-ref` para saber qué versión
+de la wiki mostrar.
+
+### Dónde ver que funcionó
+
+En la pestaña *Actions* de `github.com/Reskyon/angular-ufh`, dentro de la
+última ejecución de *Mirror wiki*, el resumen al pie muestra las frases de los
+`echo ... >> "$GITHUB_STEP_SUMMARY"` tal cual. Si dice «wiki-ref ya apunta
+a …», no había nada nuevo; si dice «wiki-ref actualizado a …», Coolify está
+reconstruyendo el sitio.
+
+### Errores comunes
+
+- **Editar la wiki pública a mano:** el `--force` lo borra en la siguiente
+  copia. Siempre se edita la privada.
+- **Dejar vencer `WIKI_MIRROR_TOKEN`:** un *personal access token* puede
+  tener fecha de caducidad. Cuando vence, los pasos 2 y 3 fallan con un
+  error de permisos y la wiki pública deja de actualizarse. Nada avisa salvo
+  el correo de GitHub «workflow failed»: conviene anotar la fecha.
+- **Escribir el valor de un secreto en el YAML:** queda en git para siempre,
+  aunque se borre después. Si pasa, se revoca el token y se crea otro.
+- **Dar `contents: write` «por si acaso»:** el principio es dar el permiso
+  mínimo que el trabajo necesita. Este workflow no escribe en `angular-ufh`,
+  así que no tiene por qué poder.
+
+### Resumen
+
+Una Action es un YAML que GitHub ejecuta solo: `on:` dice cuándo,
+`permissions:` y los secretos dicen qué puede tocar, y los `steps:` son
+comandos de shell en una máquina que nace y muere con cada ejecución. Esta
+clona la wiki privada con el token automático de sólo lectura, la empuja con
+`--force` a la pública usando un secreto con permiso de escritura, y anota el
+commit en `wiki-ref` del repositorio del sitio para que Coolify reconstruya.
+Los secretos nunca están en el archivo: sólo sus nombres.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué es una GitHub Action y en qué se diferencia de un script?
+
+**Respuesta:**
+
+Un script es una lista de comandos que alguien ejecuta. Una Action es un
+archivo YAML que GitHub ejecuta por su cuenta cuando ocurre un evento: un
+`push`, una edición de la wiki, un horario. El YAML declara el disparador, los
+permisos y los pasos; los comandos de shell van dentro de los pasos. La
+diferencia práctica es que nadie tiene que acordarse de correrlo, y que corre
+en una máquina limpia de GitHub, no en la tuya.
+
+#### 2. ¿Por qué el workflow usa dos tokens distintos?
+
+**Respuesta:**
+
+Porque el token automático `GITHUB_TOKEN` sólo tiene alcance sobre el
+repositorio donde corre el workflow, y además se limitó a lectura con
+`permissions: contents: read`. Con él se clona la wiki privada. Para escribir
+en otro repositorio, `Reskyon/angular-wiki`, hace falta un *personal access
+token* con ese permiso, guardado como secreto (`WIKI_MIRROR_TOKEN`). Separar
+los dos aplica el principio de permiso mínimo: cada paso tiene sólo la llave
+que necesita.
+
+#### 3. ¿Cómo evitas que un secreto termine en git o en los logs?
+
+**Respuesta:**
+
+El valor se guarda en *Settings → Secrets* del repositorio, nunca en el
+archivo; el YAML sólo lo nombra con `${{ secrets.NOMBRE }}`. GitHub lo
+inyecta como variable de entorno sólo en el paso que lo declara y lo
+enmascara en los logs como `***`. Si un valor llegara a escribirse en el YAML
+o en un commit, lo correcto es revocar ese token y crear otro, porque el
+historial de git lo conserva aunque se borre.
+
+#### 4. ¿Para qué sirve `$GITHUB_STEP_SUMMARY`?
+
+**Respuesta:**
+
+Es un archivo que GitHub crea en cada paso; lo que se escribe ahí se muestra
+como Markdown en la página de la ejecución, sin tener que buscar en los logs.
+Este workflow lo usa para decir qué commit copió y si tocó `wiki-ref` o no.
+Es la forma más barata de que una Action explique lo que hizo.
+
+<!-- /study-guide:section:platform-p6-action-anatomia -->

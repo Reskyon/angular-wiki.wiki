@@ -47,6 +47,7 @@ angular-ufh/
 │                               Módulo P3: cómo se configura todo en Coolify
 │                               Módulo P4: cómo contarlo en una entrevista o charla
 │                               Módulo P5: proteger las claves: .env, variables y proxy
+│                               Módulo P6: la Action Mirror wiki, línea por línea
 ├── 01-typescript-intro/        Parte 1: TypeScript sin framework  → página 01-typescript-intro
 │   └── src/topics/
 │       ├── 01-basic-types.ts             Módulo 1: tipos básicos
@@ -175,3 +176,4 @@ app publicada.
 | P3    | Configuración en Coolify             | Reproducir el montaje: *Base directory*, Docker, dominios  |
 | P4    | Contarlo en una entrevista o charla  | Explicarlo en 30 segundos, 2 minutos y con demostración    |
 | P5    | Proteger las claves                  | Dejar una clave de API fuera de git y del navegador        |
+| P6    | La Action `Mirror wiki`, línea por línea | Leer y modificar el workflow: disparadores, permisos, secretos y pasos |
