@@ -2521,7 +2521,13 @@ searchByCapital(query: string) {
   const url = `${this.apiUrl}?${PROPERTY_CAPITAL}=${query}`
   return this.http
     .get<RESTCountryResponse>(url)
-    .pipe(map((response) => CountryMapper.mapToCountry(response.data.objects)))
+    .pipe(
+      map((response) => CountryMapper.mapToCountry(response.data.objects)),
+      catchError((err: HttpErrorResponse) => {
+        const message = err.error?.errors?.[0]?.message ?? err.message
+        return throwError(() => message)
+      }),
+    )
 }
 ```
 
@@ -2545,13 +2551,51 @@ El método de búsqueda ignora las llamadas mientras carga, limpia el error y, a
 suscribirse, actualiza las señales. **Sin `subscribe` no se hace ninguna
 petición**: un `Observable` de `HttpClient` es perezoso.
 
-### Paso 5: mostrar los errores de la API
+### Paso 5: traducir los errores en el servicio
 
 Cuando la API falla, Angular entrega un `HttpErrorResponse`, y el cuerpo que
 mandó la API está en su propiedad **`error`**. Por eso el mensaje se lee en
-`error.error.errors[0].message`, no en `error.errors[0].message`. Como el cuerpo
-puede no ser JSON (por ejemplo, si cae el servidor), conviene una ruta de
-reserva con un texto genérico.
+`err.error.errors[0].message`, no en `err.errors[0].message`. Como el cuerpo
+puede no ser JSON (por ejemplo, si cae el servidor), se usa `?.` y se deja
+`err.message` como texto de reserva.
+
+Esa traducción se hace **una sola vez, en el servicio**, con `catchError`, y se
+devuelve el mensaje con `throwError`. Así el componente recibe un `string` y no
+necesita saber nada de HTTP:
+
+```ts
+this.countryService.searchByCapital(query).subscribe({
+  next: (countries) => this.countries.set(countries),
+  error: (message: string) => {
+    this.isError.set(message)
+    this.isLoading.set(false)
+    this.countries.set([])
+  },
+})
+```
+
+Una búsqueda vacía hace que la API responda 400 (`?capitals=` sin valor). Se
+evita con `if (!query) return` al empezar el método de búsqueda.
+
+### Paso 5b: tipar las traducciones del nombre
+
+El nombre en español está en `names.translations.spa.common`. Las claves de
+`translations` son códigos de idioma y cambian según el país, pero `spa` hay
+que poder leerlo directo:
+
+```ts
+export interface Translation {
+  common: string
+  official: string
+}
+
+export type Translations = { spa: Translation } & Record<string, Translation | undefined>
+```
+
+`{ spa: Translation }` obliga a que exista `spa`; `Record<string, ...>` deja
+pasar cualquier otro idioma, que se lee con `?.` (`translations.fra?.common`).
+Si la API no trajera `spa` en algún país, el error aparecería al ejecutar, no
+al compilar.
 
 ### Paso 6: formatear la lista
 
@@ -2589,13 +2633,20 @@ registerLocaleData(localeEsAr)
   `response.data`, no `response[0]`.
 - **Ver `,000` en un número.** El argumento de `number` pide tres decimales.
 - **Leer el mensaje en `err.errors`.** El cuerpo está dentro de `err.error`.
+- **Tipar el error del componente como `HttpErrorResponse` cuando el servicio
+  ya lo tradujo.** Lo que llega es un `string`.
+- **Tipar `translations` como `{ [key: string]: string }`.** Cada idioma es un
+  objeto con `common` y `official`, no un texto.
 
 ### Resumen
 
 - El servicio devuelve el modelo propio, no la respuesta de la API.
 - `get<Tipo>()` tipa la respuesta; `map` la traduce.
 - El componente guarda carga, error y datos en señales.
-- El cuerpo de un error HTTP está en `HttpErrorResponse.error`.
+- El cuerpo de un error HTTP está en `HttpErrorResponse.error`; el servicio lo
+  traduce a un `string` con `catchError` y `throwError`.
+- Un tipo con una clave obligatoria y otras libres:
+  `{ spa: T } & Record<string, T | undefined>`.
 
 ### Preguntas de entrevista
 
@@ -2628,7 +2679,15 @@ JSON.
 Mínimo un dígito entero y ningún decimal, ni obligatorio ni permitido. El
 número se muestra sin decimales y con los separadores del idioma configurado.
 
-#### 5. ¿Por qué el componente guarda `isLoading` y lo consulta al buscar?
+#### 5. ¿Por qué traducir el error en el servicio y no en el componente?
+
+**Respuesta:**
+
+Porque saber dónde está el mensaje dentro de un `HttpErrorResponse` es un detalle
+de HTTP. Si el servicio lo resuelve una vez con `catchError`, cada pantalla
+recibe un texto listo para mostrar y no repite esa lógica.
+
+#### 6. ¿Por qué el componente guarda `isLoading` y lo consulta al buscar?
 
 **Respuesta:**
 
