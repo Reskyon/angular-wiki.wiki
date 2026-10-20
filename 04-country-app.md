@@ -2580,8 +2580,8 @@ evita con `if (!query) return` al empezar el método de búsqueda.
 ### Paso 5b: tipar las traducciones del nombre
 
 El nombre en español está en `names.translations.spa.common`. Las claves de
-`translations` son códigos de idioma y cambian según el país, pero `spa` hay
-que poder leerlo directo:
+`translations` son códigos de idioma y cambian según el país, así que el tipo
+tiene que dejar leer las que siempre vienen y aceptar las demás:
 
 ```ts
 export interface Translation {
@@ -2589,13 +2589,22 @@ export interface Translation {
   official: string
 }
 
-export type Translations = { spa: Translation } & Record<string, Translation | undefined>
+// K: claves que siempre vienen; el resto de idiomas es opcional.
+export type KeyedRecord<K extends string, V> = Record<K, V> & Partial<Record<string, V>>
+
+type LanguageCode = 'spa' | 'eng' | 'fra' | 'jpn'
+
+export type Translations = KeyedRecord<LanguageCode, Translation>
 ```
 
-`{ spa: Translation }` obliga a que exista `spa`; `Record<string, ...>` deja
-pasar cualquier otro idioma, que se lee con `?.` (`translations.fra?.common`).
-Si la API no trajera `spa` en algún país, el error aparecería al ejecutar, no
-al compilar.
+- `Record<K, V>` pide **todas** las claves de `K`. Si solo `spa` es seguro,
+  `K` debe ser solo `'spa'`; con la unión de arriba también se exigen `eng`,
+  `fra` y `jpn`.
+- `Partial<Record<string, V>>` deja pasar cualquier otro idioma, que se lee con
+  `?.` (`translations.deu?.common`).
+- Hecho genérico, el mismo tipo sirve para otras respuestas con claves libres.
+  Si la API no trajera una clave obligatoria, el error aparecería al ejecutar,
+  no al compilar.
 
 ### Paso 6: formatear la lista
 
@@ -2646,7 +2655,7 @@ registerLocaleData(localeEsAr)
 - El cuerpo de un error HTTP está en `HttpErrorResponse.error`; el servicio lo
   traduce a un `string` con `catchError` y `throwError`.
 - Un tipo con una clave obligatoria y otras libres:
-  `{ spa: T } & Record<string, T | undefined>`.
+  `Record<K, V> & Partial<Record<string, V>>`.
 
 ### Preguntas de entrevista
 
