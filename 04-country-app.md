@@ -13,8 +13,8 @@ piezas reutilizables que se comunican entre sí.
 mientras lees: cada módulo describe algo que se puede ver ahí.
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
-cubre el armazón de la aplicación, desde los estilos hasta los componentes de
-búsqueda y lista.
+cubre el armazón de la aplicación, los componentes de búsqueda y lista, la
+clave de la API detrás de un proxy y el servicio que pide los datos.
 
 **Qué vas a aprender:**
 
@@ -36,6 +36,10 @@ búsqueda y lista.
 - **Piezas que se hablan.** Una búsqueda y una lista reutilizables que se
   comunican con `input()` y `output()`
   ([Módulo C9](#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan)).
+- **Datos reales de una API.** Esconder la clave de REST Countries con un proxy
+  ([Módulo C10](#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)) y un
+  servicio tipado con mapper, carga y error
+  ([Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -2303,3 +2307,332 @@ Por la misma razón no conviene que coincida con un evento real (`click`,
 por lo que hacen.
 
 <!-- /study-guide:section:country-c9-busqueda-lista -->
+
+<!-- study-guide:section:country-c10-clave-proxy -->
+
+## Módulo C10: La clave de REST Countries detrás de un proxy
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para repetir el patrón en otro proyecto. La teoría general de las claves está
+en el [Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy);
+el caso de la Parte 3 está en el
+[Módulo G15](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy). Aquí
+se aplica lo mismo a otra API.
+
+### El problema que resuelve
+
+La API de REST Countries pide una clave en cada petición, en la cabecera
+`Authorization: Bearer <clave>`. Si Angular la manda, **cualquiera la ve** en la
+pestaña Red del navegador. Y la API tampoco deja que el navegador la llame
+directo: bloquea las peticiones de orígenes que no están autorizados (CORS).
+
+La solución es la misma de la Parte 3: la aplicación llama a una URL propia
+(`/api/countries`) y un **proxy** en el servidor agrega la clave y reenvía la
+petición. La clave nunca llega al navegador.
+
+```text
+navegador  ──►  /api/countries/...  ──►  proxy (ng serve)  ──►  api.restcountries.com
+                (sin clave)               agrega Bearer           (con clave)
+```
+
+### Paso 1: el proxy de desarrollo
+
+`04-country-app/proxy.conf.mjs` lee la clave de `.env` (o de una variable de
+entorno) y la pone en la cabecera:
+
+```js
+import { existsSync, readFileSync } from 'node:fs'
+import { parseEnv } from 'node:util'
+
+const env = existsSync('.env') ? parseEnv(readFileSync('.env', 'utf8')) : {}
+const apiKey = process.env.REST_COUNTRIES_API_KEY ?? env.REST_COUNTRIES_API_KEY
+
+if (!apiKey) {
+  console.error('[proxy] REST_COUNTRIES_API_KEY is missing. Copy .env.template to .env and fill it in.')
+  process.exit(1)
+}
+
+export default {
+  '/api/countries': {
+    target: 'https://api.restcountries.com',
+    changeOrigin: true,
+    rewrite: (path) => path.replace(/^\/api\/countries/, '/countries/v5'),
+    headers: { Authorization: `Bearer ${apiKey}` },
+  },
+}
+```
+
+- `rewrite` cambia el prefijo: `/api/countries/capitals/Tokyo` llega a la API
+  como `/countries/v5/capitals/Tokyo`.
+- `headers` es lo que agrega la clave. Si la clave falta, el servidor ni
+  arranca y dice por qué.
+
+### Paso 2: registrarlo en `angular.json`
+
+```json
+"serve": {
+  "options": { "proxyConfig": "proxy.conf.mjs" }
+}
+```
+
+### Paso 3: la URL relativa en el entorno
+
+```ts
+// src/environments/environment.ts
+export const environment = {
+  restCountriesUrl: '/api/countries',
+}
+```
+
+El servicio usa `environment.restCountriesUrl` y no sabe nada de claves.
+
+### ¿Y un interceptor?
+
+Un interceptor HTTP sirve para agregar cabeceras a **todas** las peticiones,
+pero corre en el navegador. Todo lo que agrega se ve en la pestaña Red, así que
+**no puede esconder una clave**. Sirve para cosas que no son secretas (una
+cabecera de trazabilidad, registrar errores). Para la clave hace falta el proxy.
+
+### Cómo probarlo sin gastar la clave real
+
+1. Arrancar con la clave de demostración de la documentación de la API: la
+   búsqueda responde 200 con datos de ejemplo.
+2. Arrancar con una clave inventada: responde 401. Eso prueba que el proxy sí
+   manda la clave y que la API la está evaluando.
+3. Abrir la pestaña Red: la petición del navegador **no** lleva `Authorization`.
+
+### Instructivo: esconder la clave de otra API
+
+1. Poner la clave en `.env` (ignorado por git) y su nombre, sin valor, en
+   `.env.template`.
+2. Copiar `proxy.conf.mjs` y ajustar `target`, `rewrite` y el nombre de la
+   variable.
+3. Registrar `proxyConfig` en `angular.json`.
+4. Poner una URL relativa en el entorno.
+5. **Reiniciar** `ng serve`.
+6. Probar con una clave inventada: debe dar 401.
+7. Para producción, repetir lo mismo en el servidor (en la Parte 3, Nginx).
+
+### Errores comunes
+
+- **`Unexpected token '<'` con estado 200.** El proxy no está activo y
+  Angular devolvió su `index.html`. Causa típica: `ng serve` se arrancó antes
+  de agregar `proxyConfig`. Solución: reiniciarlo.
+- **Poner la clave en `environment.ts`.** Queda dentro del JavaScript publicado.
+- **Esperar que el proxy funcione en producción.** `proxy.conf.mjs` sólo lo usa
+  `ng serve`. Al publicar, otro componente tiene que hacer ese trabajo; en
+  `04-country-app` todavía falta.
+
+### Resumen
+
+- La clave vive en el servidor; el navegador sólo conoce una URL propia.
+- El proxy agrega `Authorization: Bearer` y reescribe el prefijo.
+- Un interceptor corre en el navegador, así que no protege secretos.
+- Cambiar `angular.json` exige reiniciar `ng serve`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué un interceptor no puede esconder una clave de API?
+
+**Respuesta:**
+
+Porque se ejecuta en el navegador. Lo que agrega a la petición sale desde la
+máquina del usuario y se ve en la pestaña Red. Para que la clave no llegue al
+navegador, quien la agrega tiene que ser un servidor.
+
+#### 2. ¿Qué hace `rewrite` en la configuración del proxy?
+
+**Respuesta:**
+
+Cambia la ruta antes de reenviar la petición. Permite usar una URL corta y
+propia en la aplicación (`/api/countries`) y que la API real reciba su ruta
+completa (`/countries/v5`).
+
+#### 3. ¿Por qué hay que reiniciar `ng serve` al cambiar `angular.json`?
+
+**Respuesta:**
+
+Porque el servidor lee esa configuración una sola vez al arrancar. Si el
+proxy se agregó después, las rutas `/api/...` caen en el `index.html` de la
+SPA y el navegador recibe HTML donde esperaba JSON.
+
+#### 4. ¿Cómo compruebas que el proxy realmente manda la clave?
+
+**Respuesta:**
+
+Arrancando con una clave inventada: si la API responde 401, la petición llegó
+hasta ella con esa clave. Y en el navegador se confirma que la petición no lleva
+la cabecera `Authorization`.
+
+<!-- /study-guide:section:country-c10-clave-proxy -->
+
+<!-- study-guide:section:country-c11-servicio-tipado -->
+
+## Módulo C11: Un servicio tipado con mapper, carga y error
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para repetir el patrón en otras pantallas.
+
+### El problema que resuelve
+
+La API devuelve un objeto enorme (`RESTCountry`) y la pantalla sólo necesita
+unos pocos datos. Si los componentes leen la respuesta cruda, cada cambio de la
+API los rompe a todos. La solución: el servicio **traduce** la respuesta a un
+modelo propio y pequeño (`Country`), y el componente sólo conoce ese modelo.
+
+```text
+API (RESTCountry)  ──►  CountryMapper  ──►  Country  ──►  componente  ──►  plantilla
+```
+
+### Paso 1: dos interfaces, la de la API y la propia
+
+En `country.interfaces.ts`, `RESTCountryResponse` (con `data.objects`, la lista
+de países) describe lo que manda la API y `Country` describe lo que usa la
+aplicación:
+
+```ts
+export interface Country {
+  code: string
+  flag: string
+  language: string
+  name: string
+  capital: string
+  population: number
+  link: string
+}
+```
+
+### Paso 2: el mapper
+
+`CountryMapper` convierte uno a uno. El método que usa el servicio es
+`mapToCountry`; los demás son auxiliares `private`:
+
+```ts
+static mapToCountry(items: RESTCountry[]): Country[] {
+  return items.map((item) => CountryMapper.fromCountry(item))
+}
+```
+
+### Paso 3: el servicio devuelve `Country[]`
+
+```ts
+searchByCapital(query: string) {
+  query = query.trim().toLocaleLowerCase()
+  const url = `${this.apiUrl}?${PROPERTY_CAPITAL}=${query}`
+  return this.http
+    .get<RESTCountryResponse>(url)
+    .pipe(map((response) => CountryMapper.mapToCountry(response.data.objects)))
+}
+```
+
+- `get<RESTCountryResponse>` le dice a TypeScript la forma de la respuesta. Sin
+  el tipo, `get` devuelve `Observable<Object>` y `subscribe` da un error de
+  «no overload matches this call».
+- La respuesta es **un objeto**, no un arreglo; la lista está en
+  `data.objects`.
+- `map` es el de RxJS: transforma cada respuesta antes de que llegue a quien se
+  suscribe.
+
+### Paso 4: el componente guarda carga, error y resultado
+
+```ts
+isLoading = signal(false)
+isError = signal<string | null>(null)
+countries = signal<Country[]>([])
+```
+
+El método de búsqueda ignora las llamadas mientras carga, limpia el error y, al
+suscribirse, actualiza las señales. **Sin `subscribe` no se hace ninguna
+petición**: un `Observable` de `HttpClient` es perezoso.
+
+### Paso 5: mostrar los errores de la API
+
+Cuando la API falla, Angular entrega un `HttpErrorResponse`, y el cuerpo que
+mandó la API está en su propiedad **`error`**. Por eso el mensaje se lee en
+`error.error.errors[0].message`, no en `error.errors[0].message`. Como el cuerpo
+puede no ser JSON (por ejemplo, si cae el servidor), conviene una ruta de
+reserva con un texto genérico.
+
+### Paso 6: formatear la lista
+
+La lista (`ListComponent`) recibe `countries = input<Country[]>()` y muestra la
+población con el pipe `number`:
+
+```html
+{{ country.population | number: '1.0-0' }}
+```
+
+El argumento es *mínimo de enteros . mínimo de decimales - máximo de decimales*.
+Con `'1.3-3'` se imprimen siempre tres decimales y el resultado es
+`11.781.559,000`; con `'1.0-0'` queda `11.781.559`. Los puntos y la coma
+dependen del idioma, que se registra en `app.config.ts`:
+
+```ts
+registerLocaleData(localeEsAr)
+// providers: { provide: LOCALE_ID, useValue: 'es-AR' }
+```
+
+### Instructivo: una pantalla que consume una API
+
+1. Definir la interfaz de la API y la interfaz propia.
+2. Escribir el mapper con un método estático público.
+3. En el servicio: `http.get<TipoDeRespuesta>(url).pipe(map(...))`.
+4. En el componente: tres señales (`isLoading`, `isError`, resultado).
+5. Suscribirse con `next` y `error`; apagar `isLoading` en los dos.
+6. Leer el mensaje del error desde `error.error`.
+7. Pasar el resultado al componente de lista con `input()`.
+
+### Errores comunes
+
+- **Olvidar el tipo en `get`.** TypeScript infiere `Object` y falla al suscribir.
+- **Tratar la respuesta como arreglo.** Si es un objeto, lo que existe es
+  `response.data`, no `response[0]`.
+- **Ver `,000` en un número.** El argumento de `number` pide tres decimales.
+- **Leer el mensaje en `err.errors`.** El cuerpo está dentro de `err.error`.
+
+### Resumen
+
+- El servicio devuelve el modelo propio, no la respuesta de la API.
+- `get<Tipo>()` tipa la respuesta; `map` la traduce.
+- El componente guarda carga, error y datos en señales.
+- El cuerpo de un error HTTP está en `HttpErrorResponse.error`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué convertir la respuesta de la API a un modelo propio?
+
+**Respuesta:**
+
+Para que los componentes dependan de lo que la aplicación necesita y no de la
+forma de la API. Si la API cambia, se arregla el mapper en un único lugar.
+
+#### 2. ¿Qué pasa si no te suscribes a un `Observable` de `HttpClient`?
+
+**Respuesta:**
+
+No se hace la petición. Es perezoso: la solicitud sale al suscribirse, y se
+repite con cada suscripción.
+
+#### 3. ¿Dónde está el cuerpo de la respuesta cuando una petición HTTP falla?
+
+**Respuesta:**
+
+En la propiedad `error` del `HttpErrorResponse`. El resto del objeto trae el
+estado (`status`) y la URL. Hay que protegerse porque ese cuerpo puede no ser
+JSON.
+
+#### 4. ¿Qué significa `'1.0-0'` en el pipe `number`?
+
+**Respuesta:**
+
+Mínimo un dígito entero y ningún decimal, ni obligatorio ni permitido. El
+número se muestra sin decimales y con los separadores del idioma configurado.
+
+#### 5. ¿Por qué el componente guarda `isLoading` y lo consulta al buscar?
+
+**Respuesta:**
+
+Para no lanzar peticiones superpuestas si el usuario pulsa varias veces, y para
+poder mostrar un indicador de carga desde la plantilla.
+
+<!-- /study-guide:section:country-c11-servicio-tipado -->

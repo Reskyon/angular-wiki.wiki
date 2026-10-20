@@ -33,7 +33,7 @@ curso.
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
-| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda (C1 a C9) |
+| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy y servicio tipado (C1 a C11) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
@@ -95,6 +95,8 @@ angular-ufh/
                                 Módulo C7: un menú dirigido por datos
                                 Módulo C8: enlaces internos y externos en un menú
                                 Módulo C9: búsqueda y lista: componentes reutilizables que se hablan
+                                Módulo C10: la clave de REST Countries detrás de un proxy
+                                Módulo C11: un servicio tipado con mapper, carga y error
 ```
 
 ## Ruta recomendada
@@ -161,6 +163,8 @@ angular-ufh/
 | C7    | Menú dirigido por datos         | Pasar una lista repetida a interfaz, constantes y `@for` |
 | C8    | Enlaces internos y externos     | Usar `routerLink` o `href` y compartir contenido con `NgTemplateOutlet` |
 | C9    | Búsqueda y lista                | Comunicar padre e hijo con `input()` y `output()` |
+| C10   | Clave detrás de un proxy        | Esconder la clave de una API con el proxy de desarrollo |
+| C11   | Servicio tipado y mapper        | Tipar `HttpClient`, traducir la respuesta y manejar carga y error |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 
