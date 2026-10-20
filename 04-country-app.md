@@ -2718,7 +2718,8 @@ Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para repetir el patrón en otras pantallas. Reemplaza la forma manual del
 [Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error) (tres
 señales y un `subscribe`) por la API `resource` de Angular. El servicio casi no
-cambia.
+cambia. La documentación oficial está en
+[Async reactivity with resources](https://angular.dev/guide/signals/resource).
 
 ### El problema que resuelve
 
