@@ -14,7 +14,7 @@ mientras lees: cada módulo describe algo que se puede ver ahí.
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre el armazón de la aplicación, los componentes de búsqueda y lista, la
-clave de la API detrás de un proxy y el servicio que pide los datos.
+clave de la API detrás de un proxy, el servicio que pide los datos y `resource`.
 
 **Qué vas a aprender:**
 
@@ -39,7 +39,9 @@ clave de la API detrás de un proxy y el servicio que pide los datos.
 - **Datos reales de una API.** Esconder la clave de REST Countries con un proxy
   ([Módulo C10](#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)) y un
   servicio tipado con mapper, carga y error
-  ([Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error)).
+  ([Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error)), y la
+  misma pantalla con la API `resource`
+  ([Módulo C12](#módulo-c12-pedir-los-datos-con-resource)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -2525,7 +2527,7 @@ searchByCapital(query: string) {
       map((response) => CountryMapper.mapToCountry(response.data.objects)),
       catchError((err: HttpErrorResponse) => {
         const message = err.error?.errors?.[0]?.message ?? err.message
-        return throwError(() => message)
+        return throwError(() => new Error(message))
       }),
     )
 }
@@ -2560,14 +2562,17 @@ puede no ser JSON (por ejemplo, si cae el servidor), se usa `?.` y se deja
 `err.message` como texto de reserva.
 
 Esa traducción se hace **una sola vez, en el servicio**, con `catchError`, y se
-devuelve el mensaje con `throwError`. Así el componente recibe un `string` y no
-necesita saber nada de HTTP:
+devuelve un `Error` con `throwError(() => new Error(message))`. Así el componente
+recibe el texto en `error.message` y no necesita saber nada de HTTP. (Si se
+lanzara un `string` suelto, la API `resource` del
+[Módulo C12](#módulo-c12-pedir-los-datos-con-resource) lo envolvería en otro
+`Error`.) Con `subscribe` queda así:
 
 ```ts
 this.countryService.searchByCapital(query).subscribe({
   next: (countries) => this.countries.set(countries),
-  error: (message: string) => {
-    this.isError.set(message)
+  error: (err: Error) => {
+    this.isError.set(err.message)
     this.isLoading.set(false)
     this.countries.set([])
   },
@@ -2704,3 +2709,189 @@ Para no lanzar peticiones superpuestas si el usuario pulsa varias veces, y para
 poder mostrar un indicador de carga desde la plantilla.
 
 <!-- /study-guide:section:country-c11-servicio-tipado -->
+
+<!-- study-guide:section:country-c12-resource -->
+
+## Módulo C12: Pedir los datos con `resource`
+
+Este módulo está escrito como **instructivo**: al final hay una lista de pasos
+para repetir el patrón en otras pantallas. Reemplaza la forma manual del
+[Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error) (tres
+señales y un `subscribe`) por la API `resource` de Angular. El servicio casi no
+cambia.
+
+### El problema que resuelve
+
+En C11 el componente escribía a mano tres señales (`isLoading`, `isError`,
+resultado) y las actualizaba dentro de `subscribe`. Es mucho código repetido en
+cada pantalla. `resource` hace ese trabajo: **recibe una señal de entrada, pide
+los datos cada vez que cambia y expone el resultado, el error y el estado de
+carga como señales**.
+
+```text
+query (señal)  ──►  params  ──►  loader  ──►  value() / error() / isLoading()
+```
+
+### Paso 1: la señal de entrada y el recurso
+
+```ts
+query = signal('')
+
+countryResource = resource({
+  params: () => this.query() || undefined,
+  loader: ({ params: query }) =>
+    firstValueFrom(this.countryService.searchByCapital(query)).then((countries) => {
+      if (!countries || countries.length === 0) {
+        throw new Error(`No countries found for the given capital: ${query}`)
+      }
+      return countries
+    }),
+})
+```
+
+- **`params`** es una función reactiva: cada vez que cambia lo que devuelve, el
+  `loader` se ejecuta de nuevo.
+- **`undefined` en `params`** deja el recurso **inactivo** (*idle*): no hace
+  ninguna petición. Un texto vacío (`''`) **no** cuenta como inactivo, y por eso
+  se escribe `this.query() || undefined`.
+- **`loader`** recibe `params` y devuelve una **promesa**. Tu servicio devuelve
+  un `Observable`, así que `firstValueFrom` toma su primer valor y lo convierte
+  en promesa.
+- Lo que el `loader` lance (`throw`) acaba en `countryResource.error()`.
+
+En versiones anteriores de Angular esta opción se llamaba `request`, y el
+`loader` recibía `{ request }`. En Angular 22 se llama **`params`**, y los
+tutoriales viejos fallan con «`request` does not exist».
+
+### Paso 2: el servicio lanza un `Error` de verdad
+
+```ts
+catchError((err: HttpErrorResponse) => {
+  const message = err.error?.errors?.[0]?.message ?? err.message
+  return throwError(() => new Error(message))
+}),
+```
+
+Si se lanza un texto (`throwError(() => message)`), el recurso lo envuelve en
+otro `Error` y el mensaje original queda en `.cause`. Con `new Error(message)`,
+`error().message` ya trae el texto listo.
+
+### Paso 3: la plantilla lee el recurso
+
+```html
+<country-search [searchCriteria]="BY_CAPITAL" (searchValue)="handleSearch($event)" />
+
+<country-list
+  [countries]="countryResource.hasValue() ? countryResource.value() : []"
+  [isError]="emptyQueryError() ?? countryResource.error()?.message"
+/>
+```
+
+- **`value()` lanza una excepción si el recurso está en error.** Si se lee sin
+  cuidado, Angular aborta toda la plantilla y no se ve ni el mensaje de error.
+  Por eso se lee solo cuando `hasValue()` es `true`.
+- `error()` no lanza: se puede leer siempre.
+- `isLoading()` indica que hay una petición en curso (para un indicador de
+  carga).
+
+### Paso 4: la validación del campo vacío no es del recurso
+
+Con `params` en `undefined` el recurso está inactivo, así que **nunca ejecuta el
+`loader` y nunca puede fallar**. Avisar de que el campo está vacío es una
+validación de la pantalla, no un error de la API. Se hace en el manejador:
+
+```ts
+emptyQueryError = signal<string | undefined>(undefined)
+
+handleSearch(value: string) {
+  this.emptyQueryError.set(value ? undefined : EMPTY_QUERY_ERROR)
+  this.query.set(value)
+}
+```
+
+En la plantilla, `emptyQueryError()` va primero con `??`, antes del error del
+recurso. Funciona aunque se busque vacío dos veces seguidas, porque el mensaje
+no depende de que `query` cambie.
+
+### Paso 5: repetir la misma búsqueda
+
+`query` es una señal: si se escribe dos veces la misma capital, el valor no
+cambia y el recurso no vuelve a ejecutarse. Para repetir la petición:
+`countryResource.reload()`.
+
+### Instructivo: pasar una pantalla de `subscribe` a `resource`
+
+1. Dejar el servicio igual; solo asegurarse de que lance `new Error(...)`.
+2. Crear una señal con lo que el usuario busca.
+3. Crear el `resource`: `params` devuelve esa señal (o `undefined` si está
+   vacía) y el `loader` llama al servicio con `firstValueFrom`.
+4. Quitar `isLoading`, `isError` y la señal de resultados; usar
+   `isLoading()`, `error()` y `value()` del recurso.
+5. En la plantilla, leer `value()` solo con `hasValue()`.
+6. Manejar el campo vacío en el manejador, con su propia señal.
+7. Borrar el `subscribe` viejo (o dejarlo comentado como referencia).
+
+### Errores comunes
+
+- **Usar `request` en vez de `params`.** En Angular 22 no existe.
+- **Leer `value()` sin `hasValue()`.** Con el recurso en error lanza una
+  excepción y la plantilla entera deja de dibujarse.
+- **Devolver `''` en `params`.** El recurso no queda inactivo: ejecuta el
+  `loader` al cargar la página y hace una petición vacía.
+- **Esperar que el recurso avise del campo vacío.** Inactivo, no corre nada y no
+  falla; ese aviso va en el manejador.
+- **Probar el error con la clave de demostración.** La API le responde 200 a
+  cualquier búsqueda; para ver el error usa una clave inventada (401).
+
+### Resumen
+
+- `resource` junta entrada, petición, resultado, error y carga en un solo objeto.
+- `params` decide cuándo se pide; `undefined` lo deja inactivo.
+- El `loader` devuelve una promesa; `firstValueFrom` adapta el `Observable`.
+- `value()` lanza en error: se lee con `hasValue()`.
+- Las validaciones del formulario no son errores del recurso.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué hace `resource` y qué problema resuelve?
+
+**Respuesta:**
+
+Convierte una petición asíncrona en señales que dependen de otra señal. Cuando
+cambia lo que devuelve `params`, vuelve a ejecutar el `loader`, y expone
+`value()`, `error()` y `isLoading()`. Evita escribir a mano las señales de carga,
+error y resultado y el `subscribe` en cada pantalla.
+
+#### 2. ¿Cómo se deja un `resource` sin hacer peticiones?
+
+**Respuesta:**
+
+Haciendo que `params` devuelva `undefined`. El recurso queda inactivo (*idle*) y
+no ejecuta el `loader`. Un texto vacío no sirve: no es `undefined`, así que el
+`loader` sí corre.
+
+#### 3. ¿Por qué `value()` puede romper la plantilla?
+
+**Respuesta:**
+
+Porque cuando el recurso está en error, leer `value()` lanza una excepción. Si
+ocurre al dibujar la plantilla, Angular la aborta entera. Se evita comprobando
+`hasValue()` antes de leerlo; `error()` sí se puede leer siempre.
+
+#### 4. ¿Por qué se usa `firstValueFrom` dentro del `loader`?
+
+**Respuesta:**
+
+Porque el `loader` de `resource` espera una promesa y `HttpClient` devuelve un
+`Observable`. `firstValueFrom` espera el primer valor del observable y lo
+entrega como promesa. En una petición HTTP basta, porque emite una sola vez.
+
+#### 5. ¿Dónde se valida que el campo de búsqueda no esté vacío?
+
+**Respuesta:**
+
+En el manejador de la pantalla, no en el recurso. Con la consulta vacía el
+recurso está inactivo y no ejecuta nada, así que no puede fallar. Es una
+validación del formulario y se guarda en su propia señal.
+
+<!-- /study-guide:section:country-c12-resource -->
