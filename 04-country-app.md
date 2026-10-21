@@ -16,7 +16,7 @@ Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre el armazón de la aplicación, los componentes de búsqueda y lista, la
 clave de la API detrás de un proxy, el servicio que pide los datos, `resource` y
 una búsqueda genérica con `rxResource`, la pantalla de detalle, la búsqueda
-mientras se escribe y un caché en el servicio.
+mientras se escribe, un caché en el servicio y los botones de región.
 
 **Qué vas a aprender:**
 
@@ -55,6 +55,9 @@ mientras se escribe y un caché en el servicio.
   ([Módulo C15](#módulo-c15-buscar-mientras-se-escribe-con-effect-y-un-retardo)),
   y un caché con `Map` en el servicio para no repetir consultas
   ([Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map)).
+- **Opciones como botones.** Una lista cerrada de regiones con un tipo de unión
+  y `@for`, reutilizando la búsqueda genérica
+  ([Módulo C17](#módulo-c17-botones-de-región-con-for-y-un-tipo-de-unión)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -3875,3 +3878,197 @@ llega de forma síncrona, sin pasar por la red.
 
 <!-- /study-guide:section:country-c16-cache-map -->
 
+<!-- study-guide:section:country-c17-botones-region -->
+
+## Módulo C17: Botones de región con `@for` y un tipo de unión
+
+### El problema que resuelve
+
+En la pantalla *By Region* el usuario tiene que escribir «europe» sin errores.
+Pero las regiones que acepta la API son pocas y siempre las mismas. Para una
+lista cerrada, un botón por opción es mejor que un campo de texto: no hay
+erratas y se ve de un vistazo qué se puede buscar.
+
+Lo bueno es que casi no hay que escribir código nuevo: la búsqueda genérica del
+Módulo C13 ya sabe buscar por región. Sólo falta **una lista de regiones** y
+**un botón por cada una**.
+
+### Paso 1: un tipo con las regiones válidas
+
+```ts
+// interfaces/country.interfaces.ts
+export type Region = 'Africa' | 'Americas' | 'Asia' | 'Europe' | 'Oceania' | 'Antarctic'
+```
+
+Es un **tipo de unión** (*union type*): una variable de tipo `Region` sólo puede
+valer una de esas seis palabras. Si escribes `'Europa'`, TypeScript avisa antes
+de que ejecutes nada. Es la misma idea de los tipos literales de la Parte 1.
+
+### Paso 2: la lista, en las constantes
+
+```ts
+// constants/country.constants.ts
+export const regions: Region[] = ['Africa', 'Americas', 'Asia', 'Europe', 'Oceania', 'Antarctic']
+```
+
+Va junto a las demás constantes de la funcionalidad, así el componente no
+guarda datos y la lista se puede reutilizar. Al tipar el arreglo como
+`Region[]`, un elemento mal escrito rompe la compilación.
+
+### Paso 3: el componente sólo la expone
+
+```ts
+// pages/by-region/by-region.component.ts
+export class ByRegionComponent {
+  BY_REGION = hyphenatedToTitleCase(BY_REGION)
+  regionSearch = createCountrySearch(PROPERTY_REGION)
+  regions = regions
+}
+```
+
+`regions = regions` parece raro, pero es necesario: la plantilla sólo ve las
+propiedades de la clase, no los `import` del archivo. Asignarla a un campo la
+vuelve visible para el HTML.
+
+Fíjate en lo que **no** cambió: `createCountrySearch(PROPERTY_REGION)` es la
+misma llamada de antes. Esa es la ganancia de haber hecho la búsqueda genérica
+en el Módulo C13: una pantalla nueva con otra interfaz no toca la lógica.
+
+### Paso 4: un botón por región, con `@for`
+
+```html
+<!-- pages/by-region/by-region.component.html -->
+<section class="my-5 row">
+  @for (region of regions; track $index) {
+    <button
+      (click)="regionSearch.handleSearch(region)"
+      class="btn btn-outline btn-danger mr-5"
+      [class.btn-accent]="regionSearch.query() === region"
+    >
+      {{ region }}
+    </button>
+  }
+</section>
+```
+
+Tres piezas:
+
+- **`@for`** repite el botón una vez por elemento de `regions`. `track` le dice
+  a Angular cómo reconocer cada elemento para no recrear todo el HTML si la
+  lista cambia.
+- **`(click)="regionSearch.handleSearch(region)"`** llama al mismo método que
+  usa el cuadro de texto. Cambia la señal `query`, y el `rxResource` del Módulo
+  C13 vuelve a pedir los países. Tecleando o pulsando, el camino es el mismo.
+- **`[class.btn-accent]="regionSearch.query() === region"`** añade la clase
+  sólo al botón cuya región coincide con la búsqueda actual. Así el botón
+  activo se pinta distinto sin guardar ninguna señal extra: ya existe `query`.
+
+```text
+click en «Europe»
+   |
+   +-- handleSearch('Europe') --> query.set('Europe')
+                                     |
+                       +-------------+--------------+
+                       |                            |
+          rxResource pide los países       [class.btn-accent] se recalcula:
+          (searchByRequest, region)         «Europe» se pinta como activo
+```
+
+### Paso 5: un detalle de estilos
+
+En el mismo cambio se corrigió la lista de errores:
+
+```html
+<div class="alert alert-error mt-2">{{ errorMessage() }}</div>
+```
+
+Antes decía `alert-danger`. Esa clase es de otra librería (Bootstrap); en
+daisyUI el color de peligro se llama `error`. Con un nombre que no existe, el
+navegador no se queja: simplemente no aplica ningún estilo.
+
+### Instructivo: convertir una lista cerrada en botones
+
+1. Un tipo de unión con las opciones válidas.
+2. Un arreglo constante con ese tipo, en el archivo de constantes.
+3. En el componente, un campo que apunte al arreglo (`regions = regions`).
+4. En la plantilla, un `@for` con un `<button>` que llame a la búsqueda.
+5. `[class.clase]="actual() === opción"` para marcar el botón activo.
+6. Comprobar en el navegador: pulsar una región muestra países y marca el botón.
+
+### Errores comunes
+
+- **Usar clases de otra librería.** En el repositorio quedan `btn-danger` y
+  `row`: ninguna existe en daisyUI ni en Tailwind (los colores son `btn-error`,
+  `btn-primary`, etc., y la fila se hace con `flex`). El botón se ve bien por
+  `btn` y `btn-outline`, pero esas dos clases no hacen nada. Queda pendiente.
+- **`track $index` en una lista que puede cambiar.** Aquí la lista es fija y no
+  molesta; si cambiara de orden, `track region` (un valor único) es más
+  seguro.
+- **Olvidar `regions = regions`.** La plantilla no encuentra la propiedad
+  `regions` aunque el `import` esté bien.
+- **Llevar la cuenta del botón activo en otra señal.** Ya existe `query`; una
+  segunda señal puede quedar desincronizada.
+- **La clave del caché.** Pulsar «Europe» guarda sus países en el caché del
+  Módulo C16 bajo `europe`; si después buscas «europe» por nombre, se muestra
+  esa misma lista. Es el mismo defecto que ya se describió allí: la clave
+  debería incluir la propiedad. Con los botones es mucho más fácil caer en él.
+
+### Resumen
+
+- Una lista cerrada de opciones se convierte en botones con `@for`.
+- Un tipo de unión (`Region`) más un arreglo tipado evitan las erratas.
+- Los botones llaman al mismo `handleSearch` que el cuadro de texto: la lógica
+  de búsqueda no cambia.
+- `[class.x]="query() === valor"` marca el botón activo sin estado extra.
+- Un nombre de clase que no existe no da error: revisa que sea de tu librería.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué un tipo de unión en vez de `string[]` para las regiones?
+
+**Respuesta:**
+
+Porque `string` acepta cualquier texto y el compilador no puede avisar de una
+errata. Con `'Africa' | 'Americas' | ...`, sólo las seis palabras válidas
+compilan. Además, si más adelante una función recibe un `Region`, el editor
+autocompleta las opciones.
+
+#### 2. ¿Por qué la plantilla necesita `regions = regions` si ya importaste la constante?
+
+**Respuesta:**
+
+Las plantillas de Angular sólo ven los miembros de la clase del componente, no
+las variables del módulo. Un `import` está en el archivo, no en la clase. Hay
+que asignarlo a un campo (o exponerlo con un `computed`) para que el HTML lo
+alcance.
+
+#### 3. ¿Para qué sirve `track` en `@for` y por qué es obligatorio?
+
+**Respuesta:**
+
+Le dice a Angular cómo identificar cada elemento entre una actualización y
+otra. Si la lista cambia, Angular reutiliza los elementos del DOM que siguen
+existiendo y sólo crea o borra los que cambiaron. Es obligatorio para que
+nadie olvide pensarlo: un `track` malo (por ejemplo el objeto entero cuando se
+crean copias nuevas) obliga a recrear todo el HTML en cada cambio.
+
+#### 4. ¿Cómo marcas el botón activo sin guardar una señal nueva?
+
+**Respuesta:**
+
+Comparando contra el estado que ya existe.
+`[class.btn-accent]="regionSearch.query() === region"` se recalcula cada vez
+que cambia `query`, porque lee la señal. Una segunda señal («región
+seleccionada») duplicaría lo que `query` ya sabe y podría quedar
+desincronizada.
+
+#### 5. ¿Qué ventaja tuvo haber hecho la búsqueda genérica antes?
+
+**Respuesta:**
+
+Que esta pantalla casi no necesita código nuevo: sólo datos (la lista de
+regiones) y una plantilla. `createCountrySearch` ya manejaba carga, error, caché
+y consulta vacía. Cuando una función reutilizable se usa por tercera vez sin
+cambios, la abstracción ya se pagó sola.
+
+<!-- /study-guide:section:country-c17-botones-region -->
