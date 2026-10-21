@@ -33,7 +33,7 @@ curso.
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
-| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource` y pantalla de detalle (C1 a C14) |
+| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real y caché (C1 a C16) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
@@ -100,6 +100,8 @@ angular-ufh/
                                 Módulo C12: pedir los datos con resource
                                 Módulo C13: una búsqueda genérica con rxResource
                                 Módulo C14: una pantalla de detalle con parámetros de ruta
+                                Módulo C15: buscar mientras se escribe, con effect y un retardo
+                                Módulo C16: un caché en el servicio con Map
 ```
 
 ## Ruta recomendada
@@ -171,6 +173,8 @@ angular-ufh/
 | C12   | Pedir los datos con `resource`  | Reemplazar `subscribe` y tres señales por `params`, `loader` y `value()` |
 | C13   | Búsqueda genérica con `rxResource` | Reutilizar una búsqueda en varias pantallas y elegir entre `resource` y `rxResource` |
 | C14   | Pantalla de detalle             | Leer un parámetro de ruta con `input()` y tratar la lista vacía como error |
+| C15   | Buscar mientras se escribe      | Retrasar la búsqueda con `effect`, `setTimeout` y `onCleanup` |
+| C16   | Caché con `Map`                 | Guardar respuestas en el servicio y no repetir peticiones |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 

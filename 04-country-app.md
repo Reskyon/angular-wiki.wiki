@@ -15,7 +15,8 @@ mientras lees: cada módulo describe algo que se puede ver ahí.
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre el armazón de la aplicación, los componentes de búsqueda y lista, la
 clave de la API detrás de un proxy, el servicio que pide los datos, `resource` y
-una búsqueda genérica con `rxResource` y la pantalla de detalle.
+una búsqueda genérica con `rxResource`, la pantalla de detalle, la búsqueda
+mientras se escribe y un caché en el servicio.
 
 **Qué vas a aprender:**
 
@@ -49,6 +50,11 @@ una búsqueda genérica con `rxResource` y la pantalla de detalle.
 - **Una pantalla de detalle.** Recibir el código del país desde la URL con
   `input()`, pedirlo con `rxResource` y mostrarlo con daisyUI
   ([Módulo C14](#módulo-c14-una-pantalla-de-detalle-con-parámetros-de-ruta)).
+- **Menos peticiones.** Buscar mientras se escribe, con un `effect` que espera
+  a que dejes de teclear
+  ([Módulo C15](#módulo-c15-buscar-mientras-se-escribe-con-effect-y-un-retardo)),
+  y un caché con `Map` en el servicio para no repetir consultas
+  ([Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -2070,6 +2076,8 @@ Cómo funciona la búsqueda:
    (una *variable de referencia*): así se lee su valor con `capitalInput.value`.
 2. Hay **dos maneras de buscar** y las dos llaman al mismo método: pulsar
    **Enter** en la caja (`(keyup.enter)`) o hacer clic en el botón (`(click)`).
+   Más adelante se suma una tercera: buscar mientras se escribe
+   ([Módulo C15](#módulo-c15-buscar-mientras-se-escribe-con-effect-y-un-retardo)).
 3. `handleSearch` recorta los espacios de los lados con `trim()` y **emite** el valor
    limpio. Así quien lo reciba nunca tiene que limpiarlo.
 4. El texto de ayuda (`placeholder`) se arma con el criterio que llega por
@@ -2420,7 +2428,12 @@ cabecera de trazabilidad, registrar errores). Para la clave hace falta el proxy.
 4. Poner una URL relativa en el entorno.
 5. **Reiniciar** `ng serve`.
 6. Probar con una clave inventada: debe dar 401.
-7. Para producción, repetir lo mismo en el servidor (en la Parte 3, Nginx).
+7. Para producción, repetir lo mismo en el servidor. En Nginx es un bloque
+   `location ^~ /api/countries` con `rewrite`, `proxy_pass` y
+   `proxy_set_header Authorization "Bearer ${REST_COUNTRIES_API_KEY}"`. La
+   imagen de Nginx rellena esa variable al arrancar, así que en Coolify va como
+   variable de ejecución, **sin** *Available at Buildtime*. Es la misma receta
+   de la Parte 3 ([Módulo G15](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
 
 ### Errores comunes
 
@@ -2429,8 +2442,9 @@ cabecera de trazabilidad, registrar errores). Para la clave hace falta el proxy.
   de agregar `proxyConfig`. Solución: reiniciarlo.
 - **Poner la clave en `environment.ts`.** Queda dentro del JavaScript publicado.
 - **Esperar que el proxy funcione en producción.** `proxy.conf.mjs` sólo lo usa
-  `ng serve`. Al publicar, otro componente tiene que hacer ese trabajo; en
-  `04-country-app` todavía falta.
+  `ng serve`. Al publicar, otro componente tiene que hacer ese trabajo: en
+  `04-country-app` es Nginx (`nginx.conf.template`). Sin él, la aplicación
+  publicada recibe el `index.html` en lugar de los datos.
 
 ### Resumen
 
@@ -3070,9 +3084,9 @@ es `providedIn: 'root'`: hay **una sola copia** para toda la aplicación.
 
 Por eso el servicio **no guarda estado**: devuelve un `Observable`. El estado
 (consulta, carga, error, resultados) lo tiene cada pantalla, dentro de su
-propia llamada a `createCountrySearch`. Si más adelante quieres un caché,
-guárdalo en el servicio como un `Map` por clave (`propiedad + consulta`), no
-como una única señal de resultados.
+propia llamada a `createCountrySearch`. Un caché es otra cosa: un `Map`
+privado que ninguna pantalla lee y que sólo evita repetir peticiones. Ese sí va
+en el servicio ([Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map)).
 
 ### ¿Genérico o una función por pantalla?
 
@@ -3115,7 +3129,8 @@ equivocada.
 - `rxResource` recibe el `Observable` del servicio con `stream` y cancela la
   petición anterior.
 - La lectura segura de `value()` vive en un `computed()`, no en la plantilla.
-- El servicio no guarda estado; cada pantalla tiene el suyo.
+- El servicio no guarda estado reactivo; cada pantalla tiene el suyo. Un caché
+  interno es distinto (Módulo C16).
 - `resource`, `rxResource` y `httpResource` muestran que Angular admite varios
   estilos asíncronos y los lleva a las mismas señales.
 
@@ -3461,3 +3476,402 @@ aborta toda la plantilla, incluido el mensaje de error. `hasValue()` indica que
 hay un valor que se puede leer sin riesgo.
 
 <!-- /study-guide:section:country-c14-detalle -->
+
+---
+
+<!-- study-guide:section:country-c15-busqueda-tiempo-real -->
+
+## Módulo C15: Buscar mientras se escribe, con `effect` y un retardo
+
+### El problema que resuelve
+
+Hasta ahora la búsqueda se lanzaba con Enter o con el botón. Lo que esperas de
+un buscador moderno es que **busque mientras escribes**. Pero no sirve pedir a
+la API con cada tecla: al escribir «madrid» saldrían seis peticiones, cinco de
+ellas inútiles. Hace falta **esperar a que dejes de escribir** un momento y
+buscar una sola vez. A esa espera se le llama *debounce* («rebote»): la
+petición se retrasa, y si llega otra tecla antes de tiempo, se cancela la
+espera y vuelve a empezar.
+
+En este proyecto se resuelve con herramientas de Angular, sin RxJS: una señal
+con el texto, un `effect` que reacciona a esa señal y un `setTimeout` que se
+cancela cuando llega una tecla nueva.
+
+### Paso 1: una señal con lo que hay en la caja
+
+```ts
+// components/search/search.component.ts
+import { Component, effect, input, output, signal } from '@angular/core'
+import { CLEAN_UP_TIMEOUT } from '../../constants/country.constants'
+
+export class SearchComponent {
+  searchCriteria = input.required<string>()
+  debounceTime = input<number>(CLEAN_UP_TIMEOUT)
+  inputValue = signal<string>('')
+  searchValue = output<string>()
+
+  handleSearch(value: string) {
+    this.searchValue.emit(value.trim())
+  }
+
+  handleInput(value: string) {
+    this.inputValue.set(value.trim())
+  }
+}
+```
+
+```html
+<!-- components/search/search.component.html -->
+<input
+  type="text"
+  #capitalInput
+  (keyup.enter)="handleSearch(capitalInput.value)"
+  (keyup)="handleInput(capitalInput.value)"
+/>
+```
+
+Dos cosas nuevas:
+
+- **`(keyup)`** se dispara con cada tecla y guarda el texto en la señal
+  `inputValue`. Enter y el botón siguen llamando a `handleSearch` como antes
+  ([Módulo C9](#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan)).
+- **`debounceTime`** es un `input()` con valor por defecto: la constante
+  `CLEAN_UP_TIMEOUT` (500 ms). Cada pantalla puede cambiarlo; la de países pasa
+  `[debounceTime]="1000"`.
+
+### Paso 2: un `effect` que espera y se cancela
+
+```ts
+debounceEffect = effect((onCleanup) => {
+  const value = this.inputValue()
+  if (!value) {
+    return
+  }
+  const timeout = setTimeout(() => {
+    this.searchValue.emit(value)
+  }, this.debounceTime())
+
+  onCleanup(() => clearTimeout(timeout))
+})
+```
+
+Un `effect` es una función que Angular **vuelve a ejecutar cada vez que cambia
+una señal que leyó dentro**. Aquí lee `inputValue()` y `debounceTime()`, así
+que corre con cada tecla. Lo que hace en cada vuelta:
+
+1. Lee el texto. Si está vacío, no programa nada y sale.
+2. Programa un `setTimeout`: dentro de 500 ms, emite el texto al padre.
+3. Registra con `onCleanup` qué hacer **antes de la próxima vuelta** o cuando
+   el componente se destruya: cancelar ese `setTimeout`.
+
+El paso 3 es el truco. Si escribes «m», se programa una búsqueda de «m». Si
+antes de 500 ms escribes «a», el efecto vuelve a correr: primero ejecuta la
+limpieza (cancela la búsqueda de «m») y luego programa la de «ma». Al final
+sólo se emite el texto que quedó quieto medio segundo.
+
+```text
+tecla:    m      a      d      r      i      d        (quieto)
+          |      |      |      |      |      |            |
+efecto:  [m]  x [ma] x [mad] x [madr] x [madri] x [madrid] --500 ms--> emit('madrid')
+```
+
+Cada `x` es un `clearTimeout` hecho por `onCleanup`. Sólo el último temporizador
+llega a cumplirse.
+
+### Paso 3: Enter y el retardo conviven
+
+Si escribes «madrid» y pulsas Enter antes de los 500 ms, pasan dos cosas: Enter
+emite «madrid» ya mismo, y el `setTimeout` pendiente emite «madrid» otra vez
+cuando se cumple. ¿Dos peticiones? No. El padre guarda el texto en la señal
+`query` de `createCountrySearch`
+([Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource)), y una señal
+que recibe **el mismo valor** no avisa a nadie: `rxResource` no ve cambio y no
+pide nada. Y desde el
+[Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map), aunque pidiera, el
+servicio ya la tendría guardada.
+
+Otro detalle: borrar todo el texto **no busca nada** (el efecto sale al ver el
+texto vacío), así que la lista anterior se queda en pantalla. Es una decisión;
+si prefieres vaciar la lista, emite el texto vacío y deja que `handleSearch`
+del padre muestre su mensaje de consulta vacía.
+
+### Por qué un `effect` y no `debounceTime` de RxJS
+
+La forma clásica en Angular era RxJS: `fromEvent(input, 'keyup')`,
+`debounceTime(500)`, `distinctUntilChanged()` y una suscripción que hay que
+cerrar. Funciona igual de bien. La versión con señales tiene dos ventajas para
+un componente pequeño: no hay suscripción que olvidar cerrar (Angular destruye
+el efecto con el componente, y `onCleanup` cancela el temporizador) y el
+retardo es un `input()` normal, configurable desde la plantilla. Si la lógica
+creciera (cancelar peticiones, combinar varias fuentes), RxJS vuelve a ser la
+herramienta adecuada.
+
+### Instructivo: añadir un retardo a una caja de búsqueda
+
+1. Una señal con el texto, actualizada desde `(keyup)`.
+2. Un `effect` que lee la señal, programa un `setTimeout` y lo cancela en
+   `onCleanup`.
+3. El tiempo como `input()` con valor por defecto en una constante.
+4. Comprobar en la pestaña *Network* del navegador que al escribir una palabra
+   entera sale **una** petición, no una por letra.
+
+### Errores comunes
+
+- **Olvidar `onCleanup`.** Cada tecla programa una búsqueda y ninguna se
+  cancela: salen tantas peticiones como letras, sólo que retrasadas.
+- **Declarar el `effect` dentro de un método.** `effect()` necesita un contexto
+  de inyección: va en un campo de la clase o en el constructor.
+- **Leer la señal después del `setTimeout`.** Si el efecto no lee `inputValue()`
+  en su cuerpo, Angular no sabe que depende de ella y no lo vuelve a ejecutar.
+- **Un retardo demasiado largo.** Un segundo ya se siente lento. Entre 300 y
+  500 ms es lo habitual.
+
+### Resumen
+
+- `(keyup)` guarda el texto en una señal; Enter y el botón siguen igual.
+- Un `effect` corre con cada cambio de la señal, programa un `setTimeout` y lo
+  cancela en `onCleanup` si llega otra tecla.
+- Sólo se emite el texto que se quedó quieto el tiempo configurado.
+- Emitir el mismo valor dos veces no repite la petición: la señal `query` no
+  cambia.
+- El retardo es un `input()` con valor por defecto en una constante.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué es *debounce* y por qué hace falta en un buscador?
+
+**Respuesta:**
+
+Es esperar a que el usuario deje de escribir un momento antes de actuar. Sin
+él, cada tecla lanza una petición: la mayoría se descartan y aun así cargan al
+servidor y pueden llegar desordenadas. Con un retardo de 300 a 500 ms, una
+palabra entera cuesta una sola petición.
+
+#### 2. ¿Para qué sirve `onCleanup` en un `effect`?
+
+**Respuesta:**
+
+Para deshacer lo que el efecto dejó pendiente antes de que vuelva a correr o
+cuando el componente se destruye: cancelar un temporizador, cerrar una
+suscripción, abortar una petición. Aquí cancela el `setTimeout` de la tecla
+anterior; sin eso, el retardo no cancelaría nada y saldría una petición por
+letra.
+
+#### 3. Si Enter y el temporizador emiten el mismo texto, ¿por qué no se hacen dos peticiones?
+
+**Respuesta:**
+
+Porque el texto llega a una señal (`query`) y las señales comparan el valor
+nuevo con el anterior: si es igual, no notifican. `rxResource` depende de esa
+señal, no ve ningún cambio y no vuelve a pedir. Y si el valor sí cambiara, el
+caché del servicio evitaría la segunda petición de todos modos.
+
+#### 4. ¿Cuándo preferirías `debounceTime` de RxJS a un `effect` con `setTimeout`?
+
+**Respuesta:**
+
+Cuando la lógica del flujo crece: combinar varias fuentes, cancelar la petición
+en curso con `switchMap`, descartar repetidos con `distinctUntilChanged`. RxJS
+expresa eso en una cadena corta. Para «espera medio segundo y emite», el efecto
+es más simple y no deja suscripciones abiertas.
+
+<!-- /study-guide:section:country-c15-busqueda-tiempo-real -->
+
+---
+
+<!-- study-guide:section:country-c16-cache-map -->
+
+## Módulo C16: Un caché en el servicio con `Map`
+
+### El problema que resuelve
+
+Buscas «madrid», vas a otra pantalla, vuelves y buscas «madrid» otra vez. La
+respuesta es la misma, pero la aplicación la pide de nuevo. Con el buscador en
+tiempo real del Módulo C15 pasa más aún: escribir, borrar y volver a escribir
+repite consultas idénticas. Un **caché** (*cache*) guarda cada respuesta junto
+a la consulta que la produjo; la segunda vez, la devuelve sin ir a la API.
+
+### Paso 1: un `Map` por tipo de búsqueda
+
+```ts
+// services/country.service.ts
+export class CountryService {
+  private http = inject(HttpClient)
+  private apiUrl = environment.restCountriesUrl
+  private queryCapitalCache: Map<string, Country[]> = new Map<string, Country[]>()
+  private queryCountryCache: Map<string, Country[]> = new Map<string, Country[]>()
+```
+
+Un `Map` es un diccionario: a cada **clave** le corresponde un **valor**. Aquí
+la clave es el texto buscado y el valor, la lista de países que devolvió la
+API. Hay uno para la búsqueda por capital y otro para `searchByRequest` (nombre,
+región y código). La comparación con `Set` y con un objeto normal está en la
+Parte 1
+([Tipos de datos](01-typescript-intro#tipos-de-datos-de-los-primitivos-a-tuplas-y-enums)).
+
+### Paso 2: mirar antes de pedir, guardar después de recibir
+
+```ts
+searchByCapital(query: string): Observable<Country[]> {
+  query = query.trim().toLocaleLowerCase()
+  const url = `${this.apiUrl}?${PROPERTY_CAPITAL}=${query}`
+
+  if (this.queryCapitalCache.has(query)) {
+    return of(this.queryCapitalCache.get(query) ?? [])
+  }
+
+  console.log('Caching query result for:', query)
+  return this.http.get<RESTCountryResponse>(url).pipe(
+    map((response) => CountryMapper.mapToCountry(response.data.objects)),
+    tap((countries) => this.queryCapitalCache.set(query, countries)),
+    catchError((err: HttpErrorResponse) => {
+      const message = err.error?.errors?.[0]?.message ?? err.message
+      return throwError(() => new Error(message))
+    }),
+  )
+}
+```
+
+`searchByRequest` hace exactamente lo mismo con `queryCountryCache`. El flujo:
+
+```text
+searchByCapital('Madrid')
+   |
+   +-- normalizar: 'madrid'
+   |
+   +-- ¿está en el Map? -- sí --> of(lista guardada)      (sin petición)
+   |
+   +-- no --> http.get(url)
+               +-- map: respuesta -> Country[]
+               +-- tap: Map.set('madrid', Country[])      (guardar)
+               +-- catchError: Error con mensaje          (no se guarda)
+```
+
+Tres decisiones que conviene entender:
+
+- **Normalizar antes de buscar en el `Map`.** `trim()` y minúsculas hacen que
+  «Madrid», «madrid » y «MADRID» sean la misma clave. Sin eso, el caché
+  guardaría tres copias.
+- **`of(...)` para que el contrato no cambie.** El método promete un
+  `Observable<Country[]>`. Quien lo llama (`rxResource`, `subscribe`) no sabe
+  ni necesita saber si la lista vino de la red o del `Map`. `of` envuelve el
+  valor en un `Observable` que lo emite y se completa.
+- **`tap` guarda, `catchError` no.** `tap` corre sólo cuando la petición tuvo
+  éxito, así que los errores (404, red caída) no se guardan y la próxima vez se
+  vuelven a intentar. Es lo que quieres: un error de hoy no tiene por qué
+  repetirse mañana.
+
+### Paso 3: comprobar que funciona
+
+Abre la pestaña *Network* del navegador y busca «madrid» dos veces. La primera
+muestra la petición a `/api/countries` y la consola imprime
+`Caching query result for: madrid` (es una traza de desarrollo; quítala cuando
+ya no la necesites). La segunda no muestra petición ni traza: la lista salió
+del `Map`.
+
+Un matiz: en las pantallas que usan `createCountrySearch`, la lista cacheada
+también tarda 300 ms en aparecer, porque el `delay(300)` del Módulo C13 está
+después del servicio. Si molesta, se mueve dentro del servicio, sólo en el
+camino de la red.
+
+### Dónde vive el caché y cuánto dura
+
+El `Map` es un campo de un servicio `providedIn: 'root'`: **una sola copia**
+para toda la aplicación, compartida por todas las pantallas. Vive en memoria
+mientras la pestaña esté abierta; al recargar, empieza vacío. No va a
+`localStorage`: un `Map` no se serializa con `JSON.stringify` y, sobre todo,
+los datos son de la API, no del usuario. Lo que sí tiene sentido guardar entre
+recargas es la última consulta, para repetirla al volver.
+
+Esto no contradice el Módulo C13 («el servicio no guarda estado»). Lo que el
+servicio no debe tener es **estado reactivo** que las pantallas lean (una señal
+con «los resultados»): se pisarían entre sí. El caché es un detalle interno:
+ninguna pantalla lo lee, sólo acelera la respuesta.
+
+### Instructivo: añadir un caché a un método de servicio
+
+1. Un `Map<string, T>` privado por cada tipo de consulta.
+2. Normalizar la clave (`trim`, minúsculas).
+3. Antes de pedir: si `cache.has(key)`, devolver `of(cache.get(key) ?? [])`.
+4. En el `pipe`, después del `map`: `tap((value) => cache.set(key, value))`.
+5. Verificar en *Network* que la segunda consulta no hace petición.
+
+### Errores comunes
+
+- **Una clave que no distingue el tipo de búsqueda.** `searchByRequest` busca
+  por nombre, región y código, pero `queryCountryCache` usa sólo el texto como
+  clave. Buscar la región «europe» guarda sus países bajo `europe`; buscar
+  después «europe» por nombre encuentra esa clave y muestra la misma lista, en
+  vez de «no hay países». La clave debería incluir la propiedad:
+  `${searchBy}:${query}`. Queda pendiente en el repositorio.
+- **Guardar también los errores.** Si el `set` fuera antes del `catchError` o
+  dentro de él, un fallo de red quedaría cacheado para siempre.
+- **Olvidar normalizar.** «Madrid» y «madrid» como dos entradas distintas.
+- **Guardar el caché en una señal y mutarlo.** `cache().set(...)` no cambia la
+  referencia y nadie se entera. Aquí no hace falta señal: es un `Map` privado.
+- **No tener forma de vaciarlo.** Para datos que cambian, hace falta una fecha
+  de guardado y un límite de edad, o un `clear()` al salir de sesión. Los
+  países cambian poco, por eso aquí no hay caducidad.
+
+### Resumen
+
+- Un `Map<string, Country[]>` privado por tipo de búsqueda, en el servicio.
+- Clave normalizada; `has` y `get` antes de pedir; `tap` guarda después de
+  recibir; los errores no se guardan.
+- `of(lista)` devuelve lo cacheado con el mismo contrato `Observable`.
+- Vive en memoria, una copia para toda la aplicación; se pierde al recargar.
+- Es un detalle interno del servicio, no estado reactivo compartido.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué un `Map` y no un objeto `{}` para el caché?
+
+**Respuesta:**
+
+Las dos cosas funcionan para claves de texto. El `Map` tiene `has`, `get`,
+`set`, `delete`, `clear` y `size` sin trucos, acepta claves de cualquier tipo,
+mantiene el orden de inserción y no hereda propiedades de `Object.prototype`
+(con un objeto, `cache['constructor']` existe aunque nunca lo guardaras). Y
+`get` devuelve `T | undefined`, que obliga a tratar el caso de clave ausente.
+
+#### 2. ¿Dónde pones el caché: en el componente, en el servicio o en un interceptor?
+
+**Respuesta:**
+
+En el servicio cuando el caché es de **datos de dominio** y varios componentes
+se benefician: una sola copia, cerca de quien hace la petición. En el
+componente sólo si el dato es de esa pantalla y nadie más lo usa. En un
+interceptor HTTP cuando quieres cachear **cualquier GET** por URL sin tocar
+los servicios; es más genérico, pero más opaco y difícil de invalidar por
+concepto.
+
+#### 3. ¿Qué pasa si la API responde con error? ¿Se guarda?
+
+**Respuesta:**
+
+No. `tap` sólo corre con una respuesta correcta; si la petición falla, el flujo
+salta a `catchError` sin pasar por `tap`, así que el `Map` no se toca y la
+siguiente consulta vuelve a intentar. Cachear errores haría que un fallo
+pasajero de red pareciera permanente.
+
+#### 4. ¿Cómo invalidarías este caché?
+
+**Respuesta:**
+
+Depende de por qué caduca. Por tiempo: guardar junto al valor la hora en que se
+obtuvo y, al leer, descartar si pasó un límite. Por acción: `clear()` al cerrar
+sesión o cuando el usuario edita algo que afecta a esos datos. Por memoria:
+limitar el número de entradas y borrar la más antigua, que con un `Map` es la
+primera clave, porque mantiene el orden de inserción.
+
+#### 5. Este caché devuelve la lista con `of(...)`. ¿Qué cambia para quien llama?
+
+**Respuesta:**
+
+Nada, y esa es la gracia. El método sigue devolviendo un `Observable<Country[]>`;
+`of` emite el valor guardado y se completa. `rxResource` o `subscribe` reciben
+lo mismo que recibirían de `HttpClient`. La única diferencia observable es que
+llega de forma síncrona, sin pasar por la red.
+
+<!-- /study-guide:section:country-c16-cache-map -->
+
