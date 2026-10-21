@@ -23,7 +23,7 @@ instalarlo y correrlo está en el `README.md` del proyecto.
   ([Módulo 1](#módulo-1-tipos-básicos-literales-y-uniones)), arrays e
   interfaces ([Módulo 2](#módulo-2-arrays-tipados-e-interfaces)), interfaces
   anidadas ([Módulo 4](#módulo-4-interfaces-anidadas-tarea)) y el repaso de
-  primitivos, tuplas y enums
+  primitivos, tuplas, enums, `Map` y `Set`
   ([Tipos de datos](#tipos-de-datos-de-los-primitivos-a-tuplas-y-enums)).
 - **Escribir funciones.** Parámetros y retornos
   ([Módulo 3](#módulo-3-funciones-y-parámetros)), desestructuración
@@ -2420,6 +2420,82 @@ const tags = new Set<string>(['new', 'sale'])                     // valores sin
 `Record` es un objeto común con tipo; `Map` y `Set` son clases de JavaScript.
 Ver la pregunta 5 sobre una trampa de `Record`.
 
+#### `Map` vs `Set`, de un vistazo
+
+Tabla tomada del gist
+[gist.github.com/Klerith/aa4fa691df78588203d4223e747e7925](https://gist.github.com/Klerith/aa4fa691df78588203d4223e747e7925)
+(«JavaScript Maps vs Sets», de Fernando Herrera). Referencias en MDN:
+[Map](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map)
+y [Set](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set).
+
+| Característica             | `Map`                        | `Set`                 |
+| -------------------------- | ---------------------------- | --------------------- |
+| **Almacena**               | Pares clave-valor            | Valores únicos        |
+| **Claves permitidas**      | Cualquier tipo de dato       | No aplica             |
+| **Valores duplicados**     | Permitidos (por clave única) | No permitidos         |
+| **Acceso por clave/valor** | `.get(key)`                  | `.has(value)`         |
+| **Orden**                  | Mantiene el orden            | Mantiene el orden     |
+| **Uso común**              | Asociaciones clave-valor     | Listas sin duplicados |
+
+Los dos mantienen el orden de inserción y los dos exponen `size`, `has`,
+`delete`, `clear` y `forEach`. La diferencia es qué guardan: `Map` responde
+«¿qué valor tiene esta clave?» y `Set` responde «¿está este valor?».
+
+#### Cuándo conviene cada uno en un proyecto Angular
+
+**`Map`: cuando buscas por clave.**
+
+- **Caché en un servicio.** La clave es lo que pidió el usuario y el valor, la
+  respuesta ya recibida. Antes de llamar a la API se mira el `Map`; si ya está,
+  se devuelve sin petición. Es el caso típico de un buscador como el de
+  `04-country-app`: `Map<string, Country[]>` con la query como clave.
+- **Buscar por `id` sin recorrer el array.** `countries.find(c => c.id === id)`
+  recorre toda la lista cada vez; `byId.get(id)` va directo. Compensa cuando la
+  lista es grande o se consulta muchas veces (una tabla que resuelve el nombre
+  de cada fila a partir de su `id`, por ejemplo).
+- **Claves que no son texto.** Un objeto normal convierte toda clave a `string`
+  (`obj[1]` y `obj['1']` son la misma). Un `Map` acepta números, objetos o
+  `symbol` como clave sin convertirlos.
+- **Consultar sin sorpresas.** `map.get(clave)` devuelve `V | undefined`, así
+  que TypeScript te obliga a revisar. Con `Record` el acceso a una clave que
+  no existe compila como si existiera (pregunta 5).
+
+**`Set`: cuando sólo importa si algo está o no.**
+
+- **Selección múltiple.** Los `id` marcados en una lista con casillas:
+  `selected.has(id)` para pintar la casilla, `add` y `delete` al hacer clic.
+  No hay duplicados ni hay que buscar en un array para quitar uno.
+- **Quitar repetidos.** `[...new Set(regions)]` deja cada región una vez. Es
+  la forma corta de construir las opciones de un `<select>` a partir de los
+  datos.
+- **Listas de permitidos.** Roles, etiquetas, extensiones de archivo válidas:
+  `ALLOWED.has(value)` se lee mejor que `ALLOWED.includes(value)` y no
+  recorre nada.
+
+**Cuándo seguir con un objeto o un array.** Si las claves son fijas y
+conocidas (`{ total, tax }`), un objeto tipado con una interfaz es más claro
+y se desestructura. Si los datos son una lista que se pinta en pantalla, un
+array: `@for` y los pipes están pensados para él. `Map` y `Set` son
+estructuras de trabajo del servicio o del componente, no el formato en que se
+reciben ni se muestran los datos.
+
+**Tres cuidados en Angular.**
+
+- **Dentro de un signal, no los mutes.** `signal(new Map())` guarda la
+  referencia; `map.set(...)` no cambia esa referencia y el signal no avisa a
+  nadie. Para que la vista reaccione hay que crear uno nuevo:
+  `selected.update(s => new Set(s).add(id))`. Lo mismo con `Map`.
+- **No van a `localStorage` tal cual.** `JSON.stringify(new Map())` da `{}` y
+  `JSON.stringify(new Set())` da `[]`, sin el contenido. Hay que pasar por
+  `Array.from(map.entries())` o `[...set]` al guardar y reconstruirlos al leer.
+  Por eso un caché en `Map` vive en memoria y se pierde al recargar, y es lo
+  esperado.
+- **En la plantilla, recórrelos como iterables.** `@for (entry of map; track
+  entry[0])` funciona porque `Map` es iterable y cada vuelta da `[clave,
+  valor]`. Con un `Set`, `@for (value of set; track value)`. La vía clásica
+  para un `Map` es el pipe `keyvalue`, pero ordena por clave y pierde el orden
+  de inserción.
+
 ### Errores comunes
 
 - Usar `String` o `Number` (mayúscula) como tipos.
@@ -2427,13 +2503,18 @@ Ver la pregunta 5 sobre una trampa de `Record`.
 - Confiar en que `[number, number]` impide `push`: hace falta `readonly`.
 - Recorrer un enum numérico con `Object.keys` o `Object.values` y obtener el
   doble de elementos.
+- Mutar un `Map` o un `Set` guardado en un signal (`map.set(...)`) y esperar
+  que la vista se actualice: hay que crear uno nuevo con `update`.
+- Guardar un `Map` en `localStorage` con `JSON.stringify` y recuperar `{}`.
 
 ### Resumen
 
 Los primitivos son siete. Una tupla es un array de largo fijo con un tipo por
 posición; márcala `readonly` si no debe cambiar. Un `enum` genera código real,
 con mapeo inverso si es numérico; para conjuntos de textos, una unión de
-literales suele ser más simple.
+literales suele ser más simple. `Map` sirve para buscar por clave (un caché,
+un índice por `id`) y `Set` para saber si algo está (selección, lista de
+permitidos); dentro de un signal se reemplazan, no se mutan.
 
 ### Preguntas de entrevista (senior)
 
@@ -2503,6 +2584,24 @@ ayuda en el editor.
 - Usar un `Map` y `map.get('laptop')`, que ya devuelve `number | undefined`.
 - Si las claves son conocidas, usar una unión:
   `Record<'phone' | 'tablet', number>`.
+
+#### 6. Un servicio guarda las respuestas de la API en `cache = signal(new Map<string, Country[]>())` y hace `this.cache().set(query, countries)`. ¿Por qué el componente no se entera?
+
+**Respuesta:**
+
+Porque el signal compara por referencia. `cache()` devuelve el mismo `Map` de
+siempre, `set` lo modifica por dentro y la referencia no cambia, así que para
+el signal no pasó nada y no avisa a los `computed` ni a la plantilla. Dos
+salidas:
+
+- Reemplazar en vez de mutar: `cache.update(m => new Map(m).set(query, countries))`.
+  Crea una referencia nueva y el signal propaga el cambio.
+- Si el caché no se pinta en pantalla, no necesita ser un signal: un `Map`
+  privado del servicio alcanza, y lo que sí es reactivo es el resultado de la
+  búsqueda. Es el caso más común: el caché es un detalle interno.
+
+La misma regla vale para `Set` y para arrays: `push` tampoco cambia la
+referencia.
 
 <!-- /study-guide:section:complex-data-types -->
 
