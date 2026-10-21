@@ -14,7 +14,8 @@ mientras lees: cada módulo describe algo que se puede ver ahí.
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre el armazón de la aplicación, los componentes de búsqueda y lista, la
-clave de la API detrás de un proxy, el servicio que pide los datos y `resource`.
+clave de la API detrás de un proxy, el servicio que pide los datos, `resource` y
+una búsqueda genérica con `rxResource` y la pantalla de detalle.
 
 **Qué vas a aprender:**
 
@@ -42,6 +43,12 @@ clave de la API detrás de un proxy, el servicio que pide los datos y `resource`
   ([Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error)), y la
   misma pantalla con la API `resource`
   ([Módulo C12](#módulo-c12-pedir-los-datos-con-resource)).
+- **Una búsqueda que sirve para varias pantallas.** Una función reutilizable
+  con `rxResource`, y por qué Angular admite varios estilos asíncronos
+  ([Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource)).
+- **Una pantalla de detalle.** Recibir el código del país desde la URL con
+  `input()`, pedirlo con `rxResource` y mostrarlo con daisyUI
+  ([Módulo C14](#módulo-c14-una-pantalla-de-detalle-con-parámetros-de-ruta)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -2895,4 +2902,562 @@ En el manejador de la pantalla, no en el recurso. Con la consulta vacía el
 recurso está inactivo y no ejecuta nada, así que no puede fallar. Es una
 validación del formulario y se guarda en su propia señal.
 
+Esta pantalla repite su `resource` en cada búsqueda. El
+[Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource) lo saca a una
+función reutilizable y cambia `resource` por `rxResource`.
+
 <!-- /study-guide:section:country-c12-resource -->
+
+<!-- study-guide:section:country-c13-busqueda-generica -->
+
+## Módulo C13: Una búsqueda genérica con `rxResource`
+
+En el [Módulo C12](#módulo-c12-pedir-los-datos-con-resource) la pantalla
+«por capital» pidió sus datos con `resource`. Este módulo hace dos cosas: saca
+ese código a **una función que sirve para varias pantallas** (capital, país,
+región) y cambia `resource` por `rxResource`, que encaja mejor con un servicio
+que ya devuelve un `Observable`. La documentación oficial está en
+[Async reactivity with resources](https://angular.dev/guide/signals/resource).
+
+### El problema que resuelve
+
+Con C12, cada pantalla de búsqueda repite lo mismo: la señal de la consulta, el
+`resource`, el `throw` de «no se encontraron países», la señal del campo vacío y
+la lectura segura de `value()`. Cambia una sola cosa entre pantallas: **por qué
+propiedad se busca** (capital, nombre, región).
+
+```text
+by-capital  ─┐
+by-country  ─┼─►  createCountrySearch(propiedad)  ─►  countries() / errorMessage()
+by-region   ─┘
+```
+
+### Paso 1: la función `createCountrySearch`
+
+```ts
+export function createCountrySearch(searchBy: string) {
+  const countryService = inject(CountryService)
+  const query = signal('')
+  const emptyQueryError = signal<string | undefined>(undefined)
+
+  const countryResource = rxResource({
+    params: () => query(),
+    stream: ({ params: query }) => {
+      if (!query) {
+        return of([])
+      }
+      return countryService.searchByRequest(query, searchBy).pipe(
+        tap((countries) => {
+          if (!countries || countries.length === 0) {
+            throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${query}`)
+          }
+        }),
+      )
+    },
+  })
+
+  return {
+    query,
+    emptyQueryError,
+    countries: computed(() => (countryResource.hasValue() ? countryResource.value() : [])),
+    errorMessage: computed(() => emptyQueryError() ?? countryResource.error()?.message),
+    handleSearch: (value: string) => {
+      emptyQueryError.set(value ? undefined : EMPTY_QUERY_ERROR)
+      query.set(value)
+    },
+  }
+}
+```
+
+- Es una **función normal**, no una clase ni un servicio. Cada vez que la
+  llamas crea sus propias señales, así que cada pantalla tiene su estado.
+- Usa `inject()`, que solo funciona mientras Angular construye el componente.
+  Por eso se llama al declarar el campo de la clase, no dentro de un método.
+- Devuelve solo lo que la pantalla necesita: la lista, el mensaje de error y el
+  manejador de la búsqueda.
+
+### Paso 2: usarla en el componente
+
+```ts
+export class ByCountryComponent {
+  BY_COUNTRY = hyphenatedToTitleCase(BY_COUNTRY)
+  countrySearch = createCountrySearch(PROPERTY_COUNTRY)
+}
+```
+
+```html
+<country-search [searchCriteria]="BY_COUNTRY" (searchValue)="countrySearch.handleSearch($event)" />
+
+<country-list [countries]="countrySearch.countries()" [isError]="countrySearch.errorMessage()" />
+```
+
+El componente queda sin lógica: solo dice por qué propiedad busca. La
+plantilla ya no tiene el ternario con `hasValue()`, porque eso vive en un
+`computed()` dentro de la función. Una plantilla con operaciones se lee peor y,
+si se repite en varias pantallas, es fácil que una quede distinta.
+
+### Paso 3: `rxResource` en vez de `resource`
+
+Las dos APIs hacen lo mismo hacia fuera (`value()`, `error()`, `isLoading()`).
+Cambia lo que recibe el segundo parámetro:
+
+| API          | Opción   | Devuelve        | Cuándo conviene                          |
+| ------------ | -------- | --------------- | ---------------------------------------- |
+| `resource`   | `loader` | una `Promise`   | `fetch`, `async/await`, sin RxJS         |
+| `rxResource` | `stream` | un `Observable` | ya tienes un `Observable` (`HttpClient`) |
+
+- Con `rxResource` se acaba el `firstValueFrom`: pasas el `Observable` tal cual.
+- **Cancela la petición anterior.** Si el usuario busca otra cosa mientras la
+  primera petición sigue en vuelo, `rxResource` se desuscribe y la petición
+  HTTP se cancela. Con `resource` + `firstValueFrom` la petición vieja seguía
+  viva y solo se ignoraba su resultado.
+- La opción se llama `stream`, no `loader`. Un tutorial de `resource` copiado
+  aquí falla porque `loader` no existe.
+
+Hay un detalle distinto a C12. Allí `params` devolvía `undefined` para dejar el
+recurso inactivo. En esta función `params` devuelve el texto tal cual, y cuando
+está vacío el `stream` devuelve `of([])`: una lista vacía, sin tocar la API. El
+resultado es el mismo para el usuario (no hay petición), pero el recurso queda
+con valor `[]` en lugar de inactivo.
+
+### Paso 4: `tap` y no `map` para validar
+
+```ts
+tap((countries) => {
+  if (!countries || countries.length === 0) {
+    throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${query}`)
+  }
+})
+```
+
+La validación **mira** la lista pero no la cambia. `tap` es el operador para
+eso: ejecuta algo con el valor y lo deja pasar igual. `map` serviría si además
+transformara la lista (ordenar, filtrar). Lanzar un error dentro de `tap`
+termina el flujo igual que dentro de `map`, y llega a `error()` del recurso.
+
+### Angular se está volviendo más versátil
+
+Que existan `resource` **y** `rxResource` no es duplicación: es una muestra de
+hacia dónde va Angular.
+
+- Durante años, todo lo asíncrono en Angular pasaba por RxJS. Hoy la base del
+  estado son las **señales** (*signals*), y RxJS pasa a ser una herramienta
+  que usas cuando te conviene, no una obligación.
+- `resource` es la pieza básica: representa **un valor que llega más tarde** y
+  funciona con promesas, así que sirve para `fetch`, `async/await` o cualquier
+  API del navegador, sin importar RxJS.
+- `rxResource` es el **puente**: si tu código ya habla en `Observable` (como
+  `HttpClient`), lo conectas sin convertir nada.
+- Hay también `httpResource`, pensado para una petición `GET` sencilla a partir
+  de una URL reactiva. Antes de usarlo, revisa en la documentación oficial si
+  ya no es experimental en tu versión de Angular.
+
+La idea para llevarse: Angular ya no te obliga a elegir un solo estilo
+(Observables **o** promesas). Eliges según lo que tengas en la mano, y las dos
+formas terminan en las mismas señales que lee la plantilla.
+
+### ¿Estado en el servicio o en el componente?
+
+Podría parecer buena idea guardar los resultados en una señal del servicio y
+leerlos con `computed()` en los componentes. **No conviene.** `CountryService`
+es `providedIn: 'root'`: hay **una sola copia** para toda la aplicación.
+
+- Buscar «Madrid» en capital y pasar a país mostraría esos resultados en la
+  pantalla equivocada.
+- Dos búsquedas seguidas se pisarían en la misma señal, y se pierde la
+  cancelación por petición.
+- Carga y error también tendrían que ser globales.
+
+Por eso el servicio **no guarda estado**: devuelve un `Observable`. El estado
+(consulta, carga, error, resultados) lo tiene cada pantalla, dentro de su
+propia llamada a `createCountrySearch`. Si más adelante quieres un caché,
+guárdalo en el servicio como un `Map` por clave (`propiedad + consulta`), no
+como una única señal de resultados.
+
+### ¿Genérico o una función por pantalla?
+
+Una función genérica ayuda cuando varias pantallas comparten la misma lógica y
+**solo cambia un parámetro**, como aquí. Una función propia es mejor cuando una
+pantalla tiene necesidades distintas (otro endpoint, paginación, filtros).
+
+Una regla práctica: no generalices con dos casos; hazlo cuando sean tres y sean
+de verdad iguales. Si la función empieza a llenarse de `if (searchBy === ...)`,
+ya no es genérica. Dos funciones parecidas cuestan menos que una abstracción
+equivocada.
+
+### Instructivo: añadir una pantalla de búsqueda
+
+1. Elegir la propiedad por la que se busca (una constante, como
+   `PROPERTY_REGION`).
+2. En el componente, un campo: `countrySearch = createCountrySearch(PROPERTY_X)`.
+3. En la plantilla, enlazar `(searchValue)` a `countrySearch.handleSearch($event)`.
+4. Pasar a la lista `countrySearch.countries()` y
+   `countrySearch.errorMessage()`.
+5. Si la pantalla necesita algo que la función no cubre, no añadir opciones a
+   la función: escribir un `rxResource` propio en ese componente.
+
+### Errores comunes
+
+- **Usar `loader` con `rxResource`.** La opción se llama `stream`.
+- **Llamar a `createCountrySearch` dentro de un método.** `inject()` falla fuera
+  del momento de construcción; se llama en el campo de la clase.
+- **Guardar los resultados en una señal del servicio.** Es compartida por todas
+  las pantallas y se pisan.
+- **Mantener `firstValueFrom` en un `rxResource`.** Funciona, pero pierde la
+  cancelación de la petición anterior.
+- **Generalizar demasiado pronto.** Con dos pantallas, copiar es más barato que
+  una abstracción que luego hay que deshacer.
+
+### Resumen
+
+- `createCountrySearch(propiedad)` junta consulta, recurso, error y lista en una
+  sola función reutilizable.
+- `rxResource` recibe el `Observable` del servicio con `stream` y cancela la
+  petición anterior.
+- La lectura segura de `value()` vive en un `computed()`, no en la plantilla.
+- El servicio no guarda estado; cada pantalla tiene el suyo.
+- `resource`, `rxResource` y `httpResource` muestran que Angular admite varios
+  estilos asíncronos y los lleva a las mismas señales.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cuál es la diferencia entre `resource` y `rxResource`?
+
+**Respuesta:**
+
+`resource` recibe un `loader` que devuelve una promesa; `rxResource` recibe un
+`stream` que devuelve un `Observable`. Por fuera se usan igual (`value()`,
+`error()`, `isLoading()`). `rxResource` es más cómodo con `HttpClient`, porque no
+hay que convertir el `Observable`, y cancela la petición anterior cuando cambian
+los `params`.
+
+#### 2. ¿Por qué Angular tiene `resource` basado en promesas si usa Observables?
+
+**Respuesta:**
+
+Porque Angular está haciendo RxJS opcional. Las señales son la base del estado
+y `resource` representa un valor asíncrono sin depender de RxJS, así que
+funciona con `fetch` o `async/await`. Los Observables siguen donde ya estaban
+(`HttpClient`, router, formularios), y `rxResource` conecta ambos mundos. Es una
+muestra de que el framework se vuelve más versátil.
+
+#### 3. ¿Por qué no guardar los resultados en una señal del servicio?
+
+**Respuesta:**
+
+Porque un servicio `providedIn: 'root'` es un singleton. Una sola señal de
+resultados la compartirían todas las pantallas: lo buscado en una aparecería en
+otra, y dos búsquedas seguidas se pisarían. El servicio debe devolver datos sin
+guardar estado, y cada componente mantiene el suyo.
+
+#### 4. ¿Cuándo conviene una función de búsqueda genérica y cuándo una por pantalla?
+
+**Respuesta:**
+
+Genérica cuando varias pantallas comparten la lógica y solo cambia un parámetro,
+como la propiedad de búsqueda. Una por pantalla cuando una de ellas tiene
+necesidades propias (otro endpoint, paginación). Si la función genérica empieza
+a llenarse de condiciones por pantalla, deja de ser genérica y conviene separar.
+Dos funciones parecidas cuestan menos que una abstracción equivocada.
+
+#### 5. ¿Por qué `tap` y no `map` para comprobar que la lista no está vacía?
+
+**Respuesta:**
+
+Porque la comprobación no cambia la lista, solo la revisa. `tap` sirve para
+ejecutar algo con el valor y dejarlo pasar; `map` es para transformarlo. Si
+dentro de `tap` se lanza un error, el flujo termina con error igual que con
+`map`, y el recurso lo expone en `error()`.
+
+<!-- /study-guide:section:country-c13-busqueda-generica -->
+
+<!-- study-guide:section:country-c14-detalle -->
+
+## Módulo C14: Una pantalla de detalle con parámetros de ruta
+
+La lista de países ya tiene un enlace en cada fila que lleva a
+`/country/by/ES`. Este módulo construye esa pantalla: recibe el código de la
+URL, pide **un solo país** a la API y lo muestra con componentes de daisyUI.
+Reutiliza todo lo visto antes: `rxResource`
+([Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource)), los estados
+de carga y error, y el servicio tipado
+([Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error)).
+
+### El problema que resuelve
+
+El usuario toca un país en la lista y quiere ver sus datos completos. La
+pregunta es **cómo llega ese país a la pantalla de detalle**. Hay dos caminos:
+
+```text
+A) Signal o servicio:   lista ──(guarda el país)──► detalle lee el signal
+B) La URL:              lista ──► /country/by/ES ──► detalle pide el país con el código
+```
+
+Se elige **B**. Con A, si el usuario recarga la página (F5), abre un enlace
+compartido o entra directo a `/country/by/ES`, el signal está vacío y la
+pantalla no tiene qué mostrar. Además, un servicio `providedIn: 'root'` es una
+sola copia para toda la aplicación (se explica en C13). Con B, **la URL ya
+contiene todo lo necesario**, y recarga, enlaces y el botón «atrás» funcionan
+solos.
+
+### Paso 1: la ruta con parámetro
+
+```ts
+{
+  path: 'by/:code',
+  component: SelectedCountryComponent,
+},
+```
+
+`:code` es un **parámetro de ruta**: lo que el usuario escribe en esa parte de
+la URL (`ES`, `FR`…) queda disponible con el nombre `code`. La lista ya genera
+el enlace con `[routerLink]="['/country/by', country.code]"`.
+
+### Paso 2: recibir el parámetro como `input()`
+
+```ts
+// app.config.ts
+provideRouter(routes, withComponentInputBinding()),
+```
+
+```ts
+// selected-country.component.ts
+code = input.required<string>()
+```
+
+Con `withComponentInputBinding()`, el router copia cada parámetro de la ruta al
+`input()` del componente que **tenga el mismo nombre**. Así no hace falta
+`ActivatedRoute` ni suscribirse a nada: `code()` es una señal que cambia cuando
+cambia la URL. El nombre del `input` y el del parámetro (`:code`) deben ser
+iguales.
+
+### Paso 3: pedir el país con `rxResource`
+
+```ts
+countryResource = rxResource({
+  params: () => this.code(),
+  stream: ({ params: code }) =>
+    this.countryService.searchByRequest(code, PROPERTY_CODE).pipe(
+      map(([country]) => {
+        if (!country) {
+          throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${code}`)
+        }
+        return country
+      }),
+    ),
+})
+```
+
+- **`params: () => this.code()`** lee la señal. Si el usuario pasa de
+  `/by/ES` a `/by/FR`, el recurso pide el país nuevo y **cancela** la petición
+  anterior. Con `ngOnInit` esto no ocurre solo.
+- **`searchByRequest(code, PROPERTY_CODE)`** es el mismo método que usan las
+  búsquedas; solo cambia la propiedad. El servicio no se toca.
+- **`map(([country]) => country)`**: la API responde con una lista, pero el
+  detalle necesita un solo país. Los corchetes sacan el primer elemento.
+
+Un error típico: escribir `params: () => ({ code: this.code })`. Eso pasa la
+**función** de la señal, no su valor. Falta el paréntesis: `this.code()`.
+
+### Paso 4: el código que no existe
+
+Si el usuario abre `/country/by/BX1`, la API **no responde con un error**:
+responde bien, con una lista vacía. Para el recurso eso es un éxito sin datos, y
+la pantalla se quedaría en blanco. Por eso, igual que con el campo de búsqueda
+vacío, se convierte en un error de verdad:
+
+```ts
+if (!country) {
+  throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${code}`)
+}
+```
+
+Lo que se lanza dentro del flujo llega a `countryResource.error()`, y la
+plantilla lo muestra. Es la misma idea de C12 y C13: **un resultado vacío que
+el usuario debe ver como un problema se trata como error**.
+
+### Paso 5: la plantilla con daisyUI
+
+```html
+@if (countryResource.isLoading()) {
+  <div class="alert alert-info mt-2"><app-loader /> Loading...</div>
+}
+
+@if (countryResource.error()) {
+  <app-not-found
+    title="We couldn't find that country"
+    [message]="countryResource.error()?.message"
+    backLink="/country/by-capital"
+    backLabel="Back to search"
+  />
+}
+
+@if (countryResource.hasValue()) {
+  @let country = countryResource.value();
+
+  <article class="card lg:card-side bg-base-100 shadow-xl mt-4">
+    <figure class="bg-base-200 p-6 lg:w-1/3">
+      <img [src]="country.flag" [alt]="`Flag of ${country.name}`" />
+    </figure>
+    <div class="card-body lg:w-2/3">
+      <h1 class="card-title text-3xl">{{ country.name }}</h1>
+      <dl class="stats stats-vertical sm:stats-horizontal shadow mt-4">
+        <div class="stat">
+          <dt class="stat-title">Capital</dt>
+          <dd class="stat-value text-2xl">{{ country.capital }}</dd>
+        </div>
+        <!-- población, idiomas y gobierno siguen el mismo patrón -->
+      </dl>
+    </div>
+  </article>
+}
+```
+
+| Clase de daisyUI | Qué hace                                                        |
+| ---------------- | --------------------------------------------------------------- |
+| `card`           | Tarjeta; con `lg:card-side` la imagen va al lado en pantalla ancha |
+| `badge`          | Etiqueta pequeña, ideal para el código y la región              |
+| `stats` / `stat` | Bloque de cifras con título y valor                             |
+| `alert`          | Aviso de carga                                                  |
+| `hero`           | Bloque centrado sobre un fondo suave; lo usa la pantalla de error |
+| `btn`            | Botón o enlace con aspecto de botón                             |
+
+- **Tres estados, tres bloques.** Carga, error y valor son estados distintos
+  del recurso; cada uno tiene su `@if`.
+- **`hasValue()` antes de `value()`**, por la misma razón de C12: leer `value()`
+  con el recurso en error lanza una excepción.
+- **`@let country = ...`** guarda el valor en un nombre corto para no repetir
+  `countryResource.value()` en cada línea
+  (se explica en la [Parte 2](02-bases)).
+- `<dl>`, `<dt>` y `<dd>` son la forma semántica de mostrar pares
+  «nombre: valor», y los lectores de pantalla la entienden mejor que `<div>`.
+
+### Paso 6: un componente `not-found` para el error
+
+Mostrar el error como una línea de texto funciona, pero se ve poco cuidado. En
+`shared/components/not-found/` hay un componente genérico que la pantalla de
+detalle usa en el bloque de error. Es genérico a propósito: **la pantalla decide
+los textos y a dónde lleva el botón**, y el componente solo sabe dibujarlos.
+
+```ts
+@Component({
+  selector: 'app-not-found',
+  templateUrl: './not-found.component.html',
+  imports: [RouterLink],
+})
+export class NotFoundComponent {
+  title = input('Not found')
+  message = input<string | undefined>()
+  backLink = input('/')
+  backLabel = input('Back to home')
+}
+```
+
+```html
+<section class="hero bg-base-200 rounded-box mt-4" role="alert">
+  <div class="hero-content flex-col py-12 text-center">
+    <svg class="text-primary" width="4em" height="4em" viewBox="0 0 24 24" aria-hidden="true">
+      <!-- lupa con una cruz, en SVG en línea como el loader -->
+    </svg>
+    <h2 class="text-3xl font-bold">{{ title() }}</h2>
+    @if (message()) {
+      <p class="text-base-content/70 max-w-md">{{ message() }}</p>
+    }
+    <a class="btn btn-primary" [routerLink]="backLink()">{{ backLabel() }}</a>
+  </div>
+</section>
+```
+
+- **Los `input()` con valor por defecto** (`input('Not found')`) son opcionales:
+  si la pantalla no los pasa, se usa ese texto. Solo `message` puede faltar, y por
+  eso la plantilla lo dibuja dentro de un `@if`.
+- **Mismo estilo que el resto.** El icono es un SVG en línea que toma el color
+  del texto (`currentColor`), igual que el `loader`, y los colores salen del tema
+  de daisyUI (`text-primary`, `btn-primary`, `bg-base-200`), así que cambian solos
+  al cambiar de tema.
+- **`aria-hidden="true"` en el icono** y `role="alert"` en el bloque: el lector
+  de pantalla anuncia el aviso sin leer el dibujo.
+- El mensaje técnico (`No countries found…: BX1`) se pasa en `message`, y el
+  título y el botón son los que ve una persona.
+
+### Instructivo: añadir una pantalla de detalle
+
+1. Declarar la ruta con parámetro (`'by/:code'`).
+2. Activar `withComponentInputBinding()` en `provideRouter`.
+3. En el componente, `code = input.required<string>()` con el **mismo nombre**
+   que el parámetro.
+4. Crear un `rxResource` cuyo `params` lea `this.code()` y cuyo `stream` llame
+   al servicio.
+5. Convertir la lista vacía en un `Error`.
+6. En la plantilla, un bloque por estado (carga, error, valor) y `hasValue()`
+   antes de leer `value()`. Para el error, `<app-not-found>` con el texto y el
+   enlace de esa pantalla.
+
+### Errores comunes
+
+- **Pasar el país por un signal o un servicio.** Se pierde al recargar y al abrir
+  un enlace directo.
+- **Olvidar `withComponentInputBinding()`.** El `input()` queda sin valor y
+  Angular lanza un error porque es obligatorio.
+- **Nombres distintos** entre el parámetro de la ruta (`:code`) y el `input()`.
+- **`params: () => this.code`** en vez de `this.code()`.
+- **Dejar que una lista vacía pase como éxito.** La pantalla queda en blanco sin
+  explicar nada.
+
+### Resumen
+
+- La URL es la fuente de verdad: lleva el código del país.
+- `withComponentInputBinding()` convierte los parámetros de ruta en `input()`.
+- `rxResource` pide el país cada vez que cambia el código y cancela la
+  petición anterior.
+- Una lista vacía de la API se convierte en un error para que el usuario lo vea.
+- daisyUI arma la pantalla con `card`, `stats`, `badge`, `alert` y `btn`.
+- El error se muestra con un componente `not-found` genérico, que recibe los
+  textos y el enlace por `input()`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cómo le pasas a una pantalla de detalle el elemento elegido en una lista?
+
+**Respuesta:**
+
+Con la URL: la lista navega a `/detalle/:id` y el detalle pide ese elemento con
+el `id`. Un signal o un servicio comparten el dato solo mientras la aplicación
+sigue abierta; al recargar, abrir un enlace directo o compartirlo, el dato ya no
+está. Con el `id` en la URL, esos tres casos funcionan.
+
+#### 2. ¿Qué hace `withComponentInputBinding()`?
+
+**Respuesta:**
+
+Hace que el router copie los parámetros de la ruta (y los de consulta, `?x=1`)
+a los `input()` del componente que tengan el mismo nombre. Así el componente
+recibe `code` como una señal sin inyectar `ActivatedRoute` ni suscribirse.
+
+#### 3. ¿Qué pasa si el usuario cambia de `/by/ES` a `/by/FR` sin salir de la pantalla?
+
+**Respuesta:**
+
+Angular reutiliza el mismo componente y solo cambia el valor del `input()`. Como
+`params` del `rxResource` lee esa señal, el recurso pide el país nuevo y cancela
+la petición anterior. Con `ngOnInit` se leería el código una sola vez y la
+pantalla no se actualizaría.
+
+#### 4. La API devuelve 200 con una lista vacía para un código que no existe. ¿Cómo lo manejas?
+
+**Respuesta:**
+
+Lo convierto en un error dentro del flujo: si no hay primer elemento, lanzo un
+`Error` con un mensaje claro. El recurso lo expone en `error()` y la plantilla lo
+muestra. Si no, el recurso lo vería como un éxito sin datos y el usuario vería
+una pantalla en blanco.
+
+#### 5. ¿Por qué se lee `value()` solo dentro de `hasValue()`?
+
+**Respuesta:**
+
+Porque cuando el recurso está en error, `value()` lanza una excepción y Angular
+aborta toda la plantilla, incluido el mensaje de error. `hasValue()` indica que
+hay un valor que se puede leer sin riesgo.
+
+<!-- /study-guide:section:country-c14-detalle -->

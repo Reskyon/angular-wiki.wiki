@@ -33,7 +33,7 @@ curso.
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
-| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy y servicio tipado (C1 a C12) |
+| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource` y pantalla de detalle (C1 a C14) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 
@@ -98,6 +98,8 @@ angular-ufh/
                                 Módulo C10: la clave de REST Countries detrás de un proxy
                                 Módulo C11: un servicio tipado con mapper, carga y error
                                 Módulo C12: pedir los datos con resource
+                                Módulo C13: una búsqueda genérica con rxResource
+                                Módulo C14: una pantalla de detalle con parámetros de ruta
 ```
 
 ## Ruta recomendada
@@ -167,6 +169,8 @@ angular-ufh/
 | C10   | Clave detrás de un proxy        | Esconder la clave de una API con el proxy de desarrollo |
 | C11   | Servicio tipado y mapper        | Tipar `HttpClient`, traducir la respuesta y manejar carga y error |
 | C12   | Pedir los datos con `resource`  | Reemplazar `subscribe` y tres señales por `params`, `loader` y `value()` |
+| C13   | Búsqueda genérica con `rxResource` | Reutilizar una búsqueda en varias pantallas y elegir entre `resource` y `rxResource` |
+| C14   | Pantalla de detalle             | Leer un parámetro de ruta con `input()` y tratar la lista vacía como error |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 
