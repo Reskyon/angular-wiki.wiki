@@ -173,6 +173,34 @@ plantilla: `class="btn btn-primary"` tiene que verse como un botón del tema.
 VS Code marca `@plugin` como regla CSS desconocida: es un aviso del editor, no
 del build.
 
+**2.7. Opcional: un cursor propio.** La flecha del sistema a veces casi no se
+ve sobre un tema de fondo claro, o simplemente quieres darle tu toque. CSS no
+puede cambiarle el color a esa flecha, pero sí reemplazarla por una imagen:
+
+1. Guarda un SVG pequeño (32×32 px es un buen tamaño) en `public/cursor.svg`.
+   Ponle un color explícito, como `fill="#ef4444"`. Con `currentColor` se ve
+   negro: dentro de un cursor la imagen no hereda el color del texto.
+2. Aplícalo en `src/styles.scss`:
+
+```scss
+body {
+  cursor:
+    url('/cursor.svg') 4 2,
+    auto;
+}
+```
+
+- `4 2` es el punto activo (*hotspot*): el lugar de la imagen que hace clic,
+  en píxeles desde su esquina superior izquierda. Muévelo a la punta de tu
+  figura; si el clic se siente desplazado, es lo primero que hay que ajustar.
+- `auto` es el cursor de respaldo si la imagen no carga.
+- Los enlaces y botones traen su propio cursor (la manita) y conservan el del
+  sistema. Para cambiarlos también:
+  `a, button { cursor: url('/cursor.svg') 4 2, pointer; }`.
+- Los navegadores limitan la imagen a 128×128 px; 32×32 es lo seguro.
+
+Un ejemplo real está en `05-pipes-app/` (`public/cursor.svg` y `styles.scss`).
+
 ## 3. La clave de la API: `.env` y un proxy
 
 La aplicación nunca conoce la clave. Llama a una URL relativa de su propio
