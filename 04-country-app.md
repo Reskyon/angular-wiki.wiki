@@ -3401,6 +3401,60 @@ export class NotFoundComponent {
 - El mensaje técnico (`No countries found…: BX1`) se pasa en `message`, y el
   título y el botón son los que ve una persona.
 
+### Paso 7: volver a la pantalla anterior con `Location`
+
+El botón de la tarjeta decía *Back to search* y llevaba siempre a
+`/country/by-capital`. Si venías de *By Region*, te mandaba a otra pantalla y
+perdías tu búsqueda. Lo que el usuario espera es lo mismo que hace el botón
+*Atrás* del navegador.
+
+```ts
+import { DecimalPipe, Location } from '@angular/common'
+
+export class SelectedCountryComponent {
+  private location = inject(Location)
+
+  goBack() {
+    this.location.back()
+  }
+}
+```
+
+```html
+<a class="btn btn-ghost" (click)="goBack()">Back to search</a>
+```
+
+`Location` es un servicio de Angular que envuelve el historial del navegador, y
+`back()` retrocede una entrada. Funciona bien junto al Módulo C18: la búsqueda
+vive en la URL (`?query=europe`) y se guarda con `replaceUrl`, así que la lista
+sólo ocupa **una** entrada del historial. Un clic en el botón vuelve a
+`/country/by-region?query=europe`, y la pantalla lee ese parámetro al crearse:
+la lista aparece como la dejaste.
+
+Dos límites del botón actual:
+
+- **Entrada directa.** Si alguien abre `/country/by/ESP` desde un enlace
+  compartido, no hay pantalla anterior dentro de tu sitio. `back()` lo sacaría
+  de la aplicación o no haría nada. La solución es un respaldo: Angular guarda
+  un `navigationId` en `history.state` y el primero vale 1.
+
+  ```ts
+  goBack() {
+    if (history.state?.navigationId > 1) {
+      this.location.back()
+    } else {
+      this.router.navigateByUrl('/country/by-capital')
+    }
+  }
+  ```
+
+- **Un `<a>` sin `href` no se alcanza con el teclado.** Con `routerLink` sí
+  había enlace; con sólo `(click)`, quien navega con Tab se lo salta. Para una
+  acción (no un destino), lo correcto es `<button class="btn btn-ghost">`.
+
+El `<app-not-found>` de arriba sigue con un enlace fijo a la búsqueda, y eso
+sí tiene sentido: ahí no hay nada a lo que volver.
+
 ### Instructivo: añadir una pantalla de detalle
 
 1. Declarar la ruta con parámetro (`'by/:code'`).
@@ -3413,6 +3467,8 @@ export class NotFoundComponent {
 6. En la plantilla, un bloque por estado (carga, error, valor) y `hasValue()`
    antes de leer `value()`. Para el error, `<app-not-found>` con el texto y el
    enlace de esa pantalla.
+7. Un botón de volver con `inject(Location)` y `location.back()`, con un
+   respaldo para quien entra por un enlace directo.
 
 ### Errores comunes
 
@@ -3424,6 +3480,10 @@ export class NotFoundComponent {
 - **`params: () => this.code`** en vez de `this.code()`.
 - **Dejar que una lista vacía pase como éxito.** La pantalla queda en blanco sin
   explicar nada.
+- **Un «volver» con enlace fijo.** Siempre lleva a la misma pantalla y pierde
+  la búsqueda; `Location.back()` respeta de dónde vino el usuario.
+- **`back()` sin respaldo.** Con un enlace compartido no hay historial propio y
+  el usuario sale del sitio.
 
 ### Resumen
 
@@ -3435,6 +3495,8 @@ export class NotFoundComponent {
 - daisyUI arma la pantalla con `card`, `stats`, `badge`, `alert` y `btn`.
 - El error se muestra con un componente `not-found` genérico, que recibe los
   textos y el enlace por `input()`.
+- Para volver, `Location.back()` imita el botón Atrás; con la búsqueda en la URL
+  (Módulo C18) devuelve la lista como estaba.
 
 ### Preguntas de entrevista
 
@@ -3480,6 +3542,19 @@ una pantalla en blanco.
 Porque cuando el recurso está en error, `value()` lanza una excepción y Angular
 aborta toda la plantilla, incluido el mensaje de error. `hasValue()` indica que
 hay un valor que se puede leer sin riesgo.
+
+#### 6. ¿`routerLink` o `Location.back()` para un botón de «volver»?
+
+**Respuesta:**
+
+Depende de qué significa «volver». Si es un destino fijo («ir al inicio»),
+`routerLink`: es un enlace real, se puede abrir en otra pestaña y se alcanza
+con el teclado. Si es «regresar a donde estaba», `Location.back()`: retrocede
+en el historial y respeta la pantalla de origen y su búsqueda. Cuidado con la
+entrada directa por un enlace compartido: no hay historial propio, así que hace
+falta un respaldo (por ejemplo `navigateByUrl` a una pantalla conocida cuando
+`history.state.navigationId` es 1). Y como `back()` es una acción, va en un
+`<button>`, no en un `<a>` sin `href`.
 
 <!-- /study-guide:section:country-c14-detalle -->
 
@@ -4160,6 +4235,11 @@ recargar con ?query=madrid --> snapshot --> query = 'madrid' --> rxResource pide
 ```
 
 ### Dónde se aplica
+
+La pantalla de detalle (Módulo C14) también se beneficia: como la búsqueda
+sólo ocupa una entrada del historial, su botón de volver con `Location.back()`
+regresa a la lista con `?query=` intacto
+([Paso 7 del Módulo C14](#paso-7-volver-a-la-pantalla-anterior-con-location)).
 
 Como `handleSearch` está dentro de la función genérica, **`by-country` y
 `by-region` lo reciben sin cambiar una línea**, y los botones de región del
