@@ -24,7 +24,8 @@ los pipes de texto, los de números y los de fecha.
   significa el texto `'1.2-2'`
   ([Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent)).
 - **Pipes de fecha.** Formatear fechas con `date`: formatos predefinidos,
-  formatos propios, zona horaria y una fecha que avanza sola con `effect`
+  formatos propios, el idioma de la app con `LOCALE_ID`, zona horaria y una
+  fecha que avanza sola con `effect`
   ([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
@@ -203,7 +204,7 @@ pipe se escribe `number` en la plantilla, pero la clase que se importa es
 {{ percent() | percent: '1.2-2' }}
 ```
 
-Con el *locale* por defecto (`en-US`) se ve:
+Con el *locale* por defecto (`en-US`) se ve (el [Módulo PP3](#módulo-pp3-pipes-de-fecha-date) muestra cómo cambia con `es-AR`):
 
 | Pipe | Entrada | Salida |
 | ---- | ------- | ------ |
@@ -322,6 +323,45 @@ Con el *locale* por defecto (`en-US`) y la fecha 22 de octubre de 2026,
 | `date: 'mediumTime'` | `3:09:05 PM` |
 | `date: 'yyyy-MM-dd'` | `2026-10-22` |
 | `date: 'EEEE, MMMM d'` | `Thursday, October 22` |
+
+### El idioma de toda la app: `LOCALE_ID`
+
+La tabla de arriba es con el *locale* por defecto (`en-US`). La aplicación
+puede cambiar el idioma **una sola vez**, para todos los pipes, en
+`app.config.ts`:
+
+```ts
+import localeEsAr from '@angular/common/locales/es-AR'
+
+registerLocaleData(localeEsAr)
+
+export const appConfig: ApplicationConfig = {
+  providers: [{ provide: LOCALE_ID, useValue: 'es-AR' }],
+}
+```
+
+Son dos pasos: `registerLocaleData` carga los datos del idioma (sin eso
+Angular se queja de que faltan) y `LOCALE_ID` le dice a los pipes cuál usar.
+Con `es-AR`, la misma fecha (22 de octubre de 2026, 15:09:05) se ve así:
+
+| Pipe | `en-US` | `es-AR` |
+| ---- | ------- | ------- |
+| `date` | `Oct 22, 2026` | `22 oct 2026` |
+| `date: 'fullDate'` | `Thursday, October 22, 2026` | `jueves, 22 de octubre de 2026` |
+| `date: 'shortDate'` | `10/22/26` | `22/10/26` |
+| `date: 'shortTime'` | `3:09 PM` | `3:09 p. m.` |
+| `date: 'yyyy-MM-dd'` | `2026-10-22` | `2026-10-22` |
+| `number: '1.2-2'` (2433232.5567) | `2,433,232.56` | `2.433.232,56` |
+| `percent: '1.2-2'` (0.8567) | `85.67%` | `85,67%` |
+
+Tres cosas para notar:
+
+- Los **formatos predefinidos** (`fullDate`, `shortTime`) cambian de orden y de
+  idioma solos. Es la gran ventaja de usarlos.
+- Un formato **propio** cambia sólo en lo que depende del idioma: `EEEE, MMMM d`
+  da `jueves, octubre 22`, que en español suena raro; para eso se escribe
+  `"EEEE, d 'de' MMMM"`. Y un texto entre comillas, como `'at'`, no se traduce.
+- `yyyy-MM-dd` no cambia nunca: por eso sirve para formularios y APIs.
 
 ### Una fecha que avanza sola
 
@@ -444,5 +484,14 @@ Para apagar el `setInterval` cuando el `effect` se destruye (al salir de la
 página) o antes de volver a ejecutarse. Sin eso, el temporizador seguiría
 corriendo en segundo plano, cambiando una señal que ya nadie usa: una fuga de
 memoria.
+
+#### 7. ¿Cómo cambias el idioma de todos los pipes de una app, y qué dos pasos hacen falta?
+
+**Respuesta:**
+
+En `app.config.ts`: primero `registerLocaleData` con los datos del idioma
+(`@angular/common/locales/es-AR`), y luego el proveedor
+`{ provide: LOCALE_ID, useValue: 'es-AR' }`. Sin el primero, los pipes fallan
+porque faltan los datos; sin el segundo, los datos están pero nadie los usa.
 
 <!-- /study-guide:section:pipes-pp3-pipes-de-fecha -->
