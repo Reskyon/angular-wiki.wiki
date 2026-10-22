@@ -975,9 +975,10 @@ export class App {}
 
 ```html
 <!-- app.html -->
-<main class="m-auto flex flex-grow flex-col min-h-screen">
+<main class="m-auto flex grow flex-col min-h-screen">
   <router-outlet />
-  <div class="flex-1 flex-grow">
+  <!-- mt-auto: allow the footer to stick to the bottom of the page -->
+  <div class="mt-auto">
     <app-footer />
   </div>
 </main>
@@ -989,6 +990,34 @@ Angular avisa de que el elemento no se conoce.
 
 Aquí el pie de página queda en `app.html`, **fuera** de las rutas: aparece en
 todas las pantallas (inicio y `country`) sin que cada una lo incluya.
+
+### Un detalle del pie de página: que se quede abajo
+
+Cuando una pantalla tiene poco contenido (por ejemplo *By Capital* antes de
+buscar), el pie de página sube y deja un hueco vacío debajo. Lo normal es que
+siempre quede al fondo de la ventana. Se arregla en `app.html` con tres piezas:
+
+| Clase | Qué hace |
+| ----- | -------- |
+| `flex flex-col` | Pone los hijos del `main` uno debajo del otro |
+| `min-h-screen` | El `main` mide **al menos** el alto de la ventana |
+| `mt-auto` | El margen de arriba del pie de página se come todo el espacio libre |
+
+En un contenedor flex en columna, un margen automático reparte el espacio que
+sobra: `mt-auto` lo empuja **todo hacia arriba del pie**, y el pie queda pegado
+al fondo. Si el contenido es largo y no sobra espacio, el margen vale cero y el
+pie queda simplemente debajo del contenido.
+
+La primera versión usaba `flex-1 flex-grow` en el `div` del pie. Eso hacía que
+**el `div` se estirara** para ocupar el espacio libre, pero el pie seguía
+arriba dentro de él: el hueco pasaba de estar encima a estar debajo. Para
+empujar un elemento al fondo se mueve el elemento (`mt-auto`), no se agranda su
+caja.
+
+No se usa `sticky` ni `fixed` a propósito: esas clases dejan el pie
+**flotando** sobre la pantalla y tapando el contenido. Aquí queremos un pie
+normal, que sólo se queda abajo cuando sobra sitio. En Tailwind v4 la clase se
+llama `grow`; `flex-grow` es el nombre de la versión anterior.
 
 ### Un detalle del pie de página: el año
 
@@ -1043,6 +1072,8 @@ demás.
   que se carga por una ruta con `import()`.
 - **Llave simple en la plantilla** (`{ expresión }`): hay que usar doble llave
   (`{{ expresión }}`).
+- **Estirar el contenedor del pie de página** (`flex-1`) **en vez de empujarlo**
+  (`mt-auto`): el hueco cambia de lugar, pero el pie no baja.
 
 ### Resumen
 
@@ -1050,7 +1081,8 @@ Lo que usa toda la aplicación va en `shared/`; lo que usa una funcionalidad,
 en su propia carpeta `components/`. El prefijo del selector deja ver el origen.
 Un componente standalone se importa en el `imports` de quien lo usa y se escribe
 su etiqueta en la plantilla; el pie de página, al estar en `app.html`, aparece
-en todas las pantallas.
+en todas las pantallas, y con `min-h-screen` más `mt-auto` se queda al fondo
+aunque haya poco contenido.
 
 ### Preguntas de entrevista
 
