@@ -26,7 +26,7 @@ que es pública y de sólo lectura. También está como sitio web en
   - [Parte 4: Country App](04-country-app) — `04-country-app/`, una aplicación
     de países con Tailwind CSS y daisyUI.
   - [Parte 5: Pipes App](05-pipes-app) — `05-pipes-app/`, una aplicación para
-    aprender pipes: texto, números, monedas, porcentajes y fechas.
+    aprender pipes: texto, números, monedas, porcentajes, fechas y un pipe propio.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.

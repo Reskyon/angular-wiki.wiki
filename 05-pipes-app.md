@@ -13,7 +13,7 @@ mientras lees: cada módulo describe algo que se puede ver ahí. Para correrlo
 en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-los pipes de texto, los de números y los de fecha.
+los pipes de texto, los de números, los de fecha y un pipe propio.
 
 **Qué vas a aprender:**
 
@@ -27,6 +27,10 @@ los pipes de texto, los de números y los de fecha.
   formatos propios, el idioma de la app con `LOCALE_ID`, zona horaria y una
   fecha que avanza sola con `effect`
   ([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
+- **Un pipe propio.** Escribir un pipe con `@Pipe` y `transform`, y usar
+  `Intl.DateTimeFormat` para mostrar la hora de Caracas, Houston y Madrid, con
+  la opción de mostrar solo fecha o solo hora
+  ([Módulo PP4](#módulo-pp4-un-pipe-propio-zona-horaria-con-intl)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -495,3 +499,167 @@ En `app.config.ts`: primero `registerLocaleData` con los datos del idioma
 porque faltan los datos; sin el segundo, los datos están pero nadie los usa.
 
 <!-- /study-guide:section:pipes-pp3-pipes-de-fecha -->
+
+<!-- study-guide:section:pipes-pp4-pipe-propio-zona-horaria -->
+
+## Módulo PP4: Un pipe propio: zona horaria con `Intl`
+
+### El problema que resuelve
+
+Quieres mostrar la hora de Caracas, de Houston y de Madrid a la vez. El pipe
+`date` recibe la zona como un **desfase fijo** (`'GMT-4'`), y eso falla donde
+hay horario de verano: Houston es UTC−5 ahora y UTC−6 desde el 1 de noviembre;
+Madrid es UTC+2 y pasa a UTC+1 el 25 de octubre. Con un desfase fijo, la hora
+queda mal la mitad del año.
+
+Además, `date` no entiende nombres de zona como `America/Chicago`. La
+herramienta del navegador que sí los entiende es `Intl.DateTimeFormat`, que
+conoce las reglas reales de cada zona. Como Angular no trae un pipe que la use,
+se escribe uno propio.
+
+### El código
+
+El pipe vive en `src/app/pipes/time-zone.pipe.ts`:
+
+```ts
+@Pipe({ name: 'timeZone' })
+export class TimeZonePipe implements PipeTransform {
+  transform(
+    value: Date,
+    timeZone?: string,
+    { locale = 'es-AR', dateStyle = 'short', timeStyle = 'medium' }: TimeZoneOptions = {},
+  ): string {
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: dateStyle ?? undefined,
+      timeStyle: timeStyle ?? undefined,
+      timeZone,
+    }).format(value)
+  }
+}
+```
+
+Y las opciones, en `src/app/interfaces/time-zone.interfaces.ts`:
+
+```ts
+type Style = 'short' | 'medium' | 'long' | 'full'
+
+export interface TimeZoneOptions {
+  locale?: string
+  dateStyle?: Style | null
+  timeStyle?: Style | null
+}
+```
+
+En la plantilla de `custom-page` (con `customDate` actualizándose cada segundo,
+como en el [Módulo PP3](#módulo-pp3-pipes-de-fecha-date)):
+
+```html
+{{ customDate() | timeZone: 'America/Caracas' }}
+{{ customDate() | timeZone: 'America/Chicago' }}
+{{ customDate() | timeZone: 'Europe/Madrid' }}
+{{ customDate() | timeZone: 'America/Argentina/Buenos_Aires' : { dateStyle: null, timeStyle: 'medium' } }}
+```
+
+Con el 22 de octubre de 2026, 18:09:05 UTC, se ve:
+
+| Zona | Resultado |
+| ---- | --------- |
+| `America/Caracas` | `22/10/26, 2:09:05 p. m.` |
+| `America/Chicago` (Houston) | `22/10/26, 1:09:05 p. m.` |
+| `Europe/Madrid` | `22/10/26, 8:09:05 p. m.` |
+| Buenos Aires, con `{ dateStyle: null }` | `3:09:05 p. m.` (solo la hora) |
+
+Houston no tiene zona propia: usa `America/Chicago`, la zona de la hora central
+de Estados Unidos.
+
+### Cómo funciona por dentro
+
+**El valor y los argumentos.** En `{{ fecha | timeZone: 'zona' : opciones }}`,
+lo que está a la izquierda del `|` llega como **primer** parámetro de
+`transform`, y cada argumento después de `:` llega como el siguiente. Por eso
+la firma es `(value, timeZone, options)` y no un solo objeto con todo adentro.
+Si `transform` recibe un solo objeto, Angular no compila y avisa de que se
+esperaba un argumento y llegaron dos.
+
+**Solo fecha o solo hora.** `Intl` muestra la fecha con `dateStyle` y la hora
+con `timeStyle`. Si omites uno, esa parte no aparece. Pero `Intl` no acepta
+`null` (falla con un error de rango), así que el pipe usa `null` como señal
+propia de «no mostrar esto» y lo convierte con `?? undefined`:
+
+- `{ dateStyle: null }`: solo la hora.
+- `{ timeStyle: null }`: solo la fecha.
+
+**Por qué `null` y no `undefined` para apagar.** Los valores por defecto de la
+desestructuración (`dateStyle = 'short'`) solo se aplican cuando la opción
+**falta** (`undefined`). Si pasas `null`, el valor se respeta y el pipe lo
+interpreta como «apagado». Con `undefined` volvería el valor por defecto.
+
+**La zona sí importa aunque muestres solo la fecha.** A las 23:30 del 22 en
+Caracas, en Madrid ya es el 23. Por eso el pipe siempre recibe la zona.
+
+### Errores comunes
+
+- **Un pipe con un solo parámetro objeto**: la plantilla no compila. El valor
+  va primero.
+- **Pasar `null` directamente a `Intl`**: falla. Hay que convertirlo antes.
+- **Pasar `'GMT-4'` a `Intl`**: no lo entiende (da un error de rango); usa el
+  nombre de la zona, como `America/Caracas`.
+- **Escribir mal el nombre de la zona**: da un error de rango. Los nombres
+  siguen el formato `Continente/Ciudad`.
+- **Esperar que el pipe cambie el dato**: solo cambia cómo se ve.
+
+### Resumen
+
+Un pipe propio es una clase con `@Pipe` y un método `transform`. El valor a
+formatear va primero y los argumentos después. Para zonas horarias con horario
+de verano se usa `Intl.DateTimeFormat` con el nombre de la zona, y el pipe
+convierte `null` en «no mostrar esta parte».
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué no basta el pipe `date` con `'GMT-5'` para mostrar la hora de Houston?
+
+**Respuesta:**
+
+Porque `'GMT-5'` es un desfase fijo y Houston cambia con el horario de verano:
+UTC−5 en verano y UTC−6 en invierno. Durante la mitad del año la hora saldría
+una hora corrida. Con el nombre `America/Chicago`, `Intl` aplica la regla
+correcta de cada fecha.
+
+#### 2. ¿Cómo recibe `transform` el valor y los argumentos de un pipe?
+
+**Respuesta:**
+
+El valor de la izquierda del `|` es el primer parámetro; cada argumento después
+de `:` es el siguiente. En `{{ fecha | timeZone: 'America/Caracas' : { ... } }}`
+llegan `(fecha, 'America/Caracas', { ... })`. Un `transform` con un solo
+objeto no se corresponde con esa llamada y Angular lo marca como error de
+compilación.
+
+#### 3. ¿Cómo permites mostrar solo la hora o solo la fecha?
+
+**Respuesta:**
+
+`Intl.DateTimeFormat` muestra cada parte solo si pasas su estilo
+(`dateStyle` o `timeStyle`). Como `Intl` no acepta `null`, el pipe lo recibe
+como opción propia y lo convierte con `?? undefined`. Así, `{ dateStyle: null }`
+da solo la hora y `{ timeStyle: null }` da solo la fecha.
+
+#### 4. ¿Por qué el valor por defecto no se aplica si pasas `null`?
+
+**Respuesta:**
+
+Porque los valores por defecto de la desestructuración solo se usan cuando la
+propiedad es `undefined`. `null` es un valor, así que se conserva. Eso permite
+distinguir «no dije nada» (usa el defecto) de «apágalo» (`null`).
+
+#### 5. ¿Es puro este pipe, y qué implica en una fecha que cambia cada segundo?
+
+**Respuesta:**
+
+Sí: con los mismos argumentos devuelve siempre lo mismo. Angular lo vuelve a
+ejecutar cuando cambia la entrada. Por eso el reloj guarda un `Date` **nuevo**
+cada segundo con `set`: una referencia nueva activa el pipe, mientras que
+modificar el mismo `Date` por dentro no lo haría.
+
+<!-- /study-guide:section:pipes-pp4-pipe-propio-zona-horaria -->

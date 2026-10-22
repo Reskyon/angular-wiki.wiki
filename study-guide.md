@@ -34,7 +34,7 @@ curso.
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región y búsqueda en la URL (C1 a C18) |
-| [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`) (PP1 a PP3) |
+| [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`) y un pipe propio de zona horaria (PP1 a PP4) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Pasos para dejar un proyecto nuevo igual que los demás: formato, Tailwind y daisyUI, proxy, Coolify |
@@ -110,6 +110,7 @@ angular-ufh/
                                 Módulo PP1: pipes de texto y el título de la ruta
                                 Módulo PP2: pipes de números: number, currency y percent
                                 Módulo PP3: pipes de fecha: date
+                                Módulo PP4: un pipe propio: zona horaria con Intl
 ```
 
 ## Ruta recomendada
@@ -193,6 +194,7 @@ angular-ufh/
 | PP1   | Pipes de texto y título de ruta | Usar `lowercase`, `uppercase` y `titlecase` y leer el título con `ActivatedRoute` |
 | PP2   | Pipes de números                | Formatear con `number`, `currency` y `percent` y leer `'1.2-2'` |
 | PP3   | Pipes de fecha                  | Dar formato a fechas con `date`: predefinidos, propios y zona horaria |
+| PP4   | Un pipe propio de zona horaria  | Escribir un `@Pipe` con `transform` y usar `Intl` para la hora de varias ciudades |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 
