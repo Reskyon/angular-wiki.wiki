@@ -36,6 +36,7 @@ curso.
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región y búsqueda en la URL (C1 a C18) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
+| [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Pasos para dejar un proyecto nuevo igual que los demás: formato, Tailwind y daisyUI, proxy, Coolify |
 
 ## Mapa general
 

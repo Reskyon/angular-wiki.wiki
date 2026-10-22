@@ -32,6 +32,9 @@ que es pública y de sólo lectura. También está como sitio web en
   lo que es legacy y su forma actual.
 - [Formato del código](formato-del-codigo): comillas simples y sin punto y
   coma, con Prettier, ESLint y formateo al guardar en VS Code.
+- [Plantilla de un proyecto nuevo](nuevo-proyecto): los pasos para dejar un
+  proyecto recién creado igual que los demás (formato, Tailwind y daisyUI,
+  clave de API con proxy, Docker, Coolify y subdominio).
 
 ## Sitios publicados
 
