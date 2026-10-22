@@ -16,7 +16,7 @@ Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre el armazón de la aplicación, los componentes de búsqueda y lista, la
 clave de la API detrás de un proxy, el servicio que pide los datos, `resource` y
 una búsqueda genérica con `rxResource`, la pantalla de detalle, la búsqueda
-mientras se escribe, un caché en el servicio y los botones de región.
+mientras se escribe, un caché en el servicio, los botones de región y la búsqueda guardada en la URL.
 
 **Qué vas a aprender:**
 
@@ -58,6 +58,9 @@ mientras se escribe, un caché en el servicio y los botones de región.
 - **Opciones como botones.** Una lista cerrada de regiones con un tipo de unión
   y `@for`, reutilizando la búsqueda genérica
   ([Módulo C17](#módulo-c17-botones-de-región-con-for-y-un-tipo-de-unión)).
+- **Búsquedas que se pueden compartir.** Guardar la búsqueda en la URL con
+  `ActivatedRoute` y `Router`, para recargar o mandar el enlace
+  ([Módulo C18](#módulo-c18-guardar-la-búsqueda-en-la-url-con-activatedroute-y-router)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -4072,3 +4075,186 @@ y consulta vacía. Cuando una función reutilizable se usa por tercera vez sin
 cambios, la abstracción ya se pagó sola.
 
 <!-- /study-guide:section:country-c17-botones-region -->
+
+<!-- study-guide:section:country-c18-busqueda-en-la-url -->
+
+## Módulo C18: Guardar la búsqueda en la URL con `ActivatedRoute` y `Router`
+
+### El problema que resuelve
+
+Buscas «europe» en *By Region*, ves los países y copias la dirección del
+navegador para mandársela a alguien. Cuando la abre, ve la pantalla **vacía**:
+la búsqueda vivía sólo en una señal dentro de tu pestaña. Lo mismo pasa si
+recargas la página.
+
+La solución es que la búsqueda también viva en la dirección:
+`/country/by-region?query=europe`. Esa parte final (`?query=europe`) se llama
+**parámetro de consulta** (*query parameter*). Con ella en la URL, recargar,
+compartir o guardar en favoritos devuelve la misma pantalla.
+
+Hacen falta dos mitades:
+
+- **Leer** la URL al entrar (`ActivatedRoute`).
+- **Escribir** la URL cada vez que se busca (`Router`).
+
+### Paso 1: leer el parámetro al empezar
+
+```ts
+// utils/country-search-resource.ts
+export function createCountrySearch(searchBy: string) {
+  const countryService = inject(CountryService)
+  const activatedRoute = inject(ActivatedRoute)
+  const router = inject(Router)
+  const query = signal(activatedRoute.snapshot.queryParamMap.get('query') ?? '')
+```
+
+- `ActivatedRoute` es «la ruta que está activa ahora»: sabe su URL, sus
+  parámetros y sus datos.
+- `snapshot` es una **foto** de la ruta en el momento de entrar. No se
+  actualiza sola, pero para el valor inicial basta.
+- `queryParamMap.get('query')` devuelve el texto o `null` si el parámetro no
+  existe; `?? ''` convierte ese `null` en un texto vacío.
+
+El `rxResource` del Módulo C13 ya lee `query()`. Como ahora `query` arranca con
+el valor de la URL en vez de vacío, **la primera búsqueda se dispara sola** al
+cargar la pantalla. No hizo falta tocar nada más.
+
+`inject()` funciona dentro de `createCountrySearch` porque la función se llama
+desde un campo del componente (`regionSearch = createCountrySearch(...)`), y
+ahí Angular permite inyectar. Es el mismo motivo por el que ya inyectaba
+`CountryService`.
+
+### Paso 2: escribir el parámetro al buscar
+
+```ts
+handleSearch: (value: string) => {
+  emptyQueryError.set(value ? undefined : EMPTY_QUERY_ERROR)
+  query.set(value)
+  router.navigate([], {
+    relativeTo: activatedRoute,
+    queryParams: { query: value || null },
+    replaceUrl: true,
+  })
+},
+```
+
+`router.navigate` cambia la dirección sin recargar la página. Sus tres piezas:
+
+| Opción | Qué hace |
+|---|---|
+| `[]` con `relativeTo: activatedRoute` | «Quédate en esta misma ruta»; sólo cambia lo demás |
+| `queryParams: { query: ... }` | Pone `?query=valor`; si el valor es `null`, **borra** el parámetro |
+| `replaceUrl: true` | Reemplaza la entrada del historial en vez de agregar otra |
+
+El `replaceUrl` importa por el buscador en tiempo real del Módulo C15: se busca
+cada vez que dejas de teclear. Sin él, cada búsqueda sería una entrada nueva en
+el historial y el botón *Atrás* te haría recorrer «m», «ma», «mad»…
+
+```text
+escribir «madrid»  --> handleSearch('madrid')
+                          |
+                          +-- query.set('madrid')   --> rxResource pide los países
+                          +-- router.navigate(...)  --> la URL pasa a ?query=madrid
+
+recargar con ?query=madrid --> snapshot --> query = 'madrid' --> rxResource pide
+```
+
+### Dónde se aplica
+
+Como `handleSearch` está dentro de la función genérica, **`by-country` y
+`by-region` lo reciben sin cambiar una línea**, y los botones de región del
+Módulo C17 también actualizan la URL porque llaman al mismo método.
+
+`by-capital` es la excepción a propósito: todavía tiene su propio `resource` y
+su propio `handleSearch`, así que repite las mismas líneas a mano. Sirve para
+ver el costo de **no** haber generalizado: cualquier mejora hay que escribirla
+dos veces.
+
+### Instructivo: sincronizar una búsqueda con la URL
+
+1. Inyectar `ActivatedRoute` y `Router`.
+2. Iniciar la señal con `snapshot.queryParamMap.get('nombre') ?? ''`.
+3. En el método que busca, después de `query.set(...)`, llamar a
+   `router.navigate([], { relativeTo, queryParams: { nombre: valor || null }, replaceUrl: true })`.
+4. Probar: buscar, recargar (debe seguir ahí) y copiar la URL en otra pestaña.
+5. Vaciar la búsqueda y comprobar que el `?query=` desaparece de la dirección.
+
+### Errores comunes
+
+- **Olvidar el `?? ''`.** `get()` devuelve `null` si no hay parámetro, y la
+  señal quedaría con un tipo mezclado.
+- **`queryParams` sin `null` para el valor vacío.** Quedaría `?query=` en la
+  URL. Con `null` se limpia.
+- **Esperar que `snapshot` se actualice.** Es una foto: si la URL cambia con
+  esta pantalla ya abierta (por ejemplo con *Atrás*), `query` no se entera. Con
+  `replaceUrl` casi no pasa, pero es el límite de este diseño.
+- **Dos fuentes de verdad.** La señal y la URL guardan lo mismo; si una cambia
+  sin la otra, se desincronizan. Aquí `handleSearch` cambia las dos juntas.
+- **El cuadro de texto queda vacío al entrar con `?query=madrid`.** La lista
+  muestra resultados, pero `SearchComponent` no recibe un valor inicial y el
+  campo aparece en blanco. Queda pendiente en el repositorio.
+
+### Resumen
+
+- Un parámetro de consulta (`?query=...`) hace que la búsqueda se pueda
+  recargar, compartir y guardar en favoritos.
+- `ActivatedRoute.snapshot` lee el valor al entrar; `Router.navigate` lo
+  escribe al buscar.
+- `replaceUrl: true` evita llenar el historial; `null` borra el parámetro.
+- Hecho en la función genérica, lo heredan todas las pantallas que la usan.
+- Con `snapshot` la URL no vuelve a la señal; para eso hace falta una fuente
+  reactiva.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué guardar el estado de una búsqueda en la URL y no sólo en una señal?
+
+**Respuesta:**
+
+Porque una señal vive en la memoria de esa pestaña: al recargar o al compartir
+el enlace se pierde. La URL sí sobrevive: se puede copiar, guardar en
+favoritos y reabrir. Además hace que la pantalla sea predecible: la misma
+dirección muestra siempre lo mismo.
+
+#### 2. ¿Qué diferencia hay entre `snapshot` y un observable como `queryParamMap`?
+
+**Respuesta:**
+
+`snapshot` es una foto del momento de entrar: se lee una vez y no cambia. El
+observable `queryParamMap` emite cada vez que cambian los parámetros mientras
+el componente sigue vivo. Con `snapshot` basta si sólo importa el valor
+inicial; si necesitas reaccionar al botón *Atrás* o a enlaces que cambian el
+parámetro sin recrear el componente, necesitas el observable (por ejemplo con
+`toSignal`).
+
+#### 3. ¿Para qué sirve `replaceUrl: true`?
+
+**Respuesta:**
+
+Para que cambiar la URL no agregue una entrada nueva al historial del
+navegador. En una búsqueda que se actualiza mientras escribes, sin esa opción
+*Atrás* recorrería cada búsqueda intermedia en vez de volver a la pantalla
+anterior.
+
+#### 4. ¿Cómo harías que *Atrás* y *Adelante* también cambien la búsqueda?
+
+**Respuesta:**
+
+Haría que la URL fuera la **única** fuente de verdad: en vez de una señal
+local, `query = toSignal(route.queryParamMap.pipe(map(p => p.get('query') ?? '')), { initialValue: '' })`,
+y que `handleSearch` sólo navegue. Así no hay dos copias que sincronizar. Si
+prefieres conservar una señal editable que además siga a la URL, `linkedSignal`
+sirve; con un simple `snapshot` no, porque no hay nada reactivo a lo que
+enlazarse. Y habría que quitar `replaceUrl` si quieres que cada búsqueda sea
+una entrada del historial.
+
+#### 5. ¿Por qué `by-country` y `by-region` no tuvieron que cambiar?
+
+**Respuesta:**
+
+Porque la lectura y la escritura de la URL están dentro de
+`createCountrySearch`, que ambas usan. Cambiar la función cambia todas las
+pantallas que la llaman. Es el beneficio de la abstracción, y el costo de
+`by-capital`, que no la usa, se ve claro: hubo que repetir el código a mano.
+
+<!-- /study-guide:section:country-c18-busqueda-en-la-url -->
