@@ -25,6 +25,8 @@ que es pública y de sólo lectura. También está como sitio web en
     con SCSS y Tailwind CSS.
   - [Parte 4: Country App](04-country-app) — `04-country-app/`, una aplicación
     de países con Tailwind CSS y daisyUI.
+  - [Parte 5: Pipes App](05-pipes-app) — `05-pipes-app/`, una aplicación para
+    aprender pipes: texto, números, monedas y porcentajes.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.
@@ -47,6 +49,7 @@ compila y las pone en un dominio (se explica en
 | Parte 2: Angular     | `02-bases/`       | [angular-basics.reskyon.com](https://angular-basics.reskyon.com/)  |
 | Parte 3: GIFs App    | `03-gifs-app/`    | [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/)      |
 | Parte 4: Country App | `04-country-app/` | [angular-country.reskyon.com](https://angular-country.reskyon.com/) |
+| Parte 5: Pipes App | `05-pipes-app/` | Sin publicar todavía (`npm start`) |
 
 La Parte 1 (`01-typescript-intro/`) no se publica: sus resultados se ven en la
 consola del navegador al ejecutarla en local.
