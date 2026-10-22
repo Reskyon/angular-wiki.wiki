@@ -24,7 +24,7 @@ los pipes de texto, los de números y los de fecha.
   significa el texto `'1.2-2'`
   ([Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent)).
 - **Pipes de fecha.** Formatear fechas con `date`: formatos predefinidos,
-  formatos propios y zona horaria
+  formatos propios, zona horaria y una fecha que avanza sola con `effect`
   ([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
@@ -323,6 +323,31 @@ Con el *locale* por defecto (`en-US`) y la fecha 22 de octubre de 2026,
 | `date: 'yyyy-MM-dd'` | `2026-10-22` |
 | `date: 'EEEE, MMMM d'` | `Thursday, October 22` |
 
+### Una fecha que avanza sola
+
+En la página `basic` la hora se mueve cada segundo. Para lograrlo, un `effect`
+cambia la señal con un temporizador:
+
+```ts
+customDate = signal(new Date())
+
+tickingDateEffect = effect((onCleanup) => {
+  const interval = setInterval(() => {
+    this.customDate.set(new Date())
+  }, 1000)
+  onCleanup(() => clearInterval(interval))
+})
+```
+
+- Cada segundo se guarda un `Date` **nuevo** con `set`. Como la señal compara
+  por referencia, un objeto nuevo cuenta como cambio y la plantilla se
+  actualiza. Si modificaras el mismo `Date` (`setSeconds`), la señal no
+  avisaría y el pipe `date` no se volvería a ejecutar.
+- `onCleanup` apaga el temporizador cuando el componente se destruye. Sin eso,
+  el `setInterval` seguiría vivo al salir de la página.
+- El `effect` solo **escribe** en la señal, no la lee, así que no se vuelve a
+  disparar por sí mismo: corre una vez y el temporizador hace el resto.
+
 ### Cómo funciona por dentro
 
 **Los argumentos.** `date: formato : zonaHoraria : locale`. Los tres son
@@ -401,5 +426,23 @@ idioma (`registerLocaleData` con `@angular/common/locales/es`).
 
 No. Solo cambia el texto que se muestra. Con una zona como `'GMT-4'` el
 instante es el mismo; solo se escribe con la hora de esa zona.
+
+#### 5. ¿Por qué hay que guardar un `Date` nuevo en la señal en vez de modificar el existente?
+
+**Respuesta:**
+
+Porque la señal avisa del cambio comparando por referencia. Si cambias el mismo
+objeto `Date` por dentro, la referencia es la misma y nadie se entera: la
+plantilla no se actualiza y el pipe puro tampoco se vuelve a ejecutar. Con
+`set(new Date())` la referencia cambia y todo se actualiza.
+
+#### 6. ¿Para qué sirve `onCleanup` en el `effect` del reloj?
+
+**Respuesta:**
+
+Para apagar el `setInterval` cuando el `effect` se destruye (al salir de la
+página) o antes de volver a ejecutarse. Sin eso, el temporizador seguiría
+corriendo en segundo plano, cambiando una señal que ya nadie usa: una fuga de
+memoria.
 
 <!-- /study-guide:section:pipes-pp3-pipes-de-fecha -->
