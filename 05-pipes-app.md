@@ -28,7 +28,7 @@ los pipes de texto, los de números, los de fecha y un pipe propio.
   fecha que avanza sola con `effect`
   ([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
 - **Un pipe propio.** Escribir un pipe con `@Pipe` y `transform`, y usar
-  `Intl.DateTimeFormat` para mostrar la hora de Caracas, Houston y Madrid, con
+  `Intl` (qué es y para qué sirve) para mostrar la hora de Caracas, Houston y Madrid, con
   la opción de mostrar solo fecha o solo hora
   ([Módulo PP4](#módulo-pp4-un-pipe-propio-zona-horaria-con-intl)).
 
@@ -516,6 +516,62 @@ Además, `date` no entiende nombres de zona como `America/Chicago`. La
 herramienta del navegador que sí los entiende es `Intl.DateTimeFormat`, que
 conoce las reglas reales de cada zona. Como Angular no trae un pipe que la use,
 se escribe uno propio.
+
+### Qué es `Intl`
+
+`Intl` es una herramienta que **ya viene dentro del navegador** (y de Node). No
+es de Angular y no hay que instalarla. Su trabajo es que un mismo dato se
+escriba como lo espera cada persona, según su idioma, su país y su zona
+horaria.
+
+El problema que resuelve: la misma fecha se escribe `22/10/26` en Argentina,
+`10/22/26` en Estados Unidos y `22 oct 2026` en otros formatos. Con los números
+pasa igual: `2.433.232,56` en español y `2,433,232.56` en inglés. Hacerlo a
+mano obliga a conocer las reglas de cada país; `Intl` ya las conoce.
+
+Siempre se usa en dos pasos: primero se **crea** un formateador con el idioma y
+las opciones, y después se le da el valor:
+
+```ts
+const formato = new Intl.DateTimeFormat('es-AR', { dateStyle: 'full' })
+formato.format(new Date())
+```
+
+Trae varios formateadores:
+
+| Formateador | Para qué | Ejemplo |
+| ----------- | -------- | ------- |
+| `DateTimeFormat` | fechas y horas | `jueves, 22 de octubre de 2026` |
+| `NumberFormat` | números y monedas | `$ 2.433.232,56` (`es-AR`) o `$2,433,232.56` (`en-US`) |
+| `RelativeTimeFormat` | tiempo relativo | `ayer`, `dentro de 3 horas` |
+| `ListFormat` | listas con «y» | `Caracas, Houston y Madrid` |
+| `DisplayNames` | nombres de países o idiomas | `Venezuela` (de `'VE'`) |
+
+**Por qué sirve para las zonas horarias.** `DateTimeFormat` tiene la opción
+`timeZone`, que entiende nombres como `America/Chicago`. Por dentro trae la base
+de datos oficial de zonas horarias, con las reglas del horario de verano de
+cada lugar. Con la misma zona y dos fechas se ve el cambio:
+
+```text
+1 de julio:      1:00:00 PM CDT   (UTC-5)
+1 de diciembre: 12:00:00 PM CST   (UTC-6)
+```
+
+El mismo mediodía UTC da horas distintas porque Houston cambió de horario. Con
+un `'GMT-5'` fijo, diciembre saldría mal.
+
+**En qué se diferencia de los pipes de Angular:**
+
+| | Pipe `date` de Angular | `Intl` |
+| --- | --- | --- |
+| Quién tiene los datos del idioma | Tu app, tras `registerLocaleData` | El navegador |
+| Zona horaria | Solo desfases (`'GMT-4'`) | Nombres (`America/Chicago`) |
+| Idiomas | Solo los que registraste | Casi todos, sin registrar |
+
+Para tener en cuenta: el texto exacto puede variar un poco entre navegadores y
+versiones (espacios, puntos, la forma de «p. m.»), y crear un formateador
+cuesta algo, así que si formatearas miles de valores conviene crearlo una vez y
+reutilizarlo.
 
 ### El código
 
