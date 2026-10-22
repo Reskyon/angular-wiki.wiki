@@ -13,7 +13,7 @@ mientras lees: cada módulo describe algo que se puede ver ahí. Para correrlo
 en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-los pipes de texto y los de números.
+los pipes de texto, los de números y los de fecha.
 
 **Qué vas a aprender:**
 
@@ -23,6 +23,9 @@ los pipes de texto y los de números.
 - **Pipes de números.** Formatear con `number`, `currency` y `percent`, y qué
   significa el texto `'1.2-2'`
   ([Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent)).
+- **Pipes de fecha.** Formatear fechas con `date`: formatos predefinidos,
+  formatos propios y zona horaria
+  ([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -277,3 +280,126 @@ Registrando los datos del *locale* (`registerLocaleData` con
 `2.433.232,56`: los separadores cambian con el idioma.
 
 <!-- /study-guide:section:pipes-pp2-pipes-de-numeros -->
+
+<!-- study-guide:section:pipes-pp3-pipes-de-fecha -->
+
+## Módulo PP3: Pipes de fecha: `date`
+
+### El problema que resuelve
+
+Una fecha de JavaScript, mostrada tal cual, es un texto enorme e ilegible:
+`Thu Oct 22 2026 15:09:05 GMT-0300 (...)`. Cada usuario quiere verla distinta:
+`22/10/26`, «jueves 22 de octubre», solo la hora. El pipe `date` convierte el
+mismo valor en el formato que pidas, sin cambiar el dato.
+
+### El código
+
+La clase solo guarda la fecha en una señal, y el componente importa `DatePipe`:
+
+```ts
+customDate = signal(new Date())
+```
+
+```html
+{{ customDate() | date }}
+{{ customDate() | date: 'medium' : 'GMT-4' }}
+{{ customDate() | date: "d MMM, yyyy 'at' hh:mm a" }}
+{{ customDate() | date: 'fullDate' }}
+{{ customDate() | date: 'yyyy-MM-dd' }}
+```
+
+Con el *locale* por defecto (`en-US`) y la fecha 22 de octubre de 2026,
+15:09:05, se ve:
+
+| Pipe | Resultado |
+| ---- | --------- |
+| `date` | `Oct 22, 2026` |
+| `date: 'medium' : 'GMT-4'` | `Oct 22, 2026, 2:09:05 PM` (cambia según tu zona) |
+| `date: "d MMM, yyyy 'at' hh:mm a"` | `22 Oct, 2026 at 03:09 PM` |
+| `date: 'fullDate'` | `Thursday, October 22, 2026` |
+| `date: 'shortDate'` | `10/22/26` |
+| `date: 'shortTime'` | `3:09 PM` |
+| `date: 'mediumTime'` | `3:09:05 PM` |
+| `date: 'yyyy-MM-dd'` | `2026-10-22` |
+| `date: 'EEEE, MMMM d'` | `Thursday, October 22` |
+
+### Cómo funciona por dentro
+
+**Los argumentos.** `date: formato : zonaHoraria : locale`. Los tres son
+opcionales. Sin formato usa `mediumDate`. Sin zona horaria usa la del
+navegador. `'GMT-4'` es una zona dada como desfase respecto a GMT.
+
+**Los formatos predefinidos (*presets*).** Son nombres ya hechos que además
+respetan el *locale*:
+
+- Solo fecha: `shortDate`, `mediumDate`, `longDate`, `fullDate`.
+- Solo hora: `shortTime`, `mediumTime`, `longTime`, `fullTime`.
+- Fecha y hora juntas: `short`, `medium`, `long`, `full`.
+
+**Los formatos propios.** Cada letra es una parte de la fecha:
+
+| Letras | Significan |
+| ------ | ---------- |
+| `d`, `MMM`, `MMMM`, `yyyy` | día, mes corto, mes completo, año |
+| `EEEE` | nombre completo del día de la semana |
+| `hh`, `mm`, `a` | hora (12 h), minutos, AM/PM |
+| `z` | zona horaria |
+
+Lo que no sea una letra de formato va entre comillas simples, como `'at'`.
+Por eso el formato completo se escribe entre comillas dobles: `"d MMM, yyyy 'at' hh:mm a"`.
+
+**Cuidado con `MM` y `mm`.** `MM` es el **mes** y `mm` son los **minutos**.
+Con la misma fecha, `'yyyy-mm-dd'` muestra `2026-09-22`: los minutos (09) en
+lugar del mes (10).
+
+### Errores comunes
+
+- **Confundir `MM` con `mm`.** Es el error más frecuente en un formato propio.
+- **Olvidar las comillas en el texto fijo** (`at` sin comillas se interpreta
+  como letras de formato).
+- **Pensar que `date` cambia la zona horaria del dato.** Solo cambia cómo se
+  muestra; el valor sigue siendo el mismo instante.
+- **Esperar otro idioma sin registrarlo.** Para `es` hay que registrar sus datos
+  con `registerLocaleData`, igual que en el [Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent).
+
+### Resumen
+
+`date` formatea fechas con un nombre predefinido (`fullDate`, `shortTime`) o con
+letras propias (`yyyy-MM-dd`). Acepta una zona horaria y un *locale* como
+segundo y tercer argumento. Recuerda: `MM` mes, `mm` minutos.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué diferencia hay entre `'MM'` y `'mm'` en el formato de `date`?
+
+**Respuesta:**
+
+`MM` es el mes y `mm` son los minutos. Si escribes `'yyyy-mm-dd'` obtienes los
+minutos donde esperabas el mes: el 22 de octubre de 2026 a las 15:09 se ve
+`2026-09-22`.
+
+#### 2. ¿Cuándo usar un formato predefinido y cuándo uno propio?
+
+**Respuesta:**
+
+El predefinido (`shortDate`, `fullDate`) se adapta solo al *locale*: el orden
+día/mes cambia según el país. Es lo mejor para mostrar fechas a personas. El
+propio (`yyyy-MM-dd`) da el mismo resultado en cualquier idioma, y sirve para
+entradas de formulario o APIs.
+
+#### 3. ¿Qué hace el tercer argumento de `date`?
+
+**Respuesta:**
+
+Es el *locale*: el idioma y la región con que se escriben nombres de meses y
+días y el orden de las partes. Primero hay que registrar los datos de ese
+idioma (`registerLocaleData` con `@angular/common/locales/es`).
+
+#### 4. ¿Cambia el pipe `date` el valor de la fecha?
+
+**Respuesta:**
+
+No. Solo cambia el texto que se muestra. Con una zona como `'GMT-4'` el
+instante es el mismo; solo se escribe con la hora de esa zona.
+
+<!-- /study-guide:section:pipes-pp3-pipes-de-fecha -->
