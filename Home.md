@@ -49,7 +49,7 @@ compila y las pone en un dominio (se explica en
 | Parte 2: Angular     | `02-bases/`       | [angular-basics.reskyon.com](https://angular-basics.reskyon.com/)  |
 | Parte 3: GIFs App    | `03-gifs-app/`    | [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/)      |
 | Parte 4: Country App | `04-country-app/` | [angular-country.reskyon.com](https://angular-country.reskyon.com/) |
-| Parte 5: Pipes App | `05-pipes-app/` | Sin publicar todavía (`npm start`) |
+| Parte 5: Pipes App | `05-pipes-app/` | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic) |
 
 La Parte 1 (`01-typescript-intro/`) no se publica: sus resultados se ven en la
 consola del navegador al ejecutarla en local.

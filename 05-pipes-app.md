@@ -7,9 +7,10 @@ Angular 22 creada con `ng new`, con Tailwind CSS y daisyUI para el aspecto,
 igual que la [Parte 4: Country App](04-country-app). Aquí no hay API ni
 servicios: cada pantalla es una prueba de un grupo de pipes.
 
-**Proyecto:** `05-pipes-app/`. **Sitio publicado:** esta parte todavía no está
-desplegada; para verla corre `npm start` dentro de la carpeta y abre
-`http://localhost:4200/`.
+**Proyecto:** `05-pipes-app/`. **Sitio publicado:**
+[angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic). Ábrelo
+mientras lees: cada módulo describe algo que se puede ver ahí. Para correrlo
+en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 los pipes de texto y los de números.
