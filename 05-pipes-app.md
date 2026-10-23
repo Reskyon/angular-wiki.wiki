@@ -13,7 +13,7 @@ mientras lees: cada módulo describe algo que se puede ver ahí. Para correrlo
 en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-los pipes de texto, los de números, los de fecha y un pipe propio.
+los pipes de texto, los de números, los de fecha, un pipe propio y el diseño responsive.
 
 **Qué vas a aprender:**
 
@@ -31,6 +31,9 @@ los pipes de texto, los de números, los de fecha y un pipe propio.
   `Intl` (qué es y para qué sirve) para mostrar la hora de Caracas, Houston y Madrid, con
   la opción de mostrar solo fecha o solo hora
   ([Módulo PP4](#módulo-pp4-un-pipe-propio-zona-horaria-con-intl)).
+- **Que se vea bien en el celular.** Pantallas responsive con los prefijos de
+  Tailwind (`md:`, `lg:`) y un navbar con menú de hamburguesa de daisyUI
+  ([Módulo PP5](#módulo-pp5-que-se-vea-bien-en-el-celular-responsive-con-tailwind-y-daisyui)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -719,3 +722,175 @@ cada segundo con `set`: una referencia nueva activa el pipe, mientras que
 modificar el mismo `Date` por dentro no lo haría.
 
 <!-- /study-guide:section:pipes-pp4-pipe-propio-zona-horaria -->
+
+<!-- study-guide:section:pipes-pp5-diseno-responsive -->
+
+## Módulo PP5: Que se vea bien en el celular: responsive con Tailwind y daisyUI
+
+### El problema que resuelve
+
+Abres la aplicación en el celular y hay dos cosas rotas. Las tarjetas de los
+pipes van en fila y se salen de la pantalla, con títulos tan largos como
+`Currency Pipe: currency: 'CAD' : 'symbol-narrow' : '1.2-2'` cortados. Y el
+navbar tiene el nombre de la app y cuatro botones en una sola línea, que no
+caben.
+
+Diseñar para que una página se adapte a cualquier ancho se llama **responsive**.
+La idea es que cada pantalla tenga la distribución que le conviene: en el
+celular, todo apilado; en una pantalla grande, en fila.
+
+### El código
+
+**Las tarjetas (`stats`).** daisyUI las pone en fila por defecto. Se les indica
+que sean verticales y que pasen a horizontales en pantallas grandes:
+
+```html
+<div class="stats stats-vertical lg:stats-horizontal shadow w-full">
+  <div class="stat place-items-center">
+    <div class="stat-title whitespace-normal text-center">Decimal Pipe: number: '1.2-2'</div>
+    <div class="stat-value whitespace-normal text-center">{{ totalSales() | number: '1.2-2' }}</div>
+  </div>
+</div>
+```
+
+**El navbar.** En el celular, los links van dentro de un menú desplegable con un
+botón de hamburguesa; desde pantallas medianas, vuelven a verse en la barra:
+
+```html
+<div class="navbar-start">
+  <div class="dropdown md:hidden">
+    <div tabindex="0" role="button" class="btn btn-ghost btn-square" aria-label="Open menu">
+      <!-- icono de tres rayas -->
+    </div>
+    <ul tabindex="0" class="menu dropdown-content bg-base-200 rounded-box z-10 mt-3 w-52 p-2 shadow">
+      @for (route of routes; track route.path) {
+        <li>
+          <a routerLinkActive="menu-active" [routerLink]="route.path" (click)="closeMenu()">{{ route.title }}</a>
+        </li>
+      }
+    </ul>
+  </div>
+  <a class="btn btn-ghost text-xl md:text-3xl" routerLink="/">{{ title() }}</a>
+</div>
+
+<div class="navbar-end hidden md:flex">
+  <!-- el menú horizontal de siempre -->
+</div>
+```
+
+Y en la clase del navbar:
+
+```ts
+private document = inject(DOCUMENT)
+
+routes = routes
+  .filter((route) => route.title)
+  .map((route) => ({ path: route.path ?? '', title: route.title as string }))
+
+closeMenu() {
+  ;(this.document.activeElement as HTMLElement | null)?.blur()
+}
+```
+
+### Cómo funciona por dentro
+
+**Puntos de corte (*breakpoints*).** Tailwind usa prefijos que significan «a
+partir de este ancho»:
+
+| Prefijo | Desde |
+| ------- | ----- |
+| (ninguno) | cualquier ancho, incluido el celular |
+| `sm:` | 640 px |
+| `md:` | 768 px |
+| `lg:` | 1024 px |
+
+Se escribe **primero lo del celular** y luego lo que cambia en pantallas más
+grandes. Por eso `stats-vertical lg:stats-horizontal` se lee: «vertical, y desde
+1024 px, horizontal».
+
+**Mostrar una cosa en el celular y otra en pantallas grandes.** Son dos bloques
+distintos, cada uno oculto donde no corresponde:
+
+- `md:hidden`: visible en el celular, oculto desde 768 px (el menú de hamburguesa).
+- `hidden md:flex`: oculto en el celular, visible desde 768 px (los botones de la barra).
+
+**Por qué `whitespace-normal`.** daisyUI pone a `stat-title` y `stat-value` la
+regla «no partir líneas». Eso corta un texto largo en una pantalla angosta.
+Con `whitespace-normal` el texto se parte en varias líneas, y `text-center`
+lo centra.
+
+**Cómo se abre el menú sin JavaScript.** El `dropdown` de daisyUI se abre cuando
+el botón tiene el **foco** (`tabindex="0"`) y se cierra cuando lo pierde. Es
+cómodo, pero al elegir un link el foco sigue en el menú y se queda abierto.
+Por eso `closeMenu()` le quita el foco al elemento activo con `blur()`. El
+`DOCUMENT` se inyecta, en lugar de usar `document` directamente, para no
+depender de una variable global.
+
+**Rutas sin título.** La ruta `**` (la redirección) no tiene `title`. Sin el
+`filter`, el menú mostraba un botón vacío. La barra horizontal tenía el mismo
+problema, solo que menos visible.
+
+### Errores comunes
+
+- **Escribir primero lo de pantalla grande.** Los prefijos son «desde este ancho
+  hacia arriba»: lo del celular va sin prefijo.
+- **Olvidar el `hidden` en el bloque que no corresponde**: se ven los dos
+  menús a la vez.
+- **Un botón de menú sin etiqueta**: un lector de pantalla solo dice «botón».
+  Por eso lleva `aria-label`, y el icono, `aria-hidden`.
+- **Probar solo en un monitor grande**: abre las herramientas de desarrollo y
+  activa el modo celular.
+- **Dejar que el menú siga abierto tras navegar**: hay que quitarle el foco.
+
+### Resumen
+
+Responsive es escribir la versión del celular primero y agregar cambios con
+prefijos (`md:`, `lg:`) para pantallas más grandes. En el navbar, dos bloques
+se ocultan y se muestran según el ancho; en las tarjetas, una sola clase cambia
+de vertical a horizontal.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué significa «mobile first» en Tailwind?
+
+**Respuesta:**
+
+Que las clases sin prefijo valen para todos los anchos, empezando por el
+celular, y los prefijos (`md:`, `lg:`) solo agregan cambios a partir de cierto
+ancho. Así se parte de la versión más simple y se va enriqueciendo.
+
+#### 2. ¿Qué diferencia hay entre `md:hidden` y `hidden md:flex`?
+
+**Respuesta:**
+
+`md:hidden` muestra el elemento en el celular y lo oculta desde 768 px.
+`hidden md:flex` hace lo contrario: lo oculta en el celular y desde 768 px lo
+muestra como `flex`. Juntos permiten tener un menú para cada tamaño.
+
+#### 3. ¿Por qué se oculta un bloque con CSS en lugar de crear uno distinto con `@if`?
+
+**Respuesta:**
+
+Porque el ancho de la pantalla lo conoce el CSS sin escribir código, y se
+adapta solo al girar el celular. Con `@if` habría que medir la pantalla y
+escuchar los cambios. La contrapartida es que ambos menús existen en el HTML,
+aunque uno esté oculto.
+
+#### 4. ¿Cómo se abre y se cierra el menú de daisyUI sin JavaScript?
+
+**Respuesta:**
+
+Con el foco: el `dropdown` se muestra mientras el botón (con `tabindex="0"`)
+tiene el foco y se oculta al perderlo. Por eso, tras elegir un link, se llama a
+`blur()` para quitar el foco y cerrarlo.
+
+#### 5. ¿Qué se necesita para que el botón de hamburguesa sea accesible?
+
+**Respuesta:**
+
+Un nombre que lea el lector de pantalla (`aria-label="Open menu"`), que sea
+alcanzable con el teclado (`tabindex="0"` y `role="button"`) y que el icono
+decorativo se marque `aria-hidden`, para que no lo anuncie como una imagen sin
+nombre.
+
+<!-- /study-guide:section:pipes-pp5-diseno-responsive -->
