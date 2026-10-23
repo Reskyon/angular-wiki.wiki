@@ -69,6 +69,10 @@ Un **pipe** (tubería) resuelve eso en la plantilla: toma un valor, lo
 transforma y entrega el resultado para mostrar. El valor original queda
 intacto.
 
+Documentación: [`LowerCasePipe`](https://angular.dev/api/common/LowerCasePipe),
+[`UpperCasePipe`](https://angular.dev/api/common/UpperCasePipe) y
+[`TitleCasePipe`](https://angular.dev/api/common/TitleCasePipe).
+
 ### El código
 
 El componente declara los datos y los pipes que usa en `imports`:
@@ -197,6 +201,10 @@ poner separadores de miles y agregar el símbolo a mano en la clase es
 repetitivo y depende del idioma. Los pipes `number`, `currency` y `percent` lo
 hacen según la configuración regional (*locale*).
 
+Documentación: [`DecimalPipe`](https://angular.dev/api/common/DecimalPipe) (el pipe `number`),
+[`CurrencyPipe`](https://angular.dev/api/common/CurrencyPipe) y
+[`PercentPipe`](https://angular.dev/api/common/PercentPipe).
+
 ### El código
 
 ```ts
@@ -307,6 +315,8 @@ Una fecha de JavaScript, mostrada tal cual, es un texto enorme e ilegible:
 `Thu Oct 22 2026 15:09:05 GMT-0300 (...)`. Cada usuario quiere verla distinta:
 `22/10/26`, «jueves 22 de octubre», solo la hora. El pipe `date` convierte el
 mismo valor en el formato que pidas, sin cambiar el dato.
+
+Documentación: [`DatePipe`](https://angular.dev/api/common/DatePipe).
 
 ### El código
 
@@ -587,6 +597,9 @@ Además, `date` no entiende nombres de zona como `America/Chicago`. La
 herramienta del navegador que sí los entiende es `Intl.DateTimeFormat`, que
 conoce las reglas reales de cada zona. Como Angular no trae un pipe que la use,
 se escribe uno propio.
+
+Documentación: [pipes personalizados](https://angular.dev/guide/templates/pipes) en la guía de Angular.
+Un pipe propio no tiene página en la referencia de la API, porque lo escribes tú.
 
 ### Qué es `Intl`
 
