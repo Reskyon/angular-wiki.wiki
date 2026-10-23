@@ -399,15 +399,23 @@ El encabezado del menú muestra una foto. Al principio venía de una dirección 
 internet; si esa dirección cae, la foto desaparece. Lo más seguro es guardar la
 imagen dentro del proyecto, en `public/assets/img/`.
 
+```ts
+// constants/gifs.constants.ts
+export const PROFILE_IMAGE_URL = '/assets/img/images.jpg'
+```
+
 ```html
 <img
-  class="rounded-full w-8 h-8 object-cover"
-  ngSrc="/assets/img/images.jpg"
-  width="531"
+  class="rounded-full w-8 h-8"
+  ngSrc="{{ profileImageUrl }}"
+  width="376"
   height="376"
   alt=""
 />
 ```
+
+La dirección vive en una constante (`PROFILE_IMAGE_URL`), igual que el nombre y
+el mensaje de bienvenida, y el componente la expone con `profileImageUrl`.
 
 - **La carpeta `public/`** se copia entera a la raíz del sitio al compilar
   (`angular.json` la tiene en `assets`). Por eso `public/assets/img/images.jpg`
@@ -418,11 +426,12 @@ imagen dentro del proyecto, en `public/assets/img/`.
   web, no a una carpeta del disco.
 - **`ngSrc` con `NgOptimizedImage`** reemplaza al `src`. Pide `width` y `height`
   para reservar el lugar antes de que cargue la imagen. Esos dos números son
-  las **medidas reales de la imagen**, no el tamaño en pantalla: si pones `32` y
-  `32` y la imagen es rectangular, Angular avisa que la proporción no coincide.
-- **El tamaño en pantalla** lo dan las clases (`w-8 h-8`). Como la foto es
-  rectangular y el círculo es cuadrado, `object-cover` la recorta al centro en
-  vez de estirarla.
+  las **medidas reales de la imagen** (aquí `376` por `376`), no el tamaño en
+  pantalla: si pones `32` y `32` y la imagen es rectangular, Angular avisa que la
+  proporción no coincide.
+- **El tamaño en pantalla** lo dan las clases (`w-8 h-8`). La foto es cuadrada,
+  así que entra justo en el círculo. Si fuera rectangular, la clase `object-cover`
+  la recortaría al centro en vez de estirarla.
 - **Caché en producción:** Nginx guarda las imágenes un año. Si reemplazas la
   foto con el mismo nombre, quien ya la tenía sigue viendo la vieja. Para
   cambiarla, usa un nombre nuevo.
@@ -485,7 +494,8 @@ pide la imagen por dirección web.
 Las medidas reales de la imagen, no el tamaño con el que se ve en pantalla. Con
 ellas Angular reserva el espacio antes de que cargue y comprueba la proporción.
 El tamaño visible se da con CSS (`w-8 h-8`), y si la proporción no coincide con
-el recuadro, `object-cover` recorta la imagen en vez de estirarla.
+el recuadro, `object-cover` recorta la imagen en vez de estirarla. Si la imagen
+ya es cuadrada, como la foto de perfil (`376` por `376`), no hace falta.
 
 <!-- /study-guide:section:gifs-g3-dashboard -->
 
@@ -508,16 +518,22 @@ interface MenuOption {
   label: string
   route: string
   subLabel: string
+  externalUrl?: string
+  target?: Target
+  rel?: Rel
 }
 
-menuOptions: MenuOption[] = [
+// constants/gifs.constants.ts
+export const menuOptions: MenuOption[] = [
   { icon: 'fa-solid fa-chart-line', label: 'Trending', route: 'trending', subLabel: 'Popular gifs' },
   { icon: 'fa-solid fa-magnifying-glass', label: 'Search', route: 'search', subLabel: 'Find gifs' },
 ]
 ```
 
 La `interface` define la forma de cada opción: TypeScript avisa si falta un campo
-o si se escribe mal.
+o si se escribe mal. Los campos con `?` son opcionales: solo los usan las opciones
+que salen de la app (más abajo). El arreglo vive en un archivo de constantes y el
+componente lo importa (`menuOptions: MenuOption[] = menuOptions`).
 
 ### La plantilla
 
@@ -564,27 +580,45 @@ El menú vive dentro del dashboard, así que `'trending'` se cuenta desde
 
 ### Un enlace a una página fuera de la app: la wiki
 
-Además de las opciones del arreglo, el menú tiene un enlace a la página de esta
-app en la wiki pública. Es una dirección de otro sitio, así que no es un
-`routerLink`: es un `<a>` normal.
+El menú también tiene un enlace a la página de esta app en la wiki pública. Es
+una dirección de otro sitio, así que no puede ser un `routerLink`: tiene que ser
+un `<a>` normal. Es una opción más del mismo arreglo, con los campos opcionales
+llenos:
 
 ```ts
-wikiUrl = 'https://angular-wiki.reskyon.com/03-gifs-app/'
+{
+  icon: 'fa-solid fa-book',
+  label: 'Angular Wiki',
+  route: '',
+  subLabel: 'Theory of this app',
+  externalUrl: WIKI_URL, // 'https://angular-wiki.reskyon.com/03-gifs-app/'
+  target: '_blank',
+  rel: 'noopener noreferrer',
+}
 ```
+
+La plantilla elige qué tipo de enlace dibujar según tenga `externalUrl` o no:
 
 ```html
-<a [href]="wikiUrl" target="_blank" rel="noopener noreferrer">
-  <i class="fa-solid fa-book"></i>
-  <span>Wiki</span>
-</a>
+@for (option of menuOptions; track option.route) {
+  @if (option.externalUrl) {
+    <a [href]="option.externalUrl" [attr.target]="option.target" [attr.rel]="option.rel">
+      ...
+    </a>
+  } @else {
+    <a [routerLink]="option.route" routerLinkActive="bg-blue-800">...</a>
+  }
+}
 ```
 
-- `target="_blank"` lo abre en una pestaña nueva, para no sacar al usuario de la
+- `target: '_blank'` lo abre en una pestaña nueva, para no sacar al usuario de la
   app.
-- `rel="noopener noreferrer"` evita que la página nueva pueda controlar la
+- `rel: 'noopener noreferrer'` evita que la página nueva pueda controlar la
   pestaña de origen.
-- Va escrito aparte del `@for` porque no es una ruta de Angular: no tiene
-  `routerLinkActive` ni se marca como página actual.
+- `Target` y `Rel` son tipos con los valores permitidos (`'_self' | '_blank'`,
+  `'noopener noreferrer' | ...`): si escribes mal uno, falla al compilar.
+- El enlace externo no lleva `routerLinkActive`: no es una página de la app, así
+  que nunca se marca como la actual.
 
 ### Array simple o signal
 
