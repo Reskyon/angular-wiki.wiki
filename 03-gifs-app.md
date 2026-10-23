@@ -393,16 +393,55 @@ se queja de que no conoce esa etiqueta.
 - **Un componente, una responsabilidad**: el menú no sabe qué página se muestra,
   y las páginas no saben cómo se dibuja el menú.
 
+### La foto de perfil: dónde va la imagen
+
+El encabezado del menú muestra una foto. Al principio venía de una dirección de
+internet; si esa dirección cae, la foto desaparece. Lo más seguro es guardar la
+imagen dentro del proyecto, en `public/assets/img/`.
+
+```html
+<img
+  class="rounded-full w-8 h-8 object-cover"
+  ngSrc="/assets/img/images.jpg"
+  width="531"
+  height="376"
+  alt=""
+/>
+```
+
+- **La carpeta `public/`** se copia entera a la raíz del sitio al compilar
+  (`angular.json` la tiene en `assets`). Por eso `public/assets/img/images.jpg`
+  se pide como `/assets/img/images.jpg`, tanto con `ng serve` como en producción.
+  El `public/` no se escribe en la dirección.
+- **La barra inicial** es necesaria. Una ruta relativa al archivo del componente
+  (`../../../images.jpg`) no sirve: el navegador pide la imagen a una dirección
+  web, no a una carpeta del disco.
+- **`ngSrc` con `NgOptimizedImage`** reemplaza al `src`. Pide `width` y `height`
+  para reservar el lugar antes de que cargue la imagen. Esos dos números son
+  las **medidas reales de la imagen**, no el tamaño en pantalla: si pones `32` y
+  `32` y la imagen es rectangular, Angular avisa que la proporción no coincide.
+- **El tamaño en pantalla** lo dan las clases (`w-8 h-8`). Como la foto es
+  rectangular y el círculo es cuadrado, `object-cover` la recorta al centro en
+  vez de estirarla.
+- **Caché en producción:** Nginx guarda las imágenes un año. Si reemplazas la
+  foto con el mismo nombre, quien ya la tenía sigue viendo la vieja. Para
+  cambiarla, usa un nombre nuevo.
+
 ### Errores comunes
 
 - Usar una etiqueta sin agregar el componente a `imports`.
 - Cambiar el ancho del menú y olvidar el margen del contenido: el menú tapa el
   contenido.
+- Escribir `public/` en la dirección de la imagen o usar una ruta relativa al
+  componente: la imagen no carga.
+- Poner en `width` y `height` el tamaño en pantalla en vez de las medidas reales
+  de la imagen.
 
 ### Resumen
 
 Partir una plantilla grande en componentes = HTML más corto, cada pieza con un
-solo trabajo y dependencias visibles en `imports`.
+solo trabajo y dependencias visibles en `imports`. Las imágenes propias van en
+`public/` y se piden con una ruta que empieza en `/`.
 
 ### Preguntas de entrevista
 
@@ -428,6 +467,25 @@ del componente padre.
 
 Para evitar choques de nombre con etiquetas HTML nativas y con componentes de
 librerías, y para ubicar de dónde viene la etiqueta al leer una plantilla.
+
+#### 4. ¿Dónde pones una imagen propia para que cargue en local y en producción?
+
+**Respuesta:**
+
+En la carpeta `public/` del proyecto (por ejemplo `public/assets/img/foto.jpg`).
+Angular la copia a la raíz del sitio al compilar, así que se pide como
+`/assets/img/foto.jpg` en `ng serve` y en el servidor, sin escribir `public/`.
+Una ruta relativa al archivo del componente no funciona, porque el navegador
+pide la imagen por dirección web.
+
+#### 5. ¿Qué valores van en `width` y `height` de una imagen con `ngSrc`?
+
+**Respuesta:**
+
+Las medidas reales de la imagen, no el tamaño con el que se ve en pantalla. Con
+ellas Angular reserva el espacio antes de que cargue y comprueba la proporción.
+El tamaño visible se da con CSS (`w-8 h-8`), y si la proporción no coincide con
+el recuadro, `object-cover` recorta la imagen en vez de estirarla.
 
 <!-- /study-guide:section:gifs-g3-dashboard -->
 
@@ -504,6 +562,30 @@ route: '/trending'   // desde la raíz: apunta a /trending, que no existe
 El menú vive dentro del dashboard, así que `'trending'` se cuenta desde
 `/dashboard`. Con barra al inicio, la ruta se cuenta desde la raíz de la app.
 
+### Un enlace a una página fuera de la app: la wiki
+
+Además de las opciones del arreglo, el menú tiene un enlace a la página de esta
+app en la wiki pública. Es una dirección de otro sitio, así que no es un
+`routerLink`: es un `<a>` normal.
+
+```ts
+wikiUrl = 'https://angular-wiki.reskyon.com/03-gifs-app/'
+```
+
+```html
+<a [href]="wikiUrl" target="_blank" rel="noopener noreferrer">
+  <i class="fa-solid fa-book"></i>
+  <span>Wiki</span>
+</a>
+```
+
+- `target="_blank"` lo abre en una pestaña nueva, para no sacar al usuario de la
+  app.
+- `rel="noopener noreferrer"` evita que la página nueva pueda controlar la
+  pestaña de origen.
+- Va escrito aparte del `@for` porque no es una ruta de Angular: no tiene
+  `routerLinkActive` ni se marca como página actual.
+
 ### Array simple o signal
 
 El arreglo es fijo: no cambia mientras la app corre, así que una propiedad
@@ -556,6 +638,15 @@ típico y la app deja de ir a la página que esperabas.
 Un `href` pide la página nueva al servidor y recarga toda la app. `routerLink`
 deja que el enrutador de Angular cambie la vista sin recargar, conservando el
 estado y siendo mucho más rápido.
+
+#### 5. ¿Cómo pones en el menú un enlace a una página fuera de la app?
+
+**Respuesta:**
+
+Con un `<a [href]="...">` normal, no con `routerLink`, porque `routerLink` solo
+navega entre rutas de la propia app. Como sale del sitio, se abre en una pestaña
+nueva con `target="_blank"` y `rel="noopener noreferrer"`, para que la pestaña
+de origen quede protegida.
 
 <!-- /study-guide:section:gifs-g4-menu -->
 
