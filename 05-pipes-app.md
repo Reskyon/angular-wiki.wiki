@@ -13,7 +13,8 @@ mientras lees: cada módulo describe algo que se puede ver ahí. Para correrlo
 en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-los pipes de texto, los de números, los de fecha, un pipe propio y el diseño responsive.
+los pipes de texto, los de números, los de fecha, un pipe propio, el diseño responsive,
+los pipes poco comunes y `AsyncPipe`.
 
 **Qué vas a aprender:**
 
@@ -34,6 +35,13 @@ los pipes de texto, los de números, los de fecha, un pipe propio y el diseño r
 - **Que se vea bien en el celular.** Pantallas responsive con los prefijos de
   Tailwind (`md:`, `lg:`) y un navbar con menú de hamburguesa de daisyUI
   ([Módulo PP5](#módulo-pp5-que-se-vea-bien-en-el-celular-responsive-con-tailwind-y-daisyui)).
+- **Pipes poco comunes.** Elegir una frase según un valor (`i18nSelect`) o una
+  cantidad (`i18nPlural`, con el `#`), cortar una lista con `slice`, ver un
+  objeto con `json` y recorrerlo con `keyvalue`
+  ([Módulo PP6](#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue)).
+- **`AsyncPipe`.** Mostrar el valor de una promesa o de un observable sin
+  `subscribe()`, y encenderlos y apagarlos con una señal y un `@if`
+  ([Módulo PP7](#módulo-pp7-asyncpipe-promesas-y-observables)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -962,3 +970,385 @@ decorativo se marque `aria-hidden`, para que no lo anuncie como una imagen sin
 nombre.
 
 <!-- /study-guide:section:pipes-pp5-diseno-responsive -->
+
+<!-- study-guide:section:pipes-pp6-pipes-poco-comunes -->
+
+## Módulo PP6: Pipes poco comunes: `i18nSelect`, `i18nPlural`, `slice`, `json` y `keyvalue`
+
+### El problema que resuelve
+
+Con una lista de personajes en pantalla aparecen preguntas que `uppercase` y
+`date` no resuelven:
+
+- Quieres decir «invitarlo» o «invitarla» según el género, sin escribir un
+  `@if` por cada caso.
+- Quieres decir «no hay nadie», «hay una persona» o «hay 5 personas» sin
+  armar la frase a mano.
+- Quieres mostrar solo una parte de la lista, ver un objeto como texto o
+  recorrer sus propiedades.
+
+Para cada una hay un pipe. Todos están en la página `uncommon` de la app, y por
+eso se llaman «poco comunes»: no se usan todos los días, pero ahorran código.
+
+### `i18nSelect`: elegir una frase según un valor
+
+Recibe un texto y un **mapa**. Busca en el mapa la propiedad que se llama igual
+que el texto y devuelve su valor:
+
+```ts
+invitationMap = {
+  male: 'invitarlo',
+  female: 'invitarla',
+}
+```
+
+```html
+{{ client().gender | i18nSelect: invitationMap }}
+```
+
+Si `gender` es `'male'` muestra `invitarlo`. Si el valor no está en el mapa,
+usa la propiedad `other`, y si tampoco existe, muestra un texto vacío.
+
+### `i18nPlural`: elegir según una cantidad
+
+Es parecido, pero recibe un **número**. Las claves del mapa que empiezan con
+`=` son coincidencias exactas, y `other` es el respaldo:
+
+```ts
+listMap = {
+  '=0': 'there is no one',
+  '=1': 'there is one person',
+  other: 'there are # people',
+}
+```
+
+```html
+Right now
+<strong>{{ characterList().length | i18nPlural: listMap }}</strong>
+waiting.
+```
+
+- Con 0 personajes sale «there is no one» y con 1, «there is one person».
+- Con cualquier otro número se usa `other`, y el `#` se reemplaza por el
+  número: con 5 sale «there are 5 people».
+- El `#` solo funciona **dentro del mensaje**, no en la clave. Por eso `=0` y
+  `=1` no lo llevan: ya sabes cuál es el número.
+- El pipe devuelve la frase completa. El texto alrededor no debe repetirla:
+  por eso el template solo pone «Right now» antes y «waiting.» después.
+
+`characterList` es una señal. Hay que escribir `characterList().length`: sin
+los paréntesis, `.length` mide la función y siempre da 0.
+
+### `slice`, `json` y `keyvalue`
+
+`slice` corta una parte de un arreglo (o de un texto), igual que el `slice` de
+JavaScript: el primer número es dónde empieza, el segundo dónde termina, y un
+número negativo cuenta desde el final. **No modifica** el arreglo original.
+
+```html
+{{ characterList() | slice: 0 : 3 }}   <!-- los primeros tres -->
+{{ characterList() | slice: -3 }}      <!-- los últimos tres -->
+{{ characterList() | slice: 1 : 4 }}   <!-- del segundo al cuarto -->
+```
+
+`json` convierte un valor en texto con forma de JSON, con sangría. Sirve para
+ver qué trae un objeto o un arreglo mientras desarrollas. Se pone dentro de un
+`<pre>` para que se conserven los saltos de línea:
+
+```html
+<pre>{{ characterList() | slice: 0 : 4 | json }}</pre>
+```
+
+`keyvalue` convierte un objeto en una lista de pares `{ key, value }`, que se
+puede recorrer con `@for`:
+
+```html
+@for (item of personProfile | keyvalue; track $index) {
+  <p>
+    <strong>{{ item.key }}:</strong> {{ item.value.toString() | titlecase }}
+  </p>
+}
+```
+
+- Por defecto ordena por la clave, de la A a la Z: aunque el objeto se escriba
+  `name, age, gender, address`, en pantalla sale `address, age, gender, name`.
+- `item.value` puede ser texto o número, por eso se llama `toString()` antes de
+  `titlecase`, que solo acepta texto.
+
+### Cómo funciona por dentro
+
+- Los tres primeros reciben un valor y devuelven otro; no cambian el dato
+  original, igual que los pipes de los módulos anteriores.
+- `i18nSelect` e `i18nPlural` son una forma de escribir un `@switch` dentro de
+  una expresión: el mapa hace de lista de casos.
+- Se pueden encadenar: `characterList() | slice: 0 : 4 | json` primero corta y
+  luego convierte.
+- Cada pipe se importa en `imports` del componente (`I18nSelectPipe`,
+  `I18nPluralPipe`, `SlicePipe`, `JsonPipe`, `KeyValuePipe`, `TitleCasePipe`).
+
+### Errores comunes
+
+- **Olvidar los paréntesis de la señal**: `characterList.length` mide la
+  función; hay que escribir `characterList().length`.
+- **Poner el `#` en la clave del mapa** (`'#'`): no funciona, va en el mensaje.
+- **Repetir en el template lo que ya dice la frase del mapa**: sale «hay hay
+  5 personas».
+- **Cambiar un arreglo con `pop()` y devolver el mismo arreglo en una señal**:
+  la señal no ve el cambio porque es el mismo objeto. Hay que devolver uno
+  nuevo, por ejemplo `prev.slice(0, -1)`.
+- **Esperar que `keyvalue` respete el orden del objeto**: ordena por clave.
+
+### Resumen
+
+`i18nSelect` elige una frase según un texto e `i18nPlural` según un número
+(con `#` para poner ese número en la frase). `slice` corta un arreglo sin
+tocarlo, `json` lo muestra como texto y `keyvalue` convierte un objeto en una
+lista que se puede recorrer.
+
+### Preguntas de entrevista
+
+#### 1. ¿Para qué sirven `i18nSelect` e `i18nPlural`, y en qué se parecen?
+
+**Respuesta:**
+
+Los dos eligen una frase de un mapa. `i18nSelect` busca por un texto (por
+ejemplo el género) e `i18nPlural` por una cantidad. En los dos, la clave
+`other` es el respaldo cuando nada coincide. Evitan escribir `@if` o `@switch`
+para cada caso en la plantilla.
+
+#### 2. ¿Qué hace el `#` en el mapa de `i18nPlural`?
+
+**Respuesta:**
+
+Es un marcador dentro del mensaje: el pipe lo reemplaza por el número que
+recibió. Con 5, `'there are # people'` queda `'there are 5 people'`. No sirve
+en las claves, y los casos `=0` y `=1` no lo necesitan porque el número ya se
+conoce.
+
+#### 3. ¿Qué diferencia hay entre la clave `'=1'` y la clave `other`?
+
+**Respuesta:**
+
+`'=1'` coincide solo cuando el número es exactamente 1. `other` coincide con
+cualquier número que no tenga una clave exacta. El pipe revisa primero las
+claves exactas y, si ninguna calza, usa `other`.
+
+#### 4. ¿Modifica `slice` el arreglo original?
+
+**Respuesta:**
+
+No. Devuelve un arreglo nuevo con la parte pedida y deja el original igual.
+Por eso en la pantalla se puede mostrar la lista completa y, al lado, solo sus
+tres primeros elementos.
+
+#### 5. ¿En qué orden recorre `keyvalue` las propiedades de un objeto?
+
+**Respuesta:**
+
+Por defecto ordena por clave, de la A a la Z, sin importar el orden en que se
+escribió el objeto. Si necesitas otro orden, el pipe acepta una función de
+comparación como argumento.
+
+#### 6. ¿Por qué `characterList.length` daba siempre 0 si `characterList` es una señal?
+
+**Respuesta:**
+
+Porque una señal es una función, y `.length` de una función es la cantidad de
+parámetros que recibe: cero. Para leer el arreglo hay que llamar a la señal,
+`characterList()`, y recién entonces pedir `.length`.
+
+<!-- /study-guide:section:pipes-pp6-pipes-poco-comunes -->
+
+<!-- study-guide:section:pipes-pp7-asyncpipe -->
+
+## Módulo PP7: `AsyncPipe`: promesas y observables
+
+### El problema que resuelve
+
+Una promesa o un observable entregan su valor **más tarde**: la promesa a los 2
+segundos, el observable cada segundo. Normalmente tendrías que escribir
+`subscribe()` o `.then()` en la clase, guardar el resultado en una variable y,
+para observables, acordarte de cancelar la suscripción al salir.
+
+El pipe `async` hace todo eso solo: se suscribe, entrega el último valor que
+llegó y cancela la suscripción cuando ya no hace falta.
+
+### El código con una promesa
+
+```ts
+isPromiseActive = signal(true)
+promiseValue = signal(this.createPromise())
+
+createPromise(): Promise<string> {
+  return new Promise((resolve) => {
+    setTimeout(() => resolve('Promise resolved successfully!'), 2000)
+  })
+}
+```
+
+```html
+@if (isPromiseActive()) {
+  @if (promiseValue() | async; as value) {
+    <p>{{ value }}</p>
+  } @else {
+    <p>Loading...</p>
+  }
+}
+```
+
+- Mientras no hay valor, `async` devuelve `null`, así que el `@if` muestra el
+  `@else` («Loading...»). A los 2 segundos llega el texto y el `@if` lo
+  muestra.
+- `; as value` guarda el valor en una variable para usarla dentro del bloque.
+  Como ya es el texto, no lleva otro `| async`.
+- `promiseValue` es una señal, por eso se lee con `promiseValue()`.
+
+### El código con un observable
+
+```ts
+myObservable = interval(1000).pipe(tap((value) => console.log(value)))
+isSubscribed = signal(true)
+```
+
+```html
+@if (isSubscribed()) {
+  @if (myObservable | async; as value) {
+    <p>Observable: <strong>{{ value }}</strong></p>
+  } @else {
+    <p>Loading...</p>
+  }
+}
+```
+
+`interval(1000)` emite 0, 1, 2, 3… un número por segundo y nunca termina. El
+`tap` solo escribe cada valor en la consola, para que veas si la suscripción
+sigue viva. Un observable puede emitir muchas veces, y el pipe actualiza la
+pantalla con cada valor nuevo.
+
+### Encender y apagar con una señal
+
+Los botones no llaman a `subscribe()` ni a `unsubscribe()`. Solo cambian una
+señal, y el `@if` pone o quita el pipe de la plantilla:
+
+```ts
+subscribeToObservable(): void {
+  this.isSubscribed.set(true)
+}
+
+cancelSubscription(): void {
+  this.isSubscribed.set(false)
+}
+```
+
+```html
+<button [disabled]="isSubscribed()" (click)="subscribeToObservable()">Subscribe</button>
+<button [disabled]="!isSubscribed()" (click)="cancelSubscription()">Cancel Subscription</button>
+```
+
+Cuando el `@if` quita el pipe, el pipe se destruye y **cancela la suscripción
+por su cuenta**. Al volver a ponerlo, se suscribe de nuevo y el contador
+empieza otra vez desde 0. Cada botón se deshabilita cuando no tiene sentido
+usarlo.
+
+Con la promesa se hace igual, con una diferencia: una promesa se resuelve **una
+sola vez** y no se puede cancelar. Si al volver a activar la card reutilizaras
+la misma promesa, ya estaría resuelta y el valor aparecería de golpe, sin
+esperar los 2 segundos. Por eso el botón crea una promesa nueva:
+
+```ts
+triggerPromise(): void {
+  this.promiseValue.set(this.createPromise())
+  this.isPromiseActive.set(true)
+}
+
+resetPromise(): void {
+  this.isPromiseActive.set(false)
+}
+```
+
+Al apagar la card, la promesa sigue corriendo en segundo plano, pero el pipe ya
+no está y nadie escucha el resultado.
+
+### Cómo funciona por dentro
+
+- `async` se suscribe en cuanto aparece en la plantilla y avisa a Angular
+  cuando llega un valor, para que la pantalla se actualice.
+- Antes del primer valor devuelve `null`.
+- Cuando se destruye (porque el `@if` lo quitó o porque se cerró el
+  componente), cancela la suscripción. Por eso no hay que escribir
+  `ngOnDestroy` para esto.
+- `interval` es un observable **frío** (*cold*): cada suscripción empieza su
+  propia cuenta desde 0.
+
+### Errores comunes
+
+- **Poner un segundo `| async` sobre el valor ya resuelto** (`{{ value | async }}`):
+  `value` ya es el texto, no una promesa; la compilación falla.
+- **Usar `| async` varias veces sobre el mismo observable frío**: cada uso crea
+  su propia suscripción, y con `interval` serían varios contadores y varios
+  `console.log`. Si necesitas el valor en varios lugares, guárdalo con `as`.
+- **Esperar que el `@if` muestre el 0**: `@if` trata el `0` como falso, así que
+  el contador muestra «Loading...» los dos primeros segundos (el primero porque
+  no llegó nada, el segundo porque llegó el 0).
+- **Reutilizar una promesa ya resuelta** para «volver a cargar»: no vuelve a
+  esperar. Hay que crear una nueva.
+- **Llamar `subscribe()` a mano y no guardar la suscripción**: no podrás
+  cancelarla, y cada clic crea otra.
+
+### Resumen
+
+`async` se suscribe a una promesa o a un observable, muestra el último valor
+(`null` mientras no hay ninguno) y cancela la suscripción al desaparecer. Para
+encender y apagar, basta una señal y un `@if`. Con promesas hay que crear una
+nueva cada vez, porque solo se resuelven una vez.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué ventajas tiene `async` frente a hacer `subscribe()` en la clase?
+
+**Respuesta:**
+
+Se suscribe y cancela la suscripción solo, así que no hay fugas por olvidar el
+`unsubscribe()`. Además actualiza la pantalla cada vez que llega un valor y
+evita guardar el resultado en una variable de la clase.
+
+#### 2. ¿Qué devuelve `async` antes de que llegue el primer valor?
+
+**Respuesta:**
+
+`null`. Por eso se combina con `@if (… | async; as value)` y un `@else`: el
+`@else` cubre la espera y el bloque principal se muestra cuando ya hay valor.
+
+#### 3. ¿Por qué el contador muestra «Loading...» durante dos segundos y no uno?
+
+**Respuesta:**
+
+Porque `interval` emite el primer valor, `0`, al pasar un segundo, y `@if` lo
+trata como falso, igual que a `null`. El primer valor «verdadero» (el 1) llega
+al segundo 2.
+
+#### 4. ¿Cómo cancelas la suscripción de un `async` sin llamar a `unsubscribe()`?
+
+**Respuesta:**
+
+Quitando el pipe de la plantilla, por ejemplo con un `@if` que depende de una
+señal. Al destruirse, el pipe cancela la suscripción por su cuenta. Al volver a
+mostrarlo, se suscribe de nuevo.
+
+#### 5. ¿Por qué hay que crear una promesa nueva para «volver a ejecutarla»?
+
+**Respuesta:**
+
+Porque una promesa se resuelve una sola vez y recuerda su resultado. Si el pipe
+se suscribe a una promesa ya resuelta, recibe el valor de inmediato, sin esperar.
+Una promesa nueva vuelve a empezar la espera.
+
+#### 6. ¿Qué pasa si usas `| async` tres veces sobre `interval(1000)`?
+
+**Respuesta:**
+
+Se crean tres suscripciones, y como `interval` es frío, cada una tiene su propio
+contador y escribe en la consola por separado. Para compartir una sola, guarda
+el valor con `as` en un `@if`, o convierte el observable en una señal.
+
+<!-- /study-guide:section:pipes-pp7-asyncpipe -->
