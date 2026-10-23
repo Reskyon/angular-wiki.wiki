@@ -24,7 +24,7 @@ los pipes de texto, los de números, los de fecha, un pipe propio y el diseño r
   significa el texto `'1.2-2'`
   ([Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent)).
 - **Pipes de fecha.** Formatear fechas con `date`: formatos predefinidos,
-  formatos propios, el idioma de la app con `LOCALE_ID`, zona horaria y una
+  formatos propios, el idioma de la app con `LOCALE_ID` (y cómo cambiarlo), zona horaria y una
   fecha que avanza sola con `effect`
   ([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
 - **Un pipe propio.** Escribir un pipe con `@Pipe` y `transform`, y usar
@@ -335,40 +335,82 @@ Con el *locale* por defecto (`en-US`) y la fecha 22 de octubre de 2026,
 
 La tabla de arriba es con el *locale* por defecto (`en-US`). La aplicación
 puede cambiar el idioma **una sola vez**, para todos los pipes, en
-`app.config.ts`:
+`app.config.ts`. Son dos pasos: `registerLocaleData` carga los datos de cada
+idioma que vas a usar, y `LOCALE_ID` le dice a los pipes cuál usar.
 
 ```ts
 import localeEsAr from '@angular/common/locales/es-AR'
+import localeFr from '@angular/common/locales/fr'
+import localeEn from '@angular/common/locales/en'
 
 registerLocaleData(localeEsAr)
+registerLocaleData(localeFr)
+registerLocaleData(localeEn)
 
 export const appConfig: ApplicationConfig = {
   providers: [{ provide: LOCALE_ID, useValue: 'es-AR' }],
 }
 ```
 
-Son dos pasos: `registerLocaleData` carga los datos del idioma (sin eso
-Angular se queja de que faltan) y `LOCALE_ID` le dice a los pipes cuál usar.
-Con `es-AR`, la misma fecha (22 de octubre de 2026, 15:09:05) se ve así:
+Si un idioma **no está registrado**, los pipes fallan. Es la causa más común de
+«el francés no me anda»: con `fr-FR` hay que registrar `fr` (el `-FR` usa los
+datos de `fr`).
 
-| Pipe | `en-US` | `es-AR` |
-| ---- | ------- | ------- |
-| `date` | `Oct 22, 2026` | `22 oct 2026` |
-| `date: 'fullDate'` | `Thursday, October 22, 2026` | `jueves, 22 de octubre de 2026` |
-| `date: 'shortDate'` | `10/22/26` | `22/10/26` |
-| `date: 'shortTime'` | `3:09 PM` | `3:09 p. m.` |
-| `date: 'yyyy-MM-dd'` | `2026-10-22` | `2026-10-22` |
-| `number: '1.2-2'` (2433232.5567) | `2,433,232.56` | `2.433.232,56` |
-| `percent: '1.2-2'` (0.8567) | `85.67%` | `85,67%` |
+Con `es-AR`, `en-US` y `fr-FR`, la misma fecha (22 de octubre de 2026,
+15:09:05) y los mismos números se ven así:
+
+| Pipe | `en-US` | `es-AR` | `fr-FR` |
+| ---- | ------- | ------- | ------- |
+| `date` | `Oct 22, 2026` | `22 oct 2026` | `22 oct. 2026` |
+| `date: 'fullDate'` | `Thursday, October 22, 2026` | `jueves, 22 de octubre de 2026` | `jeudi 22 octobre 2026` |
+| `date: 'shortDate'` | `10/22/26` | `22/10/26` | `22/10/2026` |
+| `date: 'shortTime'` | `3:09 PM` | `3:09 p. m.` | `15:09` |
+| `date: 'yyyy-MM-dd'` | `2026-10-22` | `2026-10-22` | `2026-10-22` |
+| `number: '1.2-2'` (2433232.5567) | `2,433,232.56` | `2.433.232,56` | `2 433 232,56` |
+| `percent: '1.2-2'` (0.8567) | `85.67%` | `85,67%` | `85,67 %` |
+
+En francés los miles se separan con un espacio y el `%` lleva un espacio antes.
 
 Tres cosas para notar:
 
 - Los **formatos predefinidos** (`fullDate`, `shortTime`) cambian de orden y de
   idioma solos. Es la gran ventaja de usarlos.
-- Un formato **propio** cambia sólo en lo que depende del idioma: `EEEE, MMMM d`
-  da `jueves, octubre 22`, que en español suena raro; para eso se escribe
-  `"EEEE, d 'de' MMMM"`. Y un texto entre comillas, como `'at'`, no se traduce.
+- Un formato **propio** cambia sólo en lo que depende del idioma, los nombres:
+  `EEEE, MMMM d` da `jueves, octubre 22`, que en español suena raro; para eso se
+  escribe `"EEEE, d 'de' MMMM"`. El orden de las partes lo pones tú. Y un texto
+  entre comillas, como `'at'`, no se traduce.
 - `yyyy-MM-dd` no cambia nunca: por eso sirve para formularios y APIs.
+
+**Cambiar el idioma mientras la app corre.** En vez de un valor fijo, el
+proveedor puede usar una **fábrica** (*factory*): una función que Angular llama
+para obtener el valor. Así `LOCALE_ID` sale de un servicio que guarda el idioma
+elegido:
+
+```ts
+{
+  provide: LOCALE_ID,
+  useFactory: (localeService: LocaleService) => localeService.getLocale,
+  deps: [LocaleService],
+}
+```
+
+```ts
+// LocaleService
+changeLocale(newLocale: AvailableLocale) {
+  localStorage.setItem('locale', newLocale)
+  this.currentLocale.set(newLocale)
+  window.location.reload()
+}
+```
+
+La trampa: Angular llama a la fábrica **una sola vez**, al arrancar, y los
+pipes leen `LOCALE_ID` al crearse. Cambiar la señal del servicio después no
+cambia el idioma de los pipes que ya existen. Por eso `changeLocale` guarda el
+idioma en `localStorage` y **recarga la página**: al arrancar de nuevo, la
+fábrica lee el idioma guardado.
+
+Si quisieras cambiar sin recargar, habría que pasar el idioma como tercer
+argumento de cada pipe (`{{ fecha | date: 'fullDate' : undefined : idioma() }}`).
 
 ### Una fecha que avanza sola
 
@@ -501,6 +543,24 @@ En `app.config.ts`: primero `registerLocaleData` con los datos del idioma
 `{ provide: LOCALE_ID, useValue: 'es-AR' }`. Sin el primero, los pipes fallan
 porque faltan los datos; sin el segundo, los datos están pero nadie los usa.
 
+#### 8. ¿Por qué cambiar la señal del servicio no cambia el idioma de los pipes?
+
+**Respuesta:**
+
+Porque `LOCALE_ID` se calcula una sola vez, cuando arranca la app: Angular llama
+a la fábrica una vez y los pipes toman ese valor al crearse. La señal sí cambia,
+pero nadie vuelve a pedirle el valor a la fábrica. Por eso el servicio guarda el
+idioma en `localStorage` y recarga la página.
+
+#### 9. Cambio el idioma a francés y la página falla. ¿Qué reviso primero?
+
+**Respuesta:**
+
+Que el idioma esté **registrado**: `registerLocaleData` con
+`@angular/common/locales/fr`. Si solo se registró `es-AR`, los pipes no
+encuentran los datos de `fr-FR` y fallan. Con `fr` registrado, `fr-FR` funciona,
+porque usa los datos de `fr`.
+
 <!-- /study-guide:section:pipes-pp3-pipes-de-fecha -->
 
 <!-- study-guide:section:pipes-pp4-pipe-propio-zona-horaria -->
@@ -583,10 +643,12 @@ El pipe vive en `src/app/pipes/time-zone.pipe.ts`:
 ```ts
 @Pipe({ name: 'timeZone' })
 export class TimeZonePipe implements PipeTransform {
+  private localeId = inject(LOCALE_ID)
+
   transform(
     value: Date,
     timeZone?: string,
-    { locale = 'es-AR', dateStyle = 'short', timeStyle = 'medium' }: TimeZoneOptions = {},
+    { locale = this.localeId, dateStyle = 'short', timeStyle = 'medium' }: TimeZoneOptions = {},
   ): string {
     return new Intl.DateTimeFormat(locale, {
       dateStyle: dateStyle ?? undefined,
@@ -639,6 +701,12 @@ lo que está a la izquierda del `|` llega como **primer** parámetro de
 la firma es `(value, timeZone, options)` y no un solo objeto con todo adentro.
 Si `transform` recibe un solo objeto, Angular no compila y avisa de que se
 esperaba un argumento y llegaron dos.
+
+**El idioma por defecto sale de `LOCALE_ID`.** El pipe pide `LOCALE_ID` con
+`inject` y lo usa si no le pasas otro idioma. Así habla el mismo idioma que los
+pipes de Angular (`date`, `number`...) sin repetirlo. Si el idioma estuviera
+escrito a mano (`'es-AR'`), esta página seguiría en español aunque el resto
+cambiara a francés.
 
 **Solo fecha o solo hora.** `Intl` muestra la fecha con `dateStyle` y la hora
 con `timeStyle`. Si omites uno, esa parte no aparece. Pero `Intl` no acepta
