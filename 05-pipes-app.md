@@ -992,6 +992,8 @@ eso se llaman «poco comunes»: no se usan todos los días, pero ahorran código
 
 ### `i18nSelect`: elegir una frase según un valor
 
+Documentación: [`I18nSelectPipe`](https://angular.dev/api/common/I18nSelectPipe).
+
 Recibe un texto y un **mapa**. Busca en el mapa la propiedad que se llama igual
 que el texto y devuelve su valor:
 
@@ -1010,6 +1012,8 @@ Si `gender` es `'male'` muestra `invitarlo`. Si el valor no está en el mapa,
 usa la propiedad `other`, y si tampoco existe, muestra un texto vacío.
 
 ### `i18nPlural`: elegir según una cantidad
+
+Documentación: [`I18nPluralPipe`](https://angular.dev/api/common/I18nPluralPipe).
 
 Es parecido, pero recibe un **número**. Las claves del mapa que empiezan con
 `=` son coincidencias exactas, y `other` es el respaldo:
@@ -1040,6 +1044,10 @@ waiting.
 los paréntesis, `.length` mide la función y siempre da 0.
 
 ### `slice`, `json` y `keyvalue`
+
+Documentación: [`SlicePipe`](https://angular.dev/api/common/SlicePipe),
+[`JsonPipe`](https://angular.dev/api/common/JsonPipe) y
+[`KeyValuePipe`](https://angular.dev/api/common/KeyValuePipe).
 
 `slice` corta una parte de un arreglo (o de un texto), igual que el `slice` de
 JavaScript: el primer número es dónde empieza, el segundo dónde termina, y un
@@ -1172,6 +1180,8 @@ para observables, acordarte de cancelar la suscripción al salir.
 
 El pipe `async` hace todo eso solo: se suscribe, entrega el último valor que
 llegó y cancela la suscripción cuando ya no hace falta.
+
+Documentación: [`AsyncPipe`](https://angular.dev/api/common/AsyncPipe).
 
 ### El código con una promesa
 
