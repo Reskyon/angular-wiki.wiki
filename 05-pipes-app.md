@@ -14,7 +14,7 @@ en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 los pipes de texto, los de números, los de fecha, un pipe propio, el diseño responsive,
-los pipes poco comunes y `AsyncPipe`.
+los pipes poco comunes, `AsyncPipe` y un componente compartido.
 
 **Qué vas a aprender:**
 
@@ -42,6 +42,10 @@ los pipes poco comunes y `AsyncPipe`.
 - **`AsyncPipe`.** Mostrar el valor de una promesa o de un observable sin
   `subscribe()`, y encenderlos y apagarlos con una señal y un `@if`
   ([Módulo PP7](#módulo-pp7-asyncpipe-promesas-y-observables)).
+- **Un componente compartido.** El badge «Docs» que enlaza a la documentación de
+  cada pipe: `input()`, `computed()`, colores que Tailwind sí genera y
+  `ng-content select` para ponerlo junto al título de una card
+  ([Módulo PP8](#módulo-pp8-un-componente-compartido-el-badge-de-documentación)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1375,3 +1379,185 @@ contador y escribe en la consola por separado. Para compartir una sola, guarda
 el valor con `as` en un `@if`, o convierte el observable en una señal.
 
 <!-- /study-guide:section:pipes-pp7-asyncpipe -->
+
+<!-- study-guide:section:pipes-pp8-componente-docs-link -->
+
+## Módulo PP8: Un componente compartido: el badge de documentación
+
+### El problema que resuelve
+
+Cada sección de la app tiene un link a la documentación de Angular de su pipe.
+Si escribes el `<a>` con sus clases en cada sección, el mismo bloque queda
+copiado en una docena de lugares: para cambiar el color, el texto o la forma de
+abrir el link tendrías que tocarlos todos, y es fácil que uno quede distinto.
+
+Un **componente compartido** resuelve eso: el link se escribe una vez
+(`app-docs-link`) y cada sección solo dice qué pipe quiere.
+
+### El código
+
+El componente recibe cuatro datos con `input()`:
+
+```ts
+export class DocsLinkComponent {
+  name = input.required<string>()
+  label = input('Docs')
+  color = input<BadgeColor>('primary')
+  url = input<string>()
+  href = computed(() => this.url() ?? `https://angular.dev/api/common/${this.name()}`)
+  colorClass = computed(() => BADGE_COLORS[this.color()])
+}
+```
+
+```html
+<a
+  class="badge"
+  [class]="colorClass()"
+  [href]="href()"
+  [attr.title]="name()"
+  target="_blank"
+  rel="noopener noreferrer"
+>
+  {{ label() }}<span class="sr-only"> ({{ name() }}, opens in a new tab)</span>
+</a>
+```
+
+- `name` es obligatorio: es la clase del pipe (`DatePipe`) y de ahí sale la
+  dirección `angular.dev/api/common/DatePipe`.
+- `label` es el texto del badge. Por defecto dice «Docs»; en «Text Pipes» y
+  «Number Pipes» hay tres badges juntos, así que cada uno muestra el nombre de su
+  pipe.
+- `color` es uno de los colores de badge de daisyUI (`primary`, `secondary`,
+  `accent`, `neutral`, `info`, `success`, `warning`, `error`). Si no se pasa, es
+  `primary`.
+- `url` es opcional: sirve para algo que no está en la referencia de la API,
+  como la guía de pipes propios, donde no hay una página por pipe.
+
+Y así se usa en una sección:
+
+```html
+<div class="flex flex-wrap items-center gap-2 my-5">
+  <h2 class="text-xl">Text Pipes</h2>
+  <div class="ml-auto flex flex-wrap gap-2">
+    <app-docs-link name="LowerCasePipe" label="LowerCasePipe" />
+    <app-docs-link name="UpperCasePipe" label="UpperCasePipe" />
+    <app-docs-link name="TitleCasePipe" label="TitleCasePipe" />
+  </div>
+</div>
+```
+
+### Por qué los colores están en una lista
+
+Podrías escribir `[class]="'badge-' + color()"`, pero no funciona. Tailwind
+busca en el código las clases **escritas completas** y solo genera el CSS de
+esas. Si `badge-accent` nunca aparece escrita, no se genera y el badge se ve
+sin color. Por eso los colores están en un objeto:
+
+```ts
+const BADGE_COLORS = {
+  primary: 'badge-primary',
+  accent: 'badge-accent',
+  // ...
+} as const
+
+export type BadgeColor = keyof typeof BADGE_COLORS
+```
+
+Así cada clase aparece completa en el código, y el tipo `BadgeColor` hace que
+un color mal escrito falle al compilar en vez de verse mal en pantalla.
+
+### Poner el badge junto al título de una card
+
+La card (`app-card`) no sabe nada de documentación. Solo reserva un lugar junto
+al título para lo que sea un `app-docs-link`, con `select` en `ng-content`:
+
+```html
+<div class="flex flex-wrap items-center gap-2 mb-2">
+  <h2 class="card-title">{{ title() }}</h2>
+  <div class="ml-auto flex flex-wrap gap-2">
+    <ng-content select="app-docs-link"></ng-content>
+  </div>
+</div>
+<ng-content></ng-content>
+```
+
+Todo lo que se escribe dentro de `<app-card>` va al `<ng-content>` normal, salvo
+los `<app-docs-link>`, que van al lugar junto al título. El `ml-auto` (margen
+izquierdo automático) empuja los badges a la derecha de la fila.
+
+### Cómo funciona por dentro
+
+- `input()` define datos que el padre pasa por la plantilla. Con
+  `input.required` Angular exige que el padre lo pase; con un valor inicial
+  (`input('Docs')`) es opcional.
+- `computed()` calcula `href` y `colorClass` a partir de los inputs y se
+  recalcula solo si alguno cambia.
+- El link abre una pestaña nueva, así que lleva `rel="noopener noreferrer"`: la
+  página nueva no puede controlar la pestaña de origen.
+- Para accesibilidad: el texto visible es corto («Docs»), y un texto oculto
+  (`sr-only`) le dice al lector de pantalla a qué pipe corresponde y que se abre
+  una pestaña nueva. El nombre también sale como tooltip (`title`).
+
+### Errores comunes
+
+- **Armar la clase con un texto** (`'badge-' + color`): Tailwind no la ve y el
+  color no se aplica.
+- **Varios badges iguales en una sección**: si todos dicen «Docs», nadie sabe
+  cuál es cuál. Usa `label` con el nombre de cada pipe.
+- **Abrir una pestaña nueva sin `rel="noopener noreferrer"`**.
+- **Un link que solo dice «Docs» para un lector de pantalla**: no dice a qué
+  pertenece. Hace falta el texto oculto con el nombre.
+- **Copiar el `<a>` en cada página** en vez de usar el componente.
+
+### Resumen
+
+Un componente compartido escribe una vez lo que se repite y lo configura con
+`input()`: `name` (obligatorio), `label`, `color` y `url`. Los colores van en un
+objeto para que Tailwind genere sus clases, y la card reserva un lugar junto al
+título con `ng-content select`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué diferencia hay entre `input()` e `input.required()`?
+
+**Respuesta:**
+
+`input.required()` obliga al padre a pasar el dato: si no lo pasa, la plantilla
+no compila. `input()` con un valor inicial es opcional y usa ese valor cuando el
+padre no dice nada. En el badge, `name` es obligatorio y `label` y `color` tienen
+valor por defecto.
+
+#### 2. ¿Por qué no funciona `[class]="'badge-' + color()"` con Tailwind?
+
+**Respuesta:**
+
+Porque Tailwind genera el CSS leyendo el código fuente como texto y buscando
+clases escritas completas. Una clase armada al ejecutar (`badge-` más el color)
+nunca aparece completa en el código, así que no se genera. La solución es tener
+las clases completas en un objeto y elegir una con el valor.
+
+#### 3. ¿Para qué sirve `select` en `ng-content`?
+
+**Respuesta:**
+
+Para repartir el contenido que el padre escribe dentro del componente en varios
+lugares. Con `select="app-docs-link"`, los `<app-docs-link>` van a ese lugar y
+todo lo demás va al `<ng-content>` sin `select`.
+
+#### 4. ¿Por qué el link lleva `rel="noopener noreferrer"`?
+
+**Respuesta:**
+
+Porque abre una pestaña nueva (`target="_blank"`). Sin `noopener`, la página
+nueva podría controlar la pestaña original; `noreferrer` además evita enviarle
+la dirección de origen.
+
+#### 5. ¿Para qué sirve un `type` como `BadgeColor` en lugar de un `string`?
+
+**Respuesta:**
+
+Con `string` se podría escribir cualquier cosa, incluso `color="rojo"`, y el
+error se vería recién en pantalla. Con un tipo de unión (`'primary' | 'accent' |
+...`), un valor que no está en la lista falla al compilar.
+
+<!-- /study-guide:section:pipes-pp8-componente-docs-link -->

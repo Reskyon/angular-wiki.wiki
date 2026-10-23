@@ -27,7 +27,7 @@ que es pública y de sólo lectura. También está como sitio web en
     de países con Tailwind CSS y daisyUI.
   - [Parte 5: Pipes App](05-pipes-app) — `05-pipes-app/`, una aplicación para
     aprender pipes: texto, números, monedas, porcentajes, fechas, un pipe propio,
-    pipes poco comunes y `AsyncPipe`.
+    pipes poco comunes, `AsyncPipe` y un componente compartido.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.
