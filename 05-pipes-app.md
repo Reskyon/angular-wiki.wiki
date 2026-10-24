@@ -2327,16 +2327,17 @@ transform(value: Hero[], sortBy: keyof Hero | null): Hero[] {
   if (!sortBy) {
     return value
   }
+  const sorted = [...value]
 
   switch (sortBy) {
     case 'name':
-      return value.sort((a, b) => a.name.localeCompare(b.name))
+      return sorted.sort((a, b) => a.name.localeCompare(b.name))
     case 'canFly':
-      return value.sort((a, b) => Number(b.canFly) - Number(a.canFly))
+      return sorted.sort((a, b) => Number(b.canFly) - Number(a.canFly))
     case 'color':
-      return value.sort((a, b) => a.color - b.color)
+      return sorted.sort((a, b) => a.color - b.color)
     case 'creator':
-      return value.sort((a, b) => a.creator - b.creator)
+      return sorted.sort((a, b) => a.creator - b.creator)
     default:
       break
   }
@@ -2487,26 +2488,27 @@ numbers // [2, 5, 10]
 sortedNumbers === numbers // true
 ```
 
-Para ordenar sin cambiar la lista de partida, puedes crear otra. Estas son
-**alternativas**, no la implementación actual de `heroSortBy`:
+Por eso el pipe no ordena el array que recibe: primero hace una copia con
+`const sorted = [...value]` y ordena esa copia. `[...value]` crea un array
+nuevo con los mismos elementos; `sort` modifica la copia y el array de partida
+conserva su orden. El [Módulo PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda)
+explica qué pasaba en la tabla sin esa copia.
 
 ```ts
 const original = [10, 2, 5]
-const copiedSort = [...original].sort((a, b) => a - b)
-const newSort = original.toSorted((a, b) => a - b)
+const sorted = [...original].sort((a, b) => a - b)
 
 original // [10, 2, 5]
-copiedSort // [2, 5, 10]
-newSort // [2, 5, 10]
+sorted // [2, 5, 10]
 ```
 
-`[...original]` crea un array con los elementos del original; `sort` modifica
-esa copia. `toSorted` devuelve directamente otro array ordenado.
+`toSorted` devuelve directamente otro array ordenado, pero necesita la
+biblioteca de tipos de ES2023 y este proyecto compila con ES2022; por eso se
+usa la copia.
 
-Con héroes, ambas son **copias superficiales** (*shallow copies*): cambia el
-contenedor, pero los objetos de dentro siguen compartidos. Ordenar la copia
-no reordena el original; cambiar `copiedHeroes[0].name` sí modifica ese héroe
-compartido.
+Con héroes es una **copia superficial** (*shallow copy*): cambia el contenedor,
+pero los objetos de dentro siguen compartidos. Ordenar la copia no reordena el
+original; cambiar `sorted[0].name` sí modifica ese héroe compartido.
 
 ### Errores comunes
 
@@ -2515,9 +2517,8 @@ compartido.
 - **Interpretar cero como igualdad de objetos.** Solo significa empate según
   el comparador, y no añade otro criterio por sí solo.
 - **Esperar orden alfabético al restar enums.** La resta compara sus números.
-- **Creer que `sort` devuelve una copia.** Cambia el array que recibe; el
-  orden de los pipes importa, como explica el
-  [Módulo PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda).
+- **Creer que `sort` devuelve una copia.** Cambia el array que recibe. Por eso
+  el pipe copia primero con `[...value]`.
 - **Suponer que `keyof Hero` implementa todos los casos.** Acepta `'id'`, pero
   el `switch` actual no tiene un `case 'id'`.
 
@@ -2526,8 +2527,8 @@ compartido.
 El `switch` elige una regla por propiedad. El comparador devuelve un número:
 negativo coloca `a` antes, positivo después y cero conserva el orden relativo
 del empate. `localeCompare` compara texto, la conversión con `Number` permite
-ordenar booleanos y una resta compara enums numéricos. `sort` modifica su array;
-una copia previa o `toSorted` permiten conservar la lista de partida.
+ordenar booleanos y una resta compara enums numéricos. `sort` modifica su array,
+así que el pipe ordena una copia hecha con `[...value]`.
 
 ### Preguntas de entrevista
 
@@ -2587,10 +2588,8 @@ Después quieres ordenarlos y poder vaciar el campo con Reset. Son tres tareas:
 seleccionar elementos del array, ordenar el resultado y mantener el campo y
 el estado del componente de acuerdo.
 
-Los ejemplos están en `hero-filter.pipe.ts` y `custom-page.component`.
-El reset quita el criterio y el
-texto de búsqueda; la limitación sobre recuperar el orden inicial se explica
-debajo.
+Los ejemplos están en `hero-filter.pipe.ts` y `custom-page.component`. El
+reset quita el criterio y el texto de búsqueda.
 
 ### El código
 
@@ -2687,20 +2686,19 @@ Los pipes se aplican de izquierda a derecha:
 heroes() -> heroFilter(searchQuery()) -> heroSortBy(sortBy()) -> filas
 ```
 
-Primero `filter` produce la lista de coincidencias. Después `sort` reordena
-**esa lista filtrada**, así que la constante `heroes` conserva su orden.
-Cuando cambia el criterio, el argumento `sortBy()` cambia y Angular vuelve a
-ejecutar el pipe de ordenación aunque la búsqueda siga igual.
+Primero `filter` produce la lista de coincidencias. Después `heroSortBy`
+ordena **una copia de esa lista**. Cuando cambia el criterio, el argumento
+`sortBy()` cambia y Angular vuelve a ejecutar el pipe de ordenación aunque la
+búsqueda siga igual.
 
-Con el orden anterior, `heroSortBy | heroFilter`, había otro efecto: `sort`
-devolvía la misma referencia de entrada. Como los pipes son puros por defecto,
-`heroFilter` podía reutilizar su resultado anterior si recibía el mismo array
-y el mismo texto. El orden cambiaba por dentro, pero el filtrado almacenado
-no se recalculaba. La detección por referencia no compara cada elemento.
-
-El orden actual resuelve ese caso. Una **alternativa**, sin cambiar el orden
-de los pipes, sería que `heroSortBy` devolviera una copia ordenada como
-`[...value].sort(...)`. No es la implementación que usa ahora el proyecto.
+Aquí importa que `heroSortBy` copie antes de ordenar. Los pipes son puros por
+defecto: Angular guarda el último resultado de `heroFilter` y lo reutiliza
+mientras reciba el mismo array y el mismo texto. Si `heroSortBy` ordenara ese
+array en el lugar, estaría reordenando el resultado guardado del filtro. Al
+pulsar Reset con la búsqueda vacía, el filtro no se volvería a ejecutar y
+`heroSortBy`, al recibir `null`, devolvería la lista ya ordenada: la tabla no
+volvería a su orden inicial. Con la copia, el array guardado por el filtro
+nunca cambia.
 
 ### Limpiar el campo y el estado
 
@@ -2711,7 +2709,6 @@ reset(searchInput: HTMLInputElement) {
   this.sortBy.set(null)
   this.searchQuery.set('')
   searchInput.value = ''
-  this.heroes.set(heroes)
 }
 ```
 
@@ -2720,21 +2717,9 @@ reset(searchInput: HTMLInputElement) {
 - `searchInput.value = ''` borra el texto visible. Asignar `.value` desde
   TypeScript no dispara por sí solo el evento `input`, por eso también se
   actualiza la signal.
-- `heroes.set(heroes)` vuelve a asignar la constante importada. No crea una
-  copia y, si ya es la misma referencia, la signal no notifica un cambio.
 
-**Quitar el criterio no siempre recupera el orden inicial.** Si la búsqueda ya
-estaba vacía, vaciarla de nuevo no cambia su valor. `heroFilter` puede conservar
-el array que `sort` reordenó. Al recibir `null`, `heroSortBy` lo devuelve como
-está: no deshace la ordenación. Si antes había texto de búsqueda, cambiarlo a
-`''` sí hace que el filtro cree otro array desde los datos de partida.
-
-Para forzar un array de entrada nuevo, una **variante** sería usar
-`this.heroes.set([...heroes])` en lugar de `this.heroes.set(heroes)`. Con la
-cadena actual, la constante no fue reordenada y esa copia permite reconstruir
-la lista inicial. Otra posibilidad sería ordenar copias desde el principio.
-Estas alternativas se distinguen del código actual para no dar por resuelto
-un comportamiento que todavía depende de la secuencia de acciones.
+No hace falta tocar la lista de héroes: como `heroSortBy` nunca modificó el
+array del filtro, al quitar el criterio la tabla vuelve a su orden de partida.
 
 También puedes evitar pasar el elemento: como **alternativa al enfoque
 actual**, añade `[value]="searchQuery()"` al input y deja que la signal
@@ -2780,10 +2765,8 @@ nuevos: crea otro array que contiene referencias a los que coinciden.
 - **Vaciar solo el input.** La búsqueda guardada en la signal seguiría activa.
 - **Vaciar solo la signal con el input actual.** Sin un enlace `[value]`, el
   texto visible no se limpia automáticamente.
-- **Confundir `set(heroes)` con una copia.** Es el mismo array importado, y
-  volver a asignarlo no garantiza otra ejecución del filtro.
-- **Esperar que `null` deshaga un `sort`.** Devolver el array como está no
-  recupera un orden anterior.
+- **Ordenar en el lugar dentro de un pipe puro.** Reordena el resultado que
+  Angular tiene guardado del pipe anterior, y Reset deja la tabla ordenada.
 - **Esperar que la búsqueda ignore acentos o recorte espacios.** El código
   actual solo convierte a minúsculas y usa `includes`.
 
@@ -2792,19 +2775,20 @@ nuevos: crea otro array que contiene referencias a los que coinciden.
 `filter` devuelve otro array con las coincidencias. La cadena actual filtra
 primero y ordena después para trabajar sobre ese resultado. `#searchInput`
 permite pasar el elemento al reset y vaciar su `.value`, además de limpiar la
-signal. Recuperar el orden inicial requiere que se reconstruya la lista o
-que la ordenación no modifique una lista reutilizada.
+signal. Como `heroSortBy` ordena una copia, al quitar el criterio el filtro
+entrega la lista con su orden de partida.
 
 ### Preguntas de entrevista
 
-#### 1. ¿Por qué podía fallar el orden al encadenar dos pipes puros?
+#### 1. ¿Por qué `heroSortBy` ordena una copia y no el array que recibe?
 
 **Respuesta:**
 
-Porque `sort` modificaba el mismo array y el filtro siguiente recibía la misma
-referencia y el mismo texto. Angular reutilizaba el resultado filtrado anterior.
-Filtrar primero evita ese caso; devolver una copia ordenada también permite
-que el siguiente pipe detecte otra referencia.
+Porque ese array es el último resultado de `heroFilter`, que Angular guarda y
+reutiliza mientras no cambien sus entradas. Ordenarlo en el lugar modificaría
+el resultado guardado, y el filtro entregaría una lista ya reordenada incluso
+después de quitar el criterio. Con `[...value]` el pipe ordena otro array y el
+guardado queda intacto.
 
 #### 2. ¿`filter` con una búsqueda vacía devuelve el mismo array?
 
@@ -2822,14 +2806,14 @@ Angular sí puede reutilizar ese resultado si no cambian las entradas del pipe.
 texto para buscar y el elemento para que un método pueda manipular el campo,
 como vaciarlo con `.value = ''`.
 
-#### 4. ¿Por qué el reset actual puede conservar el último orden?
+#### 4. ¿Qué hace falta para que Reset deje la tabla como al principio?
 
 **Respuesta:**
 
-Porque quitar el criterio no deshace el `sort` anterior. Si el filtro no vuelve
-a ejecutarse, conserva el array ya ordenado. Asignar la misma constante no
-cambia la referencia de la signal; una copia nueva fuerza la reconstrucción
-de la lista en esta cadena.
+Tres cosas: poner `sortBy` en `null`, vaciar `searchQuery` y borrar el texto
+visible con `searchInput.value = ''`. El orden vuelve solo, porque
+`heroSortBy` nunca tocó el array del filtro; no hace falta reasignar la lista
+de héroes.
 
 #### 5. ¿Un archivo `index.ts` sustituye los imports de Angular?
 
