@@ -54,8 +54,9 @@ propio con argumento, un archivo de constantes y pipes propios sobre `enum`.
   `constants/app.constants.ts`, y cuándo una constante pasa a ser una señal
   ([Módulo PP10](#módulo-pp10-constantes-los-datos-fuera-del-componente)).
 - **Pipes propios con `enum`.** Qué es un `enum` y su mapeo inverso, `yesNo`,
-  `creatorMap` y `colorMap` (con argumento), encadenar con `titlecase` y pintar
-  una tabla de héroes con `@for`
+  `creatorMap` y `colorMap` (con argumento), cómo asociar cada opción de un enum
+  con un valor (`ColorMap`), por qué ahí no se usa `keyvalue`, encadenar con
+  `titlecase` y pintar una tabla de héroes con `@for`
   ([Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
@@ -1973,6 +1974,108 @@ Y así se usan en la tabla, dentro de un `@for`:
 }
 ```
 
+### Asociar un enum con un valor: el objeto `ColorMap`
+
+Un enum te da el **nombre** (`Color[2]` es `'blue'`). Pero a veces necesitas un
+**valor propio** para cada opción: el código hexadecimal de cada color, un
+texto en español, un icono. Eso el enum no lo guarda. Para eso se hace un
+objeto que **asocia** cada opción con su valor:
+
+```ts
+export const ColorMap = {
+  [Color.red]: '#E57373',
+  [Color.black]: '#424242',
+  [Color.blue]: '#64B5F6',
+  [Color.green]: '#81C784',
+}
+```
+
+Se lee como una tabla de dos columnas: «cuando la opción es `red`, el valor es
+`#E57373`».
+
+| Opción del enum | Número | Valor en `ColorMap` |
+| --------------- | ------ | ------------------- |
+| `Color.red`     | `0`    | `'#E57373'`         |
+| `Color.black`   | `1`    | `'#424242'`         |
+| `Color.blue`    | `2`    | `'#64B5F6'`         |
+| `Color.green`   | `3`    | `'#81C784'`         |
+
+**Los corchetes `[Color.red]`.** En un objeto normal, la clave se escribe como
+texto: `{ red: '#E57373' }`. Con corchetes, **JavaScript** primero
+calcula lo que hay dentro y usa el resultado como clave. `[Color.red]` vale `0`,
+así que el objeto queda `{ 0: '#E57373', 1: '#424242', ... }`. Se llaman
+*claves calculadas* (*computed property names*).
+
+¿Por qué no escribir `{ red: '#E57373' }` y ya? Porque el pipe recibe el
+**número** (`hero.color` vale `2`), no el nombre. Con las claves hechas con el
+enum, la búsqueda es directa: `ColorMap[2]` da `'#64B5F6'`. Y como las claves
+salen del enum, el compilador te ayuda: si agregas `yellow` al enum y te olvidas
+de ponerle su valor, el pipe deja de compilar donde lo usas con ese color.
+
+**Dos búsquedas distintas sobre el mismo número.** El pipe `colorMap` usa las
+dos y el argumento elige cuál:
+
+```ts
+Color[value]    // 'blue'     -> el enum devuelve el NOMBRE
+ColorMap[value] // '#64B5F6'  -> el objeto devuelve el VALOR PROPIO
+```
+
+Para la hora de elegir dónde guardar un dato nuevo:
+
+- Si solo necesitas el nombre de la opción, **ya lo tienes** en el enum
+  (`Creator[value]` en `creatorMap`). No hace falta ningún objeto.
+- Si cada opción necesita un dato propio (el color hexadecimal), haz un objeto
+  como `ColorMap`.
+
+### ¿Por qué no usar `keyvalue` aquí?
+
+En el [Módulo PP6](#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue)
+viste `keyvalue`, que convierte un objeto en una lista de pares
+`{ key, value }`. Parece buen candidato para `ColorMap`, pero no encaja, por
+dos razones.
+
+**1. `keyvalue` sirve para recorrer, y aquí hay que buscar.**
+`keyvalue` es para cuando quieres mostrar **todas** las entradas de un objeto
+(por ejemplo con un `@for`). Aquí pasa lo contrario: la tabla de héroes ya
+tiene el número de un héroe y necesita **un solo** valor. Eso es una búsqueda
+directa por clave, `ColorMap[value]`, que es inmediata. Con `keyvalue` tendrías
+que armar la lista de todos los pares y luego buscar dentro de ella cuál es el
+que corresponde: más trabajo para el mismo resultado.
+
+```html
+<!-- keyvalue: mostrar TODAS las entradas -->
+@for (item of ColorMap | keyvalue; track item.key) {
+  <li>{{ item.key }}: {{ item.value }}</li>
+}
+
+<!-- búsqueda: UN valor, el que corresponde a este héroe -->
+{{ hero.color | colorMap: 'value' }}
+```
+
+**2. Con un enum, `keyvalue` mezcla los dos sentidos.** Un enum numérico guarda
+los datos en las dos direcciones (el mapeo inverso del que hablamos arriba), así
+que `Color` tiene **ocho** entradas, no cuatro:
+
+```ts
+// Color por dentro
+{ 0: 'red', 1: 'black', 2: 'blue', 3: 'green',
+  red: 0, black: 1, blue: 2, green: 3 }
+```
+
+Si le pasas el enum a `keyvalue`, recibes las ocho: cuatro con el número como
+clave y cuatro con el nombre como clave. Para listar las opciones tendrías que
+filtrar las que sobran. Y las claves de un objeto son siempre texto, así que
+`item.key` te llega como `'2'`, no como el número `2`.
+
+Resumen de cuándo usar cada cosa:
+
+| Necesito...                                    | Uso                              |
+| ---------------------------------------------- | -------------------------------- |
+| El valor de **una** opción que ya tengo        | `ColorMap[value]` (pipe propio)  |
+| El nombre de una opción                        | `Color[value]` (mapeo inverso)   |
+| **Listar todas** las entradas de un objeto     | `keyvalue` con `@for`            |
+| Listar las opciones de un enum                 | `keyvalue` no, mejor un arreglo con los valores que quieras mostrar |
+
 ### Cómo funciona por dentro
 
 - Cada pipe recibe el dato crudo y devuelve texto. El dato original (`hero`) no
@@ -2008,6 +2111,13 @@ Y así se usan en la tabla, dentro de un `@for`:
 - **Armar la clase de Tailwind con el nombre del color**
   (`'bg-' + colorName`): Tailwind no la genera. Para colores que vienen de un
   dato, usa el código hexadecimal con `[style.backgroundColor]`.
+- **Escribir `{ red: '#E57373' }` en `ColorMap`** cuando el pipe recibe el
+  número: `ColorMap[2]` no encuentra nada. Las claves deben ser `[Color.red]`,
+  que valen `0`, `1`, `2`, `3`.
+- **Usar `keyvalue` para buscar un solo valor**: `keyvalue` es para recorrer
+  todas las entradas. Para una sola, se busca por clave: `ColorMap[value]`.
+- **Pasarle un enum a `keyvalue` y esperar cuatro entradas**: llegan ocho,
+  porque el enum guarda el número y el nombre.
 - **Dejar un `console.log` dentro de `transform`**: se ejecuta cada vez que
   cambia el valor y llena la consola.
 - **Olvidar agregar `TitleCasePipe` al `imports`**: es un pipe de Angular, pero
@@ -2018,8 +2128,12 @@ Y así se usan en la tabla, dentro de un `@for`:
 Un `enum` guarda nombres como números, y el mapeo inverso (`Color[2]`) devuelve
 el nombre. Tres pipes propios traducen datos crudos a texto legible: `yesNo`
 (booleano a «Yes»/«No»), `creatorMap` (número a nombre) y `colorMap` (número a
-nombre o a código hexadecimal, según un argumento). Se pueden encadenar con
-pipes de Angular como `titlecase`.
+nombre o a código hexadecimal, según un argumento). Para darle a cada opción un valor propio (como el código hexadecimal) se usa un
+objeto con claves calculadas, `{ [Color.red]: '#E57373' }`, y se busca por
+clave: `ColorMap[value]`. No se usa `keyvalue` porque ese pipe sirve para
+recorrer todas las entradas, no para buscar una, y con un enum mezcla el
+número y el nombre. Los pipes se pueden encadenar con pipes de Angular como
+`titlecase`.
 
 ### Preguntas de entrevista
 
@@ -2064,5 +2178,44 @@ Porque el color viene de un dato y se conoce al ejecutar. Tailwind genera el
 CSS leyendo el código fuente y solo crea las clases que están escritas
 completas; una clase armada con el nombre del color no existe. Un estilo en
 línea con el código hexadecimal no depende de eso.
+
+#### 6. ¿Cómo se asocia cada opción de un enum con un valor propio?
+
+**Respuesta:**
+
+Con un objeto cuyas claves salen del enum: `{ [Color.red]: '#E57373', ... }`.
+Los corchetes hacen que JavaScript calcule la clave (`Color.red` vale `0`), y
+así `ColorMap[value]` encuentra el valor a partir del número. El enum solo
+guarda el nombre; si cada opción necesita otro dato (un color, un texto, un
+icono), ese dato va en un objeto aparte.
+
+#### 7. ¿Por qué no se usó `keyvalue` para `ColorMap`?
+
+**Respuesta:**
+
+Porque `keyvalue` convierte un objeto en una lista de pares para **recorrerla**
+(por ejemplo con `@for`), y aquí se necesita **un solo** valor: el del héroe
+que se está mostrando. Eso es una búsqueda directa por clave, `ColorMap[value]`,
+que no necesita armar ninguna lista. `keyvalue` sí sirve cuando quieres
+mostrar todas las entradas de un objeto.
+
+#### 8. ¿Qué pasa si le pasas un enum numérico a `keyvalue`?
+
+**Respuesta:**
+
+Llegan el doble de entradas: un enum numérico guarda el número y el nombre
+(`{ 0: 'red', red: 0, ... }`), así que `Color` da ocho pares en vez de
+cuatro. Además las claves de un objeto son texto, así que la clave llega como
+`'2'` y no como el número `2`. Por eso, para listar las opciones de un enum
+conviene un arreglo con las que quieres mostrar.
+
+#### 9. ¿Qué ventaja tiene crear las claves con el enum en vez de escribirlas a mano?
+
+**Respuesta:**
+
+Que el compilador te protege. Si agregas una opción nueva al enum y no le pones
+su valor en el objeto, el código que busca por esa opción deja de compilar y
+te avisa. Con claves escritas a mano, el error aparecería recién en pantalla,
+como un valor vacío.
 
 <!-- /study-guide:section:pipes-pp11-enums-yesno -->
