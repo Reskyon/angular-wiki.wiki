@@ -766,7 +766,7 @@ export class CountryLayoutComponent {}
 ```html
 <!-- country-layout.component.html -->
 <country-top-menu />
-<section class="px-4">
+<section class="px-4 pb-5">
   <router-outlet />
 </section>
 ```
@@ -1430,24 +1430,35 @@ export const BY_CAPITAL = 'by-capital'
 export const BY_COUNTRY = 'by-country'
 export const BY_REGION = 'by-region'
 const WIKI = 'Wiki'
-const URL_WIKI = 'https://angular-wiki.reskyon.com/'
+const URL_WIKI = 'https://angular-wiki.reskyon.com/04-country-app/'
+
+export enum iconPaths {
+  BY_CAPITAL = 'M.5 15.5v-2.25S6 10.5 …',
+  BY_COUNTRY = 'M15.5 21.5v-17m0 17h-.333 …',
+  BY_REGION = 'M23 12c0-6.075-4.925-11-11-11 …',
+  WIKI = 'm12.165 7.835l1.3-1.3a3.536 …',
+}
 
 export const menuOptions: TopMenuOption[] = [
   {
     label: hyphenatedToTitleCase(BY_CAPITAL),
     route: BY_CAPITAL,
-    iconPath: 'M.5 15.5v-2.25S6 10.5 …',
+    iconPath: iconPaths.BY_CAPITAL,
     target: '_self',
   },
   // … by-country y by-region, con la misma forma …
   {
     label: WIKI,
     route: URL_WIKI,
-    iconPath: 'm12.165 7.835l1.3-1.3a3.536 …',
+    iconPath: iconPaths.WIKI,
     target: '_blank',
   },
 ]
 ```
+
+Los trazos de los iconos son textos largos, así que viven en el `enum iconPaths`,
+en el mismo archivo: cada opción apunta a uno (`iconPaths.BY_CAPITAL`) en vez
+de llevar el trazo pegado en el objeto.
 
 El import `@utils/strings.utils` es un **alias** (*path alias*): un nombre corto
 para la carpeta `shared/utils/`, declarado en `tsconfig.json`. Se explica en el
@@ -1648,7 +1659,8 @@ para un menú que mezcla rutas de la app con direcciones de otros sitios.
 
 En el [Módulo C7](04-country-app#módulo-c7-un-menú-dirigido-por-datos) el menú
 ya sale de un arreglo, y una de sus opciones es la *Wiki*, cuya dirección es un
-sitio externo (`https://angular-wiki.reskyon.com/`). La primera idea es usar
+sitio externo (`https://angular-wiki.reskyon.com/04-country-app/`). La primera
+idea es usar
 `routerLink` para todas:
 
 ```html
@@ -1662,7 +1674,7 @@ relativa más. El `href` que genera para cada opción:
 | Opción | `href` generado |
 | ------ | --------------- |
 | By Capital | `/country/by-capital` (bien) |
-| Wiki | `/country/https:/angular-wiki.reskyon.com` (mal) |
+| Wiki | `/country/https:/angular-wiki.reskyon.com/04-country-app` (mal) |
 
 Al hacer clic se abre otra pestaña de **la propia app** en esa ruta inventada;
 el comodín la manda a `by-capital` y nunca se llega a la wiki.
@@ -1691,11 +1703,11 @@ lo dibuje con `NgTemplateOutlet`.
 ```ts
 // top-menu.component.ts
 import { NgTemplateOutlet } from '@angular/common'
-import { RouterLink } from '@angular/router'
+import { RouterLink, RouterLinkActive } from '@angular/router'
 
 @Component({
   selector: 'country-top-menu',
-  imports: [RouterLink, NgTemplateOutlet],
+  imports: [RouterLink, NgTemplateOutlet, RouterLinkActive],
   templateUrl: './top-menu.component.html',
 })
 export class TopMenuComponent {
@@ -1866,7 +1878,7 @@ Con esa plantilla, los cuatro enlaces quedan así:
 | Opción | `href` | `target` |
 | ------ | ------ | -------- |
 | By Capital, By Country, By Region | `/country/by-…` | (ninguno: misma pestaña) |
-| Wiki | `https://angular-wiki.reskyon.com/` | `_blank`, con `rel="noopener noreferrer"` |
+| Wiki | `https://angular-wiki.reskyon.com/04-country-app/` | `_blank`, con `rel="noopener noreferrer"` |
 
 Cada enlace conserva su icono y su texto.
 
@@ -1923,7 +1935,8 @@ En cada pantalla, **sólo** la opción de esa ruta lleva `btn-primary`.
 6. El contenido común (icono, texto) en un `<ng-template #nombre let-x>` al final
    del archivo, y en cada `<a>` un
    `<ng-container [ngTemplateOutlet]="nombre" [ngTemplateOutletContext]="{ $implicit: x }" />`.
-7. Importar `RouterLink` y `NgTemplateOutlet` en el `imports` del componente.
+7. Importar `RouterLink`, `RouterLinkActive` y `NgTemplateOutlet` en el
+   `imports` del componente.
 
 ### Errores comunes
 
@@ -2037,7 +2050,7 @@ src/app/country/
 └── pages/
     ├── by-capital/    usa  search + list
     ├── by-country/    usa  search + list
-    └── by-region/     usa  list           (sin búsqueda, de momento)
+    └── by-region/     usa  list           (sin búsqueda hasta el Módulo C13)
 ```
 
 ### Paso 1: las rutas de las nuevas pantallas
@@ -2062,7 +2075,7 @@ propia pantalla:
 | --------- | ---------------------- | ---------------- | ----- |
 | `/country/by-capital` | By Capital | *Search By Capital* | Sí |
 | `/country/by-country` | By Country | *Search By Country* | Sí |
-| `/country/by-region` | By Region | No tiene | Sí |
+| `/country/by-region` | By Region | No tiene (la recibe en el Módulo C13) | Sí |
 
 ### Paso 2: el componente de búsqueda, con entrada y salida
 
@@ -2146,7 +2159,10 @@ Cómo queda en este módulo:
   `search`, que sí es el nombre de un evento real de las cajas de búsqueda.
 - **El método del hijo se llama `handleSearch`**, con el prefijo `handle` que
   se usa en el proyecto para los métodos que atienden eventos.
-- **En las pantallas, el método sigue llamándose `onSearch`.**
+- **En las pantallas, en este módulo el método se llama `onSearch`.** Es el
+  estado de C9: desde el
+  [Módulo C12](#módulo-c12-pedir-los-datos-con-resource) pasa a llamarse
+  `handleSearch` en las tres pantallas, con la misma convención que el hijo.
 
 La guía de estilo prefiere un nombre que diga la acción (por ejemplo,
 `emitSearch` en el hijo, o `searchByCountry` en la pantalla) y admite un
@@ -2559,18 +2575,47 @@ export interface Country {
   name: string
   capital: string
   population: number
+  description: string
+  government: string
+  region: string
   link: string
+  nameSpanish?: string
 }
 ```
 
+La tabla de este módulo usa `code`, `flag`, `name` (con `nameSpanish` al lado),
+`capital`, `population`, `language` y `link`. Los otros tres (`description`,
+`government`, `region`) los muestra la pantalla de detalle del
+[Módulo C14](#módulo-c14-una-pantalla-de-detalle-con-parámetros-de-ruta).
+`nameSpanish` es opcional (`?`) porque sale de las traducciones, que se tipan
+en el Paso 5b.
+
 ### Paso 2: el mapper
 
-`CountryMapper` convierte uno a uno. El método que usa el servicio es
-`mapToCountry`; los demás son auxiliares `private`:
+`CountryMapper` convierte uno a uno con `fromCountry`. El método que usa el
+servicio es `mapToCountry`: recibe la lista de la API (`items`) y aplica
+`fromCountry` a cada elemento. `fromCountry` y `joinNames` son auxiliares
+`private`:
 
 ```ts
+private static fromCountry(item: RESTCountry): Country {
+  return {
+    code: item.codes.alpha_2,
+    flag: item.flag.url_svg,
+    language: CountryMapper.joinNames(item.languages),
+    name: item.names.common,
+    nameSpanish: item.names.translations.spa.common,
+    capital: CountryMapper.joinNames(item.capitals),
+    description: item.descriptions.long,
+    government: item.government_type,
+    region: `${item.region} ${item.subregion}`,
+    population: item.population,
+    link: item.links.wikipedia,
+  }
+}
+
 static mapToCountry(items: RESTCountry[]): Country[] {
-  return items.map((item) => CountryMapper.fromCountry(item))
+  return items.map(CountryMapper.fromCountry)
 }
 ```
 
@@ -2672,8 +2717,8 @@ export type Translations = KeyedRecord<LanguageCode, Translation>
 
 ### Paso 6: formatear la lista
 
-La lista (`ListComponent`) recibe `countries = input<Country[]>()` y muestra la
-población con el pipe `number`:
+La lista (`ListComponent`) recibe `countries = input.required<Country[]>()` y
+muestra la población con el pipe `number`:
 
 ```html
 {{ country.population | number: '1.0-0' }}
@@ -2697,7 +2742,7 @@ registerLocaleData(localeEsAr)
 4. En el componente: tres señales (`isLoading`, `isError`, resultado).
 5. Suscribirse con `next` y `error`; apagar `isLoading` en los dos.
 6. Leer el mensaje del error desde `error.error`.
-7. Pasar el resultado al componente de lista con `input()`.
+7. Pasar el resultado al componente de lista con `input.required()`.
 
 ### Errores comunes
 
@@ -2707,7 +2752,7 @@ registerLocaleData(localeEsAr)
 - **Ver `,000` en un número.** El argumento de `number` pide tres decimales.
 - **Leer el mensaje en `err.errors`.** El cuerpo está dentro de `err.error`.
 - **Tipar el error del componente como `HttpErrorResponse` cuando el servicio
-  ya lo tradujo.** Lo que llega es un `string`.
+  ya lo tradujo.** Lo que llega es un `Error` cuyo `message` es el texto.
 - **Tipar `translations` como `{ [key: string]: string }`.** Cada idioma es un
   objeto con `common` y `official`, no un texto.
 
@@ -2717,7 +2762,8 @@ registerLocaleData(localeEsAr)
 - `get<Tipo>()` tipa la respuesta; `map` la traduce.
 - El componente guarda carga, error y datos en señales.
 - El cuerpo de un error HTTP está en `HttpErrorResponse.error`; el servicio lo
-  traduce a un `string` con `catchError` y `throwError`.
+  traduce a un `Error` cuyo `message` es el texto, con `catchError` y
+  `throwError`.
 - Un tipo con una clave obligatoria y otras libres:
   `Record<K, V> & Partial<Record<string, V>>`.
 
@@ -2802,7 +2848,7 @@ countryResource = resource({
   loader: ({ params: query }) =>
     firstValueFrom(this.countryService.searchByCapital(query)).then((countries) => {
       if (!countries || countries.length === 0) {
-        throw new Error(`No countries found for the given capital: ${query}`)
+        throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${query}`)
       }
       return countries
     }),
@@ -2818,6 +2864,8 @@ countryResource = resource({
   un `Observable`, así que `firstValueFrom` toma su primer valor y lo convierte
   en promesa.
 - Lo que el `loader` lance (`throw`) acaba en `countryResource.error()`.
+- `NO_COUNTRIES_FOUND_ERROR` es una constante de `country.constants.ts`, junto a
+  `EMPTY_QUERY_ERROR`: el mismo texto sirve en todas las pantallas.
 
 En versiones anteriores de Angular esta opción se llamaba `request`, y el
 `loader` recibía `{ request }`. En Angular 22 se llama **`params`**, y los
@@ -2843,7 +2891,8 @@ otro `Error` y el mensaje original queda en `.cause`. Con `new Error(message)`,
 
 <country-list
   [countries]="countryResource.hasValue() ? countryResource.value() : []"
-  [isError]="emptyQueryError() ?? countryResource.error()?.message"
+  [errorMessage]="emptyQueryError() ?? countryResource.error()?.message"
+  [isLoading]="countryResource.isLoading()"
 />
 ```
 
@@ -2851,8 +2900,11 @@ otro `Error` y el mensaje original queda en `.cause`. Con `new Error(message)`,
   cuidado, Angular aborta toda la plantilla y no se ve ni el mensaje de error.
   Por eso se lee solo cuando `hasValue()` es `true`.
 - `error()` no lanza: se puede leer siempre.
-- `isLoading()` indica que hay una petición en curso (para un indicador de
-  carga).
+- `isLoading()` indica que hay una petición en curso. La lista lo recibe en su
+  entrada `isLoading` y muestra el indicador de carga mientras es `true`.
+- `errorMessage` e `isLoading` son entradas opcionales de `ListComponent`
+  (`input<string | undefined>()` e `input<boolean>(false)`); `countries` sigue
+  siendo `input.required`.
 
 ### Paso 4: la validación del campo vacío no es del recurso
 
@@ -2980,7 +3032,7 @@ propiedad se busca** (capital, nombre, región).
 
 ```text
 by-capital  ─┐
-by-country  ─┼─►  createCountrySearch(propiedad)  ─►  countries() / errorMessage()
+by-country  ─┼─►  createCountrySearch(propiedad)  ─►  countries() / errorMessage() / isLoading()
 by-region   ─┘
 ```
 
@@ -2999,6 +3051,7 @@ export function createCountrySearch(searchBy: string) {
         return of([])
       }
       return countryService.searchByRequest(query, searchBy).pipe(
+        delay(300), // Optional: a small delay so the loading indicator can be seen
         tap((countries) => {
           if (!countries || countries.length === 0) {
             throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${query}`)
@@ -3013,6 +3066,7 @@ export function createCountrySearch(searchBy: string) {
     emptyQueryError,
     countries: computed(() => (countryResource.hasValue() ? countryResource.value() : [])),
     errorMessage: computed(() => emptyQueryError() ?? countryResource.error()?.message),
+    isLoading: computed(() => countryResource.isLoading()),
     handleSearch: (value: string) => {
       emptyQueryError.set(value ? undefined : EMPTY_QUERY_ERROR)
       query.set(value)
@@ -3025,8 +3079,13 @@ export function createCountrySearch(searchBy: string) {
   llamas crea sus propias señales, así que cada pantalla tiene su estado.
 - Usa `inject()`, que solo funciona mientras Angular construye el componente.
   Por eso se llama al declarar el campo de la clase, no dentro de un método.
-- Devuelve solo lo que la pantalla necesita: la lista, el mensaje de error y el
-  manejador de la búsqueda.
+- Devuelve solo lo que la pantalla necesita: la lista, el mensaje de error, si
+  está cargando (`isLoading`) y el manejador de la búsqueda.
+- `delay(300)` es a propósito y es opcional: la API responde tan rápido que el
+  indicador de carga ni se vería. Retrasa la respuesta 300 ms para que se note.
+  En una app real se quita. Tiene un efecto secundario que cuenta el
+  [Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map): también retrasa la
+  lista que sale del caché.
 
 ### Paso 2: usarla en el componente
 
@@ -3040,13 +3099,23 @@ export class ByCountryComponent {
 ```html
 <country-search [searchCriteria]="BY_COUNTRY" (searchValue)="countrySearch.handleSearch($event)" />
 
-<country-list [countries]="countrySearch.countries()" [isError]="countrySearch.errorMessage()" />
+<country-list
+  [countries]="countrySearch.countries()"
+  [errorMessage]="countrySearch.errorMessage()"
+  [isLoading]="countrySearch.isLoading()"
+/>
 ```
 
 El componente queda sin lógica: solo dice por qué propiedad busca. La
 plantilla ya no tiene el ternario con `hasValue()`, porque eso vive en un
 `computed()` dentro de la función. Una plantilla con operaciones se lee peor y,
 si se repite en varias pantallas, es fácil que una quede distinta.
+
+A partir de este módulo, `by-region` recibe la misma `country-search` (en el
+[Módulo C9](#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan)
+todavía no la tenía) y llama a `createCountrySearch(PROPERTY_REGION)`. Sus
+botones de región llegan en el
+[Módulo C17](#módulo-c17-botones-de-región-con-for-y-un-tipo-de-unión).
 
 ### Paso 3: `rxResource` en vez de `resource`
 
@@ -3143,8 +3212,8 @@ equivocada.
    `PROPERTY_REGION`).
 2. En el componente, un campo: `countrySearch = createCountrySearch(PROPERTY_X)`.
 3. En la plantilla, enlazar `(searchValue)` a `countrySearch.handleSearch($event)`.
-4. Pasar a la lista `countrySearch.countries()` y
-   `countrySearch.errorMessage()`.
+4. Pasar a la lista `countrySearch.countries()`, `countrySearch.errorMessage()`
+   y `countrySearch.isLoading()`.
 5. Si la pantalla necesita algo que la función no cubre, no añadir opciones a
    la función: escribir un `rxResource` propio en ese componente.
 
@@ -3162,8 +3231,8 @@ equivocada.
 
 ### Resumen
 
-- `createCountrySearch(propiedad)` junta consulta, recurso, error y lista en una
-  sola función reutilizable.
+- `createCountrySearch(propiedad)` junta consulta, recurso, error, carga y lista
+  en una sola función reutilizable.
 - `rxResource` recibe el `Observable` del servicio con `stream` y cancela la
   petición anterior.
 - La lectura segura de `value()` vive en un `computed()`, no en la plantilla.
@@ -3465,7 +3534,7 @@ la lista aparece como la dejaste.
 
 Dos límites del botón actual:
 
-- **Entrada directa.** Si alguien abre `/country/by/ESP` desde un enlace
+- **Entrada directa.** Si alguien abre `/country/by/ES` desde un enlace
   compartido, no hay pantalla anterior dentro de tu sitio. `back()` lo sacaría
   de la aplicación o no haría nada. La solución es un respaldo: Angular guarda
   un `navigationId` en `history.state` y el primero vale 1.
@@ -3650,7 +3719,7 @@ Dos cosas nuevas:
   ([Módulo C9](#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan)).
 - **`debounceTime`** es un `input()` con valor por defecto: la constante
   `CLEAN_UP_TIMEOUT` (500 ms). Cada pantalla puede cambiarlo; la de países pasa
-  `[debounceTime]="1000"`.
+  `[debounceTime]="400"`.
 
 ### Paso 2: un `effect` que espera y se cancela
 

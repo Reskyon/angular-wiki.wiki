@@ -1127,10 +1127,12 @@ export const appConfig: ApplicationConfig = {
 }
 ```
 
-Y se usa desde un servicio, no desde la página:
+Y se usa desde un servicio, no desde la página. Esta fue la **primera
+versión** del servicio, antes de las señales: devolvía el `Observable` y la
+página se suscribía:
 
 ```ts
-// gifs.service.ts
+// gifs.service.ts (primera versión, antes de las señales)
 @Injectable({ providedIn: 'root' })
 export class GifsService {
   private http = inject(HttpClient)
@@ -1140,6 +1142,11 @@ export class GifsService {
   }
 }
 ```
+
+En el código actual el servicio ya no devuelve el `Observable`: se suscribe él
+mismo, guarda el resultado en una señal y la página sólo la lee. El
+[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals) explica
+por qué conviene ese cambio.
 
 Así la página sigue sin saber de dónde vienen los datos, igual que en el
 [Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal), y
@@ -1234,14 +1241,19 @@ como `switchMap` o `retry`. Para una sola petición el resultado es parecido; la
 ventaja aparece cuando hay buscadores, reintentos o varias peticiones
 encadenadas.
 
-#### 5. ¿Por qué el servicio devuelve el `Observable` y no lo suscribe él mismo?
+#### 5. ¿Cuándo conviene que el servicio devuelva el `Observable` y cuándo que se suscriba él?
 
 **Respuesta:**
 
-Porque así quien lo usa decide cómo consumirlo: con `subscribe`, con `async` en
-la plantilla o convirtiéndolo en `signal`. Además, se pueden combinar varias
-llamadas antes de suscribirse. Si el servicio se suscribiera dentro, perdería esa
-flexibilidad.
+Depende de quién es el dueño del dato. Si el servicio es sólo un «mensajero»,
+conviene que devuelva el `Observable`: así quien lo usa decide cómo consumirlo
+(con `subscribe`, con `async` en la plantilla o con `toSignal`) y puede
+combinar varias llamadas antes de suscribirse. Si el servicio **guarda el
+estado** que comparten varias pantallas, conviene que se suscriba él: escribe
+el resultado en una señal, lleva el indicador de carga y trata el error en un
+solo sitio, y las páginas sólo leen. Es lo que hace este proyecto a partir del
+[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals): la
+primera versión devolvía el `Observable`; la actual se suscribe y hace `set`.
 
 <!-- /study-guide:section:gifs-g7-http -->
 
@@ -1285,6 +1297,13 @@ export interface Gif {
 
 export interface GiphyResponse {
   data: GiphyItem[]
+  pagination: Pagination
+}
+
+export interface Pagination {
+  total_count: number
+  count: number
+  offset: number
 }
 
 export interface GiphyItem {
@@ -1294,9 +1313,12 @@ export interface GiphyItem {
 }
 ```
 
-`Gif` es la forma que usa la app; `GiphyResponse` y `GiphyItem` son la forma en
-que responde Giphy. El `GiphyItem` real tiene decenas de campos más; aquí sólo
-los que usa el mapper.
+`Gif` es la forma que usa la app; `GiphyResponse`, `Pagination` y `GiphyItem`
+son la forma en que responde Giphy. Están simplificados: el `GiphyItem` real
+tiene decenas de campos más y `GiphyResponse` trae también un `meta` que la app
+no usa. Aquí sólo lo que usa el mapper, más `pagination`, cuyo `total_count`
+(el total de resultados) aparece en el
+[Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset).
 
 ### El servicio: guarda el dato y es el único que lo escribe
 
@@ -1310,7 +1332,7 @@ export class GifsService {
   trendingGifs = signal<Gif[]>([])
   trendingGifsLoading = signal<boolean>(true)
 
-  params: GifParams = { limit: '20' }
+  private params: GifParams = { limit: '20' }
 
   constructor() {
     this.loadTrendingGifs()
@@ -1340,6 +1362,15 @@ export class GifsService {
 Fíjate en que la clave de Giphy no aparece: la petición va a
 `/api/giphy/v1/...`, nuestro propio servidor, y es él quien la agrega
 ([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
+
+Este es el servicio **en esta etapa** del curso, cuando carga las tendencias
+una sola vez. La versión final, la que está hoy en el repositorio, cambia
+cuatro cosas y las explica el
+[Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset): el
+`limit` sale de una constante `PAGE_SIZE`, la petición lleva un `offset`, los
+GIFs nuevos se **agregan** con `update` en vez de reemplazarse con `set`, y
+`trendingGifsLoading` empieza en `false`, porque una guarda al inicio del
+método lo usa como candado contra pedidos repetidos.
 
 - `signal<Gif[]>([])` arranca con una **lista vacía**: es el valor inicial, lo
   que se ve mientras llega la respuesta.
@@ -1397,9 +1428,9 @@ export default class TrendingPageComponent {
 ```
 
 La página **no declara nada**: inyecta el servicio y la plantilla lee su señal
-con paréntesis. Los dos componentes de abajo no cambian respecto al
-[Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal), sólo
-que ahora la lista es de `Gif[]` y cada ítem recibe `gif.url` y `gif.title` (para el tooltip):
+con paréntesis. La lista casi no cambia respecto al
+[Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal):
+ahora es de `Gif[]` y a cada ítem le pasa `gif.url` y `gif.title`:
 
 ```ts
 // gif-list.component.ts
@@ -1412,6 +1443,26 @@ public readonly gifs = input.required<Gif[]>()
   <gif-list-item [imageUrl]="gif.url" [imageTitle]="gif.title" />
 }
 ```
+
+El ítem sí suma una segunda entrada obligatoria, `imageTitle`, y la usa dos
+veces en la imagen:
+
+```ts
+// gif-list-item.component.ts
+public readonly imageUrl = input.required<string>()
+public readonly imageTitle = input.required<string>()
+```
+
+```html
+<!-- gif-list-item.component.html -->
+<img class="h-full w-full rounded-base object-cover"
+  [src]="imageUrl()" [alt]="imageTitle()" [title]="imageTitle()">
+```
+
+- `[title]` es el *tooltip* más simple que existe: el navegador muestra el
+  texto al pasar el ratón, sin ninguna librería.
+- `[alt]` es el mismo texto para los lectores de pantalla y para cuando la
+  imagen no carga.
 
 El `track idx` es el mismo de antes y funciona, pero con datos de una API hay una
 opción mejor: ver más abajo, en *Errores comunes*.
@@ -1426,7 +1477,7 @@ TIEMPO ────────────────────────�
                                                           │ primera vez
  2  new GifsService()  ◄─────────────────────────────────┘
     ├─ trendingGifs        = signal<Gif[]>([])      ← valor inicial: vacío
-    ├─ trendingGifsLoading = signal(true)
+    ├─ trendingGifsLoading = signal(true)       ← en esta etapa (hoy: false, Módulo G13)
     └─ constructor → loadTrendingGifs() → http.get(...).subscribe(...)
                                            │
  3  La pantalla se pinta YA, con la lista vacía    │  (la petición va en camino)
@@ -1459,6 +1510,7 @@ TIEMPO ────────────────────────�
 │      servicio        │                                                         ▼
 │      escribe)        │                                               GifListItemComponent
 └──────────────────────┘                                               [imageUrl]="gif.url"
+                                                                       [imageTitle]="gif.title"
 ```
 
 Los datos **bajan** (servicio → página → lista → ítem) y la escritura **ocurre
@@ -1499,8 +1551,11 @@ cuanto el servicio hace `set`, Angular sabe a quién redibujar.
 
 ### El estado de carga
 
-El servicio guarda también `trendingGifsLoading`, que empieza en `true` y pasa a
-`false` cuando termina la petición, tanto si salió bien como si falló. La
+El servicio guarda también `trendingGifsLoading`, que en esta etapa empieza en
+`true` (la petición sale apenas se crea el servicio) y pasa a `false` cuando
+termina, tanto si salió bien como si falló. En la versión final empieza en
+`false`, porque el scroll infinito lo usa como candado
+([Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset)). La
 plantilla puede usarla para mostrar un mensaje:
 
 ```html
@@ -1658,7 +1713,7 @@ separado, cada una con su propio indicador de carga:
 
 ```ts
 trendingGifs = signal<Gif[]>([])
-trendingGifsLoading = signal<boolean>(true)
+trendingGifsLoading = signal<boolean>(false)
 
 searchedGifs = signal<Gif[]>([])
 searchedGifsLoading = signal<boolean>(false)
@@ -1667,16 +1722,24 @@ searchedGifsLoading = signal<boolean>(false)
 | Señal                 | La lee            | La escribe                  | Valor inicial |
 | --------------------- | ----------------- | --------------------------- | ------------- |
 | `trendingGifs`        | *Trending*        | `loadTrendingGifs()`        | `[]`          |
-| `trendingGifsLoading` | *Trending*        | `loadTrendingGifs()`        | `true`        |
+| `trendingGifsLoading` | *Trending*        | `loadTrendingGifs()`        | `false`       |
 | `searchedGifs`        | *Search*          | `searchGifs()`              | `[]`          |
 | `searchedGifsLoading` | *Search*          | `searchGifs()`              | `false`       |
 
-Fíjate en los valores iniciales de carga:
+Fíjate en que los dos indicadores de carga empiezan en `false`, aunque sus
+listas se llenan en momentos distintos:
 
-- **Tendencias empieza en `true`**: la petición sale apenas se crea el servicio,
-  así que ya está en camino.
-- **Búsqueda empieza en `false`**: todavía no se ha buscado nada. Se pone en
-  `true` al lanzar la búsqueda y vuelve a `false` al terminar, salga bien o mal.
+- **Búsqueda**: todavía no se ha buscado nada. Se pone en `true` al lanzar la
+  búsqueda y vuelve a `false` al terminar, salga bien o mal.
+- **Tendencias**: la petición sale apenas se crea el servicio, así que en el
+  [Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals) empezaba
+  en `true`. En la versión final `loadTrendingGifs` arranca con una guarda,
+  `if (this.trendingGifsLoading()) return`, para no repetir pedidos cuando
+  llega el scroll infinito
+  ([Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset)). Si
+  el indicador empezara en `true`, esa guarda cortaría la primera llamada y
+  nunca se pediría nada. Por eso empieza en `false` y es el propio método quien
+  lo pone en `true` al salir la petición.
 
 ### El método de búsqueda en el servicio
 
@@ -1842,14 +1905,19 @@ las tendencias y al volver a *Trending* se veían resultados de búsqueda; adem�
 *Search* mostraba las tendencias antes de buscar. Con una señal por pantalla
 (y su propio indicador de carga) cada una se actualiza de forma independiente.
 
-#### 5. ¿Por qué el indicador de carga de tendencias empieza en `true` y el de búsqueda en `false`?
+#### 5. ¿Por qué los dos indicadores de carga empiezan en `false`, si las tendencias se piden apenas arranca el servicio?
 
 **Respuesta:**
 
-Porque representan "hay una petición en curso". Las tendencias se piden apenas
-se crea el servicio, así que ya están cargando. La búsqueda no hace nada hasta
-que el usuario escribe, por lo que empieza apagado y se enciende al lanzar la
-petición.
+Porque el indicador de tendencias no sólo dice «hay una petición en curso»:
+también es el **candado** que evita pedidos repetidos. `loadTrendingGifs`
+empieza con `if (this.trendingGifsLoading()) return`, y es el propio método
+quien lo pone en `true` justo antes de pedir y en `false` al terminar. Si
+empezara en `true`, la primera llamada del constructor saldría sin pedir nada
+y la pantalla quedaría vacía. El de búsqueda empieza en `false` por la razón
+simple: no hay búsqueda hasta que el usuario escribe. El
+[Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset)
+muestra la guarda completa.
 
 #### 6. ¿Por qué `GifSearchParams` hereda de `GifParams` en vez de repetir los campos?
 
@@ -1961,8 +2029,8 @@ dato siga su camino hasta `subscribe`, donde se escribe `searchedGifs`.
 
 El menú lateral tiene dos partes:
 
-- Las opciones **fijas** (Trending y Search): un arreglo normal, porque nunca
-  cambian.
+- Las opciones **fijas** (Angular Wiki, Trending y Search): un arreglo normal,
+  porque nunca cambian.
 - Las del **historial**: cambian cuando hay una búsqueda nueva, así que se
   **derivan** de `searchHistory` con un `computed`.
 
@@ -2076,6 +2144,8 @@ El historial vive en memoria, así que se perdería al recargar. Para guardarlo
 en el navegador:
 
 ```ts
+const GIF_KEY = 'searchHistory'
+
 const loadFromLocalStorage = (): Record<string, Gif[]> => {
   const data = localStorage.getItem(GIF_KEY) ?? '{}'
   return JSON.parse(data)
@@ -2088,6 +2158,9 @@ saveToLocalStorage = effect(() => {
 })
 ```
 
+- **`GIF_KEY`** es el nombre con el que se guarda en `localStorage`. Va en una
+  constante fuera de la clase para escribirlo una sola vez: leer y guardar
+  usan la misma clave.
 - **Al arrancar**, la señal toma como valor inicial lo que haya guardado (o
   `{}` si no hay nada).
 - **`effect`** es un bloque que se ejecuta cada vez que cambia una señal que lee

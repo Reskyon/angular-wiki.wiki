@@ -36,11 +36,12 @@ instalarlo y correrlo está en el `README.md` del proyecto.
 - **Lo que Angular usa todo el tiempo.** Genéricos
   ([Módulo 9](#módulo-9-genéricos)), decoradores
   ([Módulo 10](#módulo-10-decoradores)) y encadenamiento opcional con `?.` y
-  `!` (Módulo 11).
+  `!` ([Módulo 11](#módulo-11-encadenamiento-opcional-y-la-aserción-de-no-nulo)).
 
-Cada módulo cierra con una «Comparación con Angular». Usa cosas que vas a ver
-en la Parte 2 (componentes, servicios, signals), con una explicación de una
-línea cada una; la primera vez quédate con la idea, no con la sintaxis.
+Casi todos los módulos cierran con una «Comparación con Angular». Usa cosas
+que vas a ver en la Parte 2 (componentes, servicios, signals), con una
+explicación de una línea cada una; la primera vez quédate con la idea, no con
+la sintaxis.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -229,7 +230,8 @@ Agrega sólo los que necesiten los navegadores que de verdad quieres soportar.
   `tsconfig.json` no lo diga. Eso incluye `noImplicitAny` y
   `strictNullChecks`.
 - `noUnusedLocals` está activo: una variable de ejemplo que no se usa rompe el
-  build. Por eso cada tópico termina con `export { ... }`.
+  build. Por eso cada variable de ejemplo se usa o se exporta; las primeras
+  lecciones lo hacen con `export { ... }` al final.
 
 ### Comparación con Angular
 
@@ -478,11 +480,11 @@ Acepta comentarios (`/* ... */`), aunque un JSON común no los permita.
 
 **Revisiones extra** (*linting*):
 
-| Opción                       | Qué marca como error                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------- |
-| `noUnusedLocals`             | Variables declaradas y nunca usadas. Por eso las lecciones terminan con `export { ... }` |
-| `noUnusedParameters`         | Parámetros de función que no se usan                                                     |
-| `noFallthroughCasesInSwitch` | Un `case` con código que sigue al siguiente sin `break` ni `return`                      |
+| Opción                       | Qué marca como error                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| `noUnusedLocals`             | Variables declaradas y nunca usadas. Por eso cada variable de ejemplo se usa o se exporta |
+| `noUnusedParameters`         | Parámetros de función que no se usan                                                      |
+| `noFallthroughCasesInSwitch` | Un `case` con código que sigue al siguiente sin `break` ni `return`                       |
 
 **Lo que no aparece, pero cuenta:**
 
@@ -1550,7 +1552,8 @@ const superHeroe: SuperHero = {
   },
 }
 
-console.log(superHeroe.showAddress()) // Spiderman, NY, USA
+const address = superHeroe.showAddress()
+console.log(address) // Spiderman, NY, USA
 ```
 
 ```text
@@ -3039,7 +3042,7 @@ los suyos. En el archivo, `SuperHero` extiende `Person`:
 export class SuperHero extends Person {
   constructor(public alterEgo: string, public age: number, public realName: string, public occupation?: string) {
     super(realName, age, 'Baal')
-    this.showAddress()
+    //this.showAddress()
   }
 }
 
@@ -3053,7 +3056,6 @@ chocan porque cada archivo es un módulo aparte (Módulo 7).
 Salida real:
 
 ```text
-Baal
 SuperHero {
   name: 'Sanguinius',
   age: 1000,
@@ -3732,8 +3734,12 @@ const amINever = whatsMyType<never>(undefined as never)
 
 console.log(amIString.toUpperCase())
 console.log(amINumber.toFixed(2))
+console.log(amIBoolean)
 console.log(amIArray, amIArray.length, amIArray.join('-'))
 console.log(amIObject, amIObject.name, amIObject.age)
+console.log(amINull)
+console.log(amIUndefined)
+console.log(amINever)
 ```
 
 Salida real:
@@ -4322,7 +4328,7 @@ sola: el código de una no funciona con la otra.
 ---
 
 <!-- study-guide:section:module-11-optional-chaining -->
-## Módulo 11: Encadenamiento opcional y `!`
+## Módulo 11: Encadenamiento opcional y la aserción de no nulo
 
 Archivo: `01-typescript-intro/src/topics/11-optional-chaining.ts`
 

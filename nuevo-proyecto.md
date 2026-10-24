@@ -227,8 +227,9 @@ NOMBRE_API_KEY=<NOMBRE_API_KEY>
 cp .env.template .env   # y escribe la clave real
 ```
 
-Comprueba que `.gitignore` incluye `.env` (el que genera `ng new` ya lo trae)
-y agrega `.env` también a `.dockerignore` en el paso 4.
+`ng new` no lo trae: agrega `.env` a `.gitignore` antes de crear el archivo,
+para que no entre en git ni por error. En el paso 4 lo agregas también a
+`.dockerignore`.
 
 **3.2. La aplicación usa una URL relativa**, sin clave, en
 `src/environments/environment.ts` y `environment.development.ts`:

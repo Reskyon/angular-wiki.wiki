@@ -85,7 +85,7 @@ Para volver al estilo del repositorio, se borra ese archivo.
 
 ### Scripts de npm
 
-En `02-bases`, `03-gifs-app` y `04-country-app`:
+En `02-bases`, `03-gifs-app`, `04-country-app` y `05-pipes-app`:
 
 | Script | Qué hace |
 | ------ | -------- |
@@ -101,7 +101,7 @@ En `02-bases`, `03-gifs-app` y `04-country-app`:
 
 ### ESLint: la regla de "sin punto y coma"
 
-Hoy está en `04-country-app`. Para repetirlo en otro proyecto (**a nivel de
+Hoy está en `04-country-app` y `05-pipes-app`. Para repetirlo en otro proyecto (**a nivel de
 proyecto**, porque el repositorio no tiene un `package.json` raíz):
 
 ```bash

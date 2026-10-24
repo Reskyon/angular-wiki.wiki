@@ -1057,7 +1057,6 @@ Una vista rápida; las carpetas se explican una por una en el
 │   ├── main.ts                el punto de entrada
 │   └── styles.css             estilos globales
 ├── .editorconfig              reglas de formato para el editor
-├── .prettierrc                reglas de formato para Prettier
 ├── .gitignore
 ├── AGENTS.md                  instrucciones para asistentes de IA
 ├── angular.json               cómo construir, servir y probar
@@ -1164,10 +1163,14 @@ recomienda la extensión de Angular, no esta.
 **¿Y `.prettierrc`?** Es otra herramienta con una idea parecida. `.editorconfig`
 guía al editor **mientras escribes**; Prettier **reescribe** el archivo con un
 formato fijo cuando lo ejecutas (o al guardar, si el editor lo tiene
-configurado). Este proyecto trae las dos y no se contradicen: las dos piden
-comillas simples. `.prettierrc` agrega dos cosas: el largo de línea
-(`printWidth: 100`) y que los `.html` se lean con el formato de Angular
-(`parser: "angular"`), para que entienda `@if` y `@for`.
+configurado). En este repositorio hay un solo `.prettierrc`, en la raíz,
+compartido por todos los proyectos (`02-bases` tuvo el suyo al principio y se
+movió allí). Las dos herramientas no se contradicen: las dos piden comillas
+simples. `.prettierrc` agrega el largo de línea (`printWidth: 100`), que no se
+escriban puntos y coma (`semi: false`), que se respete el final de línea que ya
+tiene cada archivo (`endOfLine: auto`, para que en Windows no marque como mal
+formateado un archivo que está bien) y que los `.html` se lean con el formato
+de Angular (`parser: "angular"`), para que entienda `@if` y `@for`.
 
 **Qué ganas.** Menos ruido en los commits y menos discusiones de estilo. Si
 cambias una regla, hazlo en el archivo y avisa al equipo: el formato de todo el
@@ -1587,6 +1590,7 @@ Es la única página HTML de la aplicación:
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
 </head>
 <body>
   <app-root></app-root>
@@ -1598,8 +1602,10 @@ Es la única página HTML de la aplicación:
   aplicación. Su nombre viene del `selector: 'app-root'` del componente `App`.
 - `<base href="/">` es la dirección de partida para todos los enlaces
   relativos. Las rutas la necesitan para funcionar.
-- No hay ningún `<script>` ni `<link>` de estilos: los agrega `ng build` al
-  construir, con los nombres con huella.
+- No hay ningún `<script>`, ni `<link>` a los estilos propios: los agrega
+  `ng build` al construir, con los nombres con huella. El único `<link>` que
+  está escrito a mano es el de Bootstrap, que se carga desde un CDN (se
+  explica más abajo, en *Estilos*).
 - `lang="en"` indica que la página está en inglés. Si la aplicación es en
   español, cámbialo a `es`: lo usan los lectores de pantalla y los buscadores.
 
@@ -1903,8 +1909,8 @@ src/app/pages/counter/
 })
 export class CounterPageComponent {
   public counter: number = 1
-  public counterSignal: WritableSignal<number> = signal(1)
   public title: string = 'Counter Component'
+  public counterSignal: WritableSignal<number> = signal(1)
 
   public incrementBy(value: number = 1): void {
     this.counter += value
@@ -2363,10 +2369,11 @@ es larga; el rendimiento es el mismo.
 **Respuesta:**
 
 Se suben las que escribes o configuras: `src/`, `public/`, `angular.json`,
-`package.json`, `package-lock.json`, los `tsconfig*.json`, `.editorconfig` y
-`.prettierrc`. No se suben las que se regeneran: `node_modules/` (se recrea con
-`npm install`), `dist/` (se recrea con `ng build`) y `.angular/cache` (la
-caché del compilador). El `package-lock.json` sí se sube a propósito: asegura
+`package.json`, `package-lock.json`, los `tsconfig*.json` y `.editorconfig`
+(también `.prettierrc`, que en este repositorio está en la raíz, compartido por
+todos los proyectos). No se suben las que se regeneran: `node_modules/` (se
+recrea con `npm install`), `dist/` (se recrea con `ng build`) y
+`.angular/cache` (la caché del compilador). El `package-lock.json` sí se sube a propósito: asegura
 que todo el equipo y la integración continua instalen las mismas versiones. La
 regla general: se sube lo que no se puede reconstruir a partir de otra cosa.
 
@@ -2476,18 +2483,29 @@ usuario, pero **le dice a Angular que cambie la ruta**, sin recargar:
   *standalone* no ven nada que no importen:
 
 ```ts
+import { Component } from '@angular/core'
+import { RouterLink, RouterLinkActive } from '@angular/router'
+import { WIKI_URL } from './constants/navbar.constants'
+
 @Component({
   imports: [RouterLink, RouterLinkActive],
   selector: 'app-navbar',
+  styleUrls: ['./navbar.component.css'],
   templateUrl: './navbar.component.html',
 })
-export class NavbarComponent {}
+export class NavbarComponent {
+  WIKI_URL = WIKI_URL
+}
 ```
 
 - **No hace falta escribir `href`.** Angular lo pone solo en la etiqueta `<a>`
   (por ejemplo `href="/hero"`), así que el clic derecho y "abrir en una pestaña
   nueva" siguen funcionando. Si escribes un `href` a mano, Angular lo
   sobrescribe.
+- El último enlace de la barra, el de la wiki, sí lleva `href`
+  (`<a href="{{ WIKI_URL }}">`): sale de la aplicación, así que no es cosa del
+  enrutador. La dirección está en `constants/navbar.constants.ts`, y la clase
+  sólo la copia para que la plantilla la vea.
 
 ### RouterLinkActive: marcar la página actual
 
@@ -2714,7 +2732,8 @@ export class CharacterAddComponent {
 ```
 
 ```ts
-// en la página
+// en la página: versión antes de pasar al servicio (hoy ese código está
+// comentado en el archivo y el método llama al servicio; ver *Servicios*, más abajo)
 addCharacter(newCharacter: Omit<Character, 'id'>): void {
   const updatedCharacter = { id: this.characters().length + 1, ...newCharacter }
   this.characters.update((list) => [...list, updatedCharacter])
@@ -2754,7 +2773,7 @@ porque el formulario es del hijo y al padre sólo le llega el resultado.
 
 **Estilos de un hijo.** Los estilos de la página no llegan a la plantilla de
 sus hijos. Las clases `overpowered` y `weakling` se usan dentro de la lista, así
-que están en `character-list-component.css`, y cualquier página que use
+que están en `character-list.component.css`, y cualquier página que use
 `<dragonball-character-list>` las obtiene. Existe `::ng-deep` para forzar la
 entrada desde el padre, pero está marcado como obsoleto y aquí no hace falta.
 

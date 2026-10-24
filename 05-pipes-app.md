@@ -4,8 +4,10 @@ Una aplicación pequeña para aprender **pipes**: las piezas de Angular que
 cambian cómo se **muestra** un valor en la plantilla (mayúsculas, números con
 decimales, monedas, porcentajes) sin tocar el valor original. Es una aplicación
 Angular 22 creada con `ng new`, con Tailwind CSS y daisyUI para el aspecto,
-igual que la [Parte 4: Country App](04-country-app). Aquí no hay API ni
-servicios: cada pantalla es una prueba de un grupo de pipes.
+igual que la [Parte 4: Country App](04-country-app). Aquí no hay API: cada
+pantalla es una prueba de un grupo de pipes. El único servicio es
+`LocaleService`, que guarda el idioma elegido
+([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
 
 **Proyecto:** `05-pipes-app/`. **Sitio publicado:**
 [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic). Ábrelo
@@ -91,28 +93,31 @@ Documentación: [`LowerCasePipe`](https://angular.dev/api/common/LowerCasePipe),
 
 ### El código
 
-El componente declara los datos y los pipes que usa en `imports`:
+El componente declara los datos y los pipes que usa en `imports` (recortado
+a lo de este módulo; el archivo real importa también `DatePipe` y el badge de
+documentación):
 
 ```ts
 @Component({
   selector: 'app-basic-page',
   templateUrl: './basic-page.component.html',
-  imports: [LowerCasePipe, UpperCasePipe, TitleCasePipe],
+  imports: [LowerCasePipe, UpperCasePipe, TitleCasePipe, TitleComponent],
 })
 export default class BasicPageComponent {
   route = inject(ActivatedRoute)
   title = this.route.snapshot.title
 
   nameLower = signal('Homero')
-  nameUpper = signal('HOMERO')
+  nameUpper = signal('homero')
   nameTitle = signal('HomErO ThOMPsoN')
 }
 ```
 
-La plantilla pone el pipe después de `|`:
+La plantilla pone el pipe después de `|`. El título va en el componente
+compartido `app-title` (más abajo se explica el `!`):
 
 ```html
-<h1 class="text-2xl my-5">{{ title | uppercase }}</h1>
+<app-title [title]="title!" />
 
 <div class="stat-value">{{ nameLower() | lowercase }}</div>
 <div class="stat-value">{{ nameUpper() | uppercase }}</div>
@@ -148,16 +153,50 @@ Cada ruta de `app.routes.ts` tiene su `title`:
 Dentro del componente, `ActivatedRoute` sabe en qué ruta está. Su propiedad
 `snapshot.title` es una **foto** del título en el momento de crear el
 componente: un `string` (o `undefined` si la ruta no tiene título), no una
-señal. Por eso en la plantilla se escribe `title`, **sin paréntesis**. Escribir
+señal. Por eso en la página se escribe `title`, **sin paréntesis**. Escribir
 `title()` falla, porque `title` no es una función.
 
+El `h1` no está en la página: está en el componente compartido `app-title`, y
+la página le pasa el título como input:
+
+```html
+<app-title [title]="title!" />
+```
+
+```ts
+// title.component.ts
+export class TitleComponent {
+  title = input.required<string>()
+}
+```
+
+```html
+<!-- title.component.html -->
+<h1 class="text-2xl my-5">{{ title() | uppercase }}</h1>
+```
+
+Dos detalles:
+
+- **El `!` después de `title`.** El snapshot es `string | undefined`, pero el
+  input de `app-title` es obligatorio y sólo acepta `string`. Con `!` le dices
+  a TypeScript «confía, acá siempre hay valor» (todas las rutas tienen
+  `title`). Sin el `!`, la plantilla no compila.
+- **Dentro de `app-title` sí se escribe `title()`**, con paréntesis: ahí
+  `title` es un `input`, y los inputs son señales. Mismo nombre, dos cosas
+  distintas: en la página es un `string`; en el componente compartido, una
+  señal.
+
 Si necesitaras que el título se actualice mientras el componente sigue vivo,
-usarías `toSignal(this.route.title)`; entonces sí se llama `title()`.
+usarías `toSignal(this.route.title)`; entonces sí se llamaría `title()` también
+en la página.
 
 ### Errores comunes
 
 - **Olvidar el pipe en `imports`.** La plantilla marca que el pipe no existe.
 - **Tratar el título del snapshot como señal** (`title()`): no es una función.
+  Sólo dentro de `app-title` se lee `title()`, porque ahí es un `input`.
+- **Pasar `title` a `app-title` sin el `!`.** El input es obligatorio y
+  `snapshot.title` puede ser `undefined`: la plantilla no compila.
 - **Pensar que el pipe cambia el dato.** Sólo cambia lo que se ve.
 
 ### Resumen
@@ -243,7 +282,9 @@ pipe se escribe `number` en la plantilla, pero la clase que se importa es
 {{ percent() | percent: '1.2-2' }}
 ```
 
-Con el *locale* por defecto (`en-US`) se ve (el [Módulo PP3](#módulo-pp3-pipes-de-fecha-date) muestra cómo cambia con `es-AR`):
+La app arranca en `es-AR`; con el botón «Change to English» de la página
+`basic` pasa a `en-US`, y así se ve (el [Módulo PP3](#módulo-pp3-pipes-de-fecha-date)
+muestra cómo cambia con `es-AR`):
 
 | Pipe | Entrada | Salida |
 | ---- | ------- | ------ |
@@ -350,14 +391,15 @@ customDate = signal(new Date())
 {{ customDate() | date: 'yyyy-MM-dd' }}
 ```
 
-Con el *locale* por defecto (`en-US`) y la fecha 22 de octubre de 2026,
-15:09:05, se ve:
+Con `en-US` (la app arranca en `es-AR`; el botón «Change to English» de la
+página la pasa a inglés) y la fecha 22 de octubre de 2026, 15:09:05, se ve:
 
 | Pipe | Resultado |
 | ---- | --------- |
 | `date` | `Oct 22, 2026` |
 | `date: 'medium' : 'GMT-4'` | `Oct 22, 2026, 2:09:05 PM` (cambia según tu zona) |
 | `date: "d MMM, yyyy 'at' hh:mm a"` | `22 Oct, 2026 at 03:09 PM` |
+| `date: 'h:mm a z'` | `3:09 PM GMT-3` (la zona es la del navegador) |
 | `date: 'fullDate'` | `Thursday, October 22, 2026` |
 | `date: 'shortDate'` | `10/22/26` |
 | `date: 'shortTime'` | `3:09 PM` |
@@ -367,10 +409,11 @@ Con el *locale* por defecto (`en-US`) y la fecha 22 de octubre de 2026,
 
 ### El idioma de toda la app: `LOCALE_ID`
 
-La tabla de arriba es con el *locale* por defecto (`en-US`). La aplicación
-puede cambiar el idioma **una sola vez**, para todos los pipes, en
-`app.config.ts`. Son dos pasos: `registerLocaleData` carga los datos de cada
-idioma que vas a usar, y `LOCALE_ID` le dice a los pipes cuál usar.
+La tabla de arriba es con `en-US`. La aplicación elige el idioma **una sola
+vez**, para todos los pipes, en `app.config.ts`. Son dos pasos:
+`registerLocaleData` carga los datos de cada idioma que vas a usar, y
+`LOCALE_ID` le dice a los pipes cuál usar. Esta es **la versión simple**, con
+el idioma fijo:
 
 ```ts
 import localeEsAr from '@angular/common/locales/es-AR'
@@ -385,6 +428,10 @@ export const appConfig: ApplicationConfig = {
   providers: [{ provide: LOCALE_ID, useValue: 'es-AR' }],
 }
 ```
+
+El `app.config.ts` real del proyecto no usa `useValue`: el idioma sale de un
+servicio, `LocaleService`, con una fábrica. Se ve más abajo, en «Cambiar el
+idioma mientras la app corre».
 
 Si un idioma **no está registrado**, los pipes fallan. Es la causa más común de
 «el francés no me anda»: con `fr-FR` hay que registrar `fr` (el `-FR` usa los
@@ -418,13 +465,19 @@ Tres cosas para notar:
 **Cambiar el idioma mientras la app corre.** En vez de un valor fijo, el
 proveedor puede usar una **fábrica** (*factory*): una función que Angular llama
 para obtener el valor. Así `LOCALE_ID` sale de un servicio que guarda el idioma
-elegido:
+elegido. Así queda el `app.config.ts` real del proyecto:
 
 ```ts
-{
-  provide: LOCALE_ID,
-  useFactory: (localeService: LocaleService) => localeService.getLocale,
-  deps: [LocaleService],
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+    {
+      provide: LOCALE_ID,
+      useFactory: (localeService: LocaleService) => localeService.getLocale,
+      deps: [LocaleService],
+    },
+  ],
 }
 ```
 
@@ -573,9 +626,11 @@ memoria.
 **Respuesta:**
 
 En `app.config.ts`: primero `registerLocaleData` con los datos del idioma
-(`@angular/common/locales/es-AR`), y luego el proveedor
-`{ provide: LOCALE_ID, useValue: 'es-AR' }`. Sin el primero, los pipes fallan
-porque faltan los datos; sin el segundo, los datos están pero nadie los usa.
+(`@angular/common/locales/es-AR`), y luego el proveedor de `LOCALE_ID`. En la
+versión simple es `{ provide: LOCALE_ID, useValue: 'es-AR' }`; en el proyecto
+es una fábrica (`useFactory`) que le pide el idioma a `LocaleService`. Sin el
+primero, los pipes fallan porque faltan los datos; sin el segundo, los datos
+están pero nadie los usa.
 
 #### 8. ¿Por qué cambiar la señal del servicio no cambia el idioma de los pipes?
 
@@ -837,8 +892,8 @@ modificar el mismo `Date` por dentro no lo haría.
 Abres la aplicación en el celular y hay dos cosas rotas. Las tarjetas de los
 pipes van en fila y se salen de la pantalla, con títulos tan largos como
 `Currency Pipe: currency: 'CAD' : 'symbol-narrow' : '1.2-2'` cortados. Y el
-navbar tiene el nombre de la app y cuatro botones en una sola línea, que no
-caben.
+navbar tiene el nombre de la app y cinco botones (las cuatro páginas y la
+wiki) en una sola línea, que no caben.
 
 Diseñar para que una página se adapte a cualquier ancho se llama **responsive**.
 La idea es que cada pantalla tenga la distribución que le conviene: en el
@@ -850,7 +905,9 @@ celular, todo apilado; en una pantalla grande, en fila.
 que sean verticales y que pasen a horizontales en pantallas grandes:
 
 ```html
-<div class="stats stats-vertical lg:stats-horizontal shadow w-full">
+<div
+  class="stats stats-vertical lg:stats-horizontal bg-base-200 w-full border-b border-dashed border-base-400 mb-5"
+>
   <div class="stat place-items-center">
     <div class="stat-title whitespace-normal text-center">Decimal Pipe: number: '1.2-2'</div>
     <div class="stat-value whitespace-normal text-center">{{ totalSales() | number: '1.2-2' }}</div>
@@ -1246,7 +1303,7 @@ createPromise(): Promise<string> {
 
 ```ts
 myObservable = interval(1000).pipe(tap((value) => console.log(value)))
-isSubscribed = signal(true)
+isSubscribed = signal(false)
 ```
 
 ```html
@@ -1262,7 +1319,8 @@ isSubscribed = signal(true)
 `interval(1000)` emite 0, 1, 2, 3… un número por segundo y nunca termina. El
 `tap` solo escribe cada valor en la consola, para que veas si la suscripción
 sigue viva. Un observable puede emitir muchas veces, y el pipe actualiza la
-pantalla con cada valor nuevo.
+pantalla con cada valor nuevo. `isSubscribed` arranca en `false`: el contador
+no corre hasta que pulsas «Subscribe».
 
 ### Encender y apagar con una señal
 
@@ -1452,8 +1510,8 @@ Y así se usa en una sección:
   <h2 class="text-xl">Text Pipes</h2>
   <div class="ml-auto flex flex-wrap gap-2">
     <app-docs-link name="LowerCasePipe" label="LowerCasePipe" />
-    <app-docs-link name="UpperCasePipe" label="UpperCasePipe" />
-    <app-docs-link name="TitleCasePipe" label="TitleCasePipe" />
+    <app-docs-link color="accent" name="UpperCasePipe" label="UpperCasePipe" />
+    <app-docs-link color="info" name="TitleCasePipe" label="TitleCasePipe" />
   </div>
 </div>
 ```
@@ -1725,10 +1783,11 @@ cada componente los importa.
 
 ### El código
 
-Todo está en `src/app/constants/app.constants.ts`:
+Todo está en `src/app/constants/app.constants.ts` (recortado: el archivo real
+tiene tres personajes, veinte nombres y veinticinco héroes):
 
 ```ts
-import { Character } from '../interfaces/pages.interfaces'
+import { Color, Character, Creator, Hero } from '../interfaces/pages.interfaces'
 
 export const EXTERNAL_WIKI_URL = 'https://angular-wiki.reskyon.com/05-pipes-app/'
 export const EXTERNAL_ORGANIZATION_URL = 'https://github.com/Reskyon'
@@ -1741,6 +1800,19 @@ export const characterOne: Character = {
 }
 
 export const characterList = ['Geralt of Rivia', 'Cirilla Fiona Elen Riannon', /* ... */]
+
+export const ColorMap = {
+  [Color.red]: '#E57373',
+  [Color.black]: '#424242',
+  [Color.blue]: '#64B5F6',
+  [Color.green]: '#81C784',
+}
+
+export const heroes: Hero[] = [
+  { id: 1, name: 'Superman', canFly: true, color: Color.blue, creator: Creator.DC },
+  { id: 2, name: 'Batman', canFly: false, color: Color.black, creator: Creator.DC },
+  /* ... */
+]
 ```
 
 `Character` es una `interface` en `src/app/interfaces/pages.interfaces.ts`:
@@ -1759,7 +1831,10 @@ Hay dos clases de datos en el archivo:
 - **Direcciones** (`EXTERNAL_WIKI_URL`, `EXTERNAL_ORGANIZATION_URL`): las usan el
   navbar y el footer para sus links.
 - **Datos de ejemplo** (`characterOne`, `characterTwo`, `characterThree`,
-  `characterList`): los usan las páginas para probar los pipes.
+  `characterList`, `heroes`): los usan las páginas para probar los pipes.
+  `heroes` es la lista de la tabla de la página `custom`.
+- **`ColorMap`**: el código hexadecimal de cada `Color`; lo usa el pipe
+  `colorMap` ([Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap)).
 
 Y así se usan. La página `custom` toma el nombre del personaje y lo guarda en
 una señal para pasárselo al pipe:
@@ -1957,7 +2032,20 @@ export const ColorMap = {
 }
 ```
 
-Y así se usan en la tabla, dentro de un `@for`:
+Y así se usan en la tabla. El componente guarda la lista de héroes en una
+señal y expone el enum `Creator` como una propiedad, porque la plantilla no
+puede leer un enum directamente:
+
+```ts
+import { characterOne, heroes } from '../../constants/app.constants'
+import { Creator, Hero } from '../../interfaces/pages.interfaces'
+
+heroes = signal<Hero[]>(heroes)
+creator = Creator
+```
+
+La plantilla recorre la señal con un `@for`, y colorea la editorial comparando
+con `creator.DC` y `creator.Marvel`, no con los números:
 
 ```html
 @for (hero of heroes(); track hero.id; let i = $index) {
@@ -1969,7 +2057,12 @@ Y así se usan en la tabla, dentro de un `@for`:
         {{ hero.color | colorMap | titlecase }}
       </div>
     </td>
-    <td>{{ hero.creator | creatorMap | titlecase }}</td>
+    <td
+      [class.text-info]="hero.creator === creator.DC"
+      [class.text-error]="hero.creator === creator.Marvel"
+    >
+      {{ hero.creator | creatorMap | titlecase }}
+    </td>
   </tr>
 }
 ```
@@ -2107,7 +2200,9 @@ Resumen de cuándo usar cada cosa:
 - **Comparar con el número** (`hero.creator === 1`) en vez de con el enum
   (`Creator.Marvel`): funciona, pero nadie recuerda qué es el 1. En la
   plantilla no se puede escribir `Creator.Marvel` directamente: hay que
-  guardar el enum en una propiedad del componente.
+  guardar el enum en una propiedad del componente. Así lo hace la página
+  `custom`: `creator = Creator`, y en la plantilla
+  `hero.creator === creator.Marvel`.
 - **Armar la clase de Tailwind con el nombre del color**
   (`'bg-' + colorName`): Tailwind no la genera. Para colores que vienen de un
   dato, usa el código hexadecimal con `[style.backgroundColor]`.

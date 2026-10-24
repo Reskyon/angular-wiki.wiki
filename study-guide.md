@@ -34,9 +34,10 @@ curso.
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región y búsqueda en la URL (C1 a C18) |
-| [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`) un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`) `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes y pipes con `enum` (PP1 a PP11) |
+| [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`), un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`), `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes y pipes con `enum` (PP1 a PP11) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
+| [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
 | [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Pasos para dejar un proyecto nuevo igual que los demás: formato, Tailwind y daisyUI, proxy, Coolify |
 
 ## Mapa general
@@ -63,22 +64,22 @@ angular-ufh/
 │       ├── 08-classes.ts                 Módulo 8: clases
 │       ├── 09-generics.ts                Módulo 9: genéricos
 │       ├── 10-decorators.ts              Módulo 10: decoradores
-│       └── 11-optional-chaining.ts       Módulo 11: encadenamiento opcional y !
+│       └── 11-optional-chaining.ts       Módulo 11: encadenamiento opcional y la aserción de no nulo
 ├── 02-bases/                   Parte 2: Angular                   → página 02-bases
 │                               Qué es Angular y mitos
-│                               Módulo A1: framework y bloques fundamentales
+│                               Módulo A1: Angular como framework y sus bloques fundamentales
 │                               Módulo A2: crear un proyecto con ng new
 │                               Módulo A3: estructura de carpetas por defecto
 │                               Módulo A4: temas puntuales
 │                               Módulo A5: desplegar en Coolify
 ├── 03-gifs-app/                Parte 3: GIFs App                  → página 03-gifs-app
-│                               Módulo G1: instalar Tailwind CSS con SCSS
+│                               Módulo G1: instalar Tailwind CSS en un proyecto con SCSS
 │                               Módulo G2: rutas con carga perezosa
-│                               Módulo G3: dashboard modular con componentes
+│                               Módulo G3: dashboard modular con componentes anidados
 │                               Módulo G4: menú dinámico con @for y RouterLink
 │                               Módulo G5: environments y path alias
-│                               Módulo G6: lista de GIFs con input.required
-│                               Módulo G7: fetch, Axios y HttpClient
+│                               Módulo G6: lista de GIFs con input.required y signal
+│                               Módulo G7: pedir datos a una API: fetch, Axios y HttpClient
 │                               Módulo G8: desplegar en Coolify
 │                               Módulo G9: del servicio a la pantalla con signals
 │                               Módulo G10: buscar GIFs reutilizando el servicio
@@ -111,7 +112,7 @@ angular-ufh/
                                 Módulo PP2: pipes de números: number, currency y percent
                                 Módulo PP3: pipes de fecha: date
                                 Módulo PP4: un pipe propio: zona horaria con Intl
-                                Módulo PP5: que se vea bien en el celular: responsive
+                                Módulo PP5: que se vea bien en el celular: responsive con Tailwind y daisyUI
                                 Módulo PP6: pipes poco comunes: i18nSelect, i18nPlural, slice, json, keyvalue
                                 Módulo PP7: AsyncPipe: promesas y observables
                                 Módulo PP8: un componente compartido: el badge de documentación
@@ -139,7 +140,7 @@ angular-ufh/
 | 8     | Clases, `public` y `private`               | Crear objetos desde una clase y proteger su estado     |
 | 9     | Genéricos                                  | Escribir código reutilizable sin perder los tipos      |
 | 10    | Decoradores                                | Entender qué hace un `@` en una clase y en Angular     |
-| 11    | Encadenamiento opcional y `!`              | Leer datos que pueden faltar sin que el programa falle |
+| 11    | Encadenamiento opcional y la aserción de no nulo | Leer datos que pueden faltar sin que el programa falle |
 
 **Parte 2: Angular** ([02-bases](02-bases))
 

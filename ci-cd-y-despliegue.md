@@ -2,7 +2,7 @@
 
 Esta página acompaña a la [guía de estudio](study-guide); allí están el
 mapa general y la ruta recomendada. Aquí no se estudia Angular: se explica
-**cómo llega todo lo que se escribe hasta internet** (las tres aplicaciones y
+**cómo llega todo lo que se escribe hasta internet** (las cuatro aplicaciones y
 esta misma wiki), cómo está montado y cómo se protegen las claves de API. Sirve para repasar y para contarlo en una
 entrevista o en una charla técnica.
 
@@ -13,7 +13,7 @@ entrevista o en una charla técnica.
 
 ### El problema que resuelve
 
-Hay dos repositorios, tres aplicaciones, una wiki privada, otra pública y un
+Hay dos repositorios, cuatro aplicaciones, una wiki privada, otra pública y un
 sitio web de la wiki. Si no ves el conjunto, parece magia: editas un archivo
 y minutos después cambia una página en internet. Este módulo pone todas las
 piezas en un solo dibujo.
@@ -31,7 +31,7 @@ piezas en un solo dibujo.
 
 | Repositorio | Visibilidad | Qué contiene |
 | ----------- | ----------- | ------------ |
-| `Reskyon/angular-ufh` | Privado | El **código** de los proyectos (`01-…` a `04-…`), la GitHub Action `mirror-wiki.yml` y su **wiki privada**, que es la copia que manda (la *source of truth*): si las dos wikis difieren, vale esta |
+| `Reskyon/angular-ufh` | Privado | El **código** de los proyectos (`01-…` a `05-…`), la GitHub Action `mirror-wiki.yml` y su **wiki privada**, que es la copia que manda (la *source of truth*): si las dos wikis difieren, vale esta |
 | `Reskyon/angular-wiki` | Público | Una **copia de sólo lectura** de la wiki, más lo necesario para construir el sitio web: `Dockerfile`, `wiki-ref` y la carpeta `site/` |
 
 ```text
@@ -40,6 +40,7 @@ Reskyon/angular-ufh  (privado)
 ├── 02-bases/                     ──► angular-basics.reskyon.com
 ├── 03-gifs-app/                  ──► angular-gifs.reskyon.com
 ├── 04-country-app/               ──► angular-country.reskyon.com
+├── 05-pipes-app/                 ──► angular-pipes.reskyon.com
 ├── .github/workflows/
 │   └── mirror-wiki.yml           copia la wiki y avisa al sitio
 └── (wiki privada)                Reskyon/angular-ufh.wiki   ← se edita aquí
@@ -66,7 +67,7 @@ Reskyon/angular-wiki  (público)
                                  ▼              ▼
                          ┌─────────────┐   ┌──────────────────────┐
                          │   Coolify   │   │  GitHub Action       │
-                         │ (3 apps)    │   │  mirror-wiki.yml     │
+                         │ (4 apps)    │   │  mirror-wiki.yml     │
                          └──────┬──────┘   └─────┬──────────┬─────┘
                                 │                │          │
                                 │                ▼          ▼
@@ -76,7 +77,7 @@ Reskyon/angular-wiki  (público)
                                 │                           │
                                 ▼                           ▼
                    angular-basics / -gifs /          ┌─────────────┐
-                   -country .reskyon.com             │   Coolify   │
+                   -country / -pipes .reskyon.com    │   Coolify   │
                                                      │ (sitio wiki)│
                                                      └──────┬──────┘
                                                             ▼
@@ -228,23 +229,26 @@ Además, **reescribe el bloque `nav:` de `mkdocs.yml`**:
 
 ```text
 nav:
-  - Inicio                 ← fijo (index.md)
-  - Guía de estudio        ← fijo
-  - CI/CD y despliegue     ← página extra declarada en el script (EXTRA)
-  - <H1 de 01-…>           ┐
-  - <H1 de 02-…>           │ una entrada por cada página NN-nombre.md,
-  - <H1 de 03-…>           │ ordenada por número, con su primer "# "
-  - ...                    ┘ como título
-  - Hoja de atajos         ← fijo (al final)
+  - Inicio                          ← fijo (index.md)
+  - Guía de estudio                 ← fijo
+  - CI/CD y despliegue              ┐
+  - Formato del código              │ páginas extra declaradas en el script (EXTRA),
+  - Plantilla de un proyecto nuevo  ┘ en el orden de esa lista
+  - <H1 de 01-…>                    ┐
+  - <H1 de 02-…>                    │ una entrada por cada página NN-nombre.md,
+  - <H1 de 03-…>                    │ ordenada por número, con su primer "# "
+  - ...                             ┘ como título
+  - Hoja de atajos                  ← fijo (al final)
 ```
 
 Consecuencias prácticas:
 
 - **Una página nueva con nombre `NN-nombre.md` aparece sola en el menú**,
   ordenada por su número.
-- **Las páginas que no son una parte del curso** (como esta, `ci-cd-y-despliegue`)
-  se declaran en una lista del script (`EXTRA`) y salen entre la Guía de estudio
-  y la Parte 1. Si la página no existe en la wiki, simplemente no entra.
+- **Las páginas que no son una parte del curso** (hoy son tres: esta,
+  `formato-del-codigo` y `nuevo-proyecto`) se declaran en una lista del script
+  (`EXTRA`) y salen entre la Guía de estudio y la Parte 1, en el orden de esa
+  lista. Si una de ellas no existe en la wiki, simplemente no entra.
 - **Una página con otro nombre, que no está en esa lista, hace fallar el build** (el script lo detiene a
   propósito para que nadie publique una página que no sale en el menú).
 - Una página sin título `# ` también falla: no tendría texto para el menú.
@@ -346,13 +350,14 @@ Coolify es la plataforma que construye y publica. Aunque se configura con
 formularios, cada campo tiene una razón. Entenderlas es lo que permite
 reproducir el montaje o arreglarlo cuando falla.
 
-### Cuatro aplicaciones, un mismo patrón
+### Cinco aplicaciones, un mismo patrón
 
 | Aplicación | Repositorio | *Base directory* | Dominio |
 | ---------- | ----------- | ---------------- | ------- |
 | `02-bases` | `Reskyon/angular-ufh` | `/02-bases` | `angular-basics.reskyon.com` |
 | `03-gifs-app` | `Reskyon/angular-ufh` | `/03-gifs-app` | `angular-gifs.reskyon.com` |
 | `04-country-app` | `Reskyon/angular-ufh` | `/04-country-app` | `angular-country.reskyon.com` |
+| `05-pipes-app` | `Reskyon/angular-ufh` | `/05-pipes-app` | `angular-pipes.reskyon.com` |
 | Sitio de la wiki | `Reskyon/angular-wiki` | raíz del repositorio | `angular-wiki.reskyon.com` |
 
 Campos comunes de cada aplicación:
@@ -409,6 +414,11 @@ receta completa está en el
 despliegue de esa app en el
 [Módulo G8](03-gifs-app#módulo-g8-desplegar-en-coolify).
 
+`04-country-app` repite el mismo patrón con `REST_COUNTRIES_API_KEY`. La única
+diferencia es que REST Countries pide la clave en un encabezado y no en la URL,
+así que Nginx la agrega con `proxy_set_header` ([Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)).
+`05-pipes-app` no llama a ninguna API, así que no tiene variables en Coolify.
+
 ### Del dominio al contenedor
 
 ```text
@@ -451,7 +461,7 @@ Conocer los límites del montaje es parte de la respuesta:
 
 | Hoy | Mejora posible |
 | --- | -------------- |
-| Cualquier `push` a `main` redespliega las tres apps (*Watch paths* vacíos) | Poner *Watch paths* por carpeta (`03-gifs-app/**`) |
+| Cualquier `push` a `main` redespliega las cuatro apps (*Watch paths* vacíos) | Poner *Watch paths* por carpeta (`03-gifs-app/**`) |
 | No hay pruebas ni `lint` automáticos antes de publicar | Una GitHub Action en cada *pull request* con `ng test`, `npm run lint` y `npm run format:check` |
 | Se publica directo desde `main` | Ramas de *preview* o un entorno de *staging* |
 | Sin *health check* | Activarlo, para que Coolify sólo cambie al contenedor nuevo cuando responda |
@@ -545,17 +555,17 @@ niveles de detalle.
 
 ### La versión de 30 segundos
 
-> Tengo un repositorio privado con tres aplicaciones Angular y su teoría en una
+> Tengo un repositorio privado con cuatro aplicaciones Angular y su teoría en una
 > wiki. Cada `push` a `main` lo despliega Coolify con un Dockerfile por
 > proyecto. La wiki se publica sola: una GitHub Action la copia a un
 > repositorio público y deja anotado el commit en un archivo, lo que hace que
-> Coolify reconstruya el sitio con MkDocs. La clave de la API de GIFs nunca
-> llega al navegador: la agrega un proxy en el servidor.
+> Coolify reconstruya el sitio con MkDocs. Las claves de las APIs nunca
+> llegan al navegador: las agrega un proxy en el servidor.
 
 ### La versión de 2 minutos (con el dibujo)
 
 1. **Qué hay:** dos repositorios (privado con el código y la wiki fuente;
-   público con la copia y el sitio) y cuatro sitios publicados.
+   público con la copia y el sitio) y cinco sitios publicados.
 2. **El código:** un `push` a `main` → Coolify clona, usa el `Dockerfile` de la
    carpeta (*Base directory*), construye en dos etapas y publica detrás de
    Traefik y Cloudflare.
@@ -770,9 +780,24 @@ export default {
 }
 ```
 
-Si la API pide la clave en un encabezado en lugar de en la URL, en Vite se
-usa `configure: (proxy) => proxy.on('proxyReq', (req) => req.setHeader('Authorization', `Bearer ${apiKey}`))`
-en lugar de `rewrite`.
+Si la API pide la clave en un encabezado (`Authorization: Bearer ...`) en
+lugar de en la URL, como REST Countries en `04-country-app`, el `rewrite` sólo
+cambia el prefijo por la ruta real de la API y la clave va en `headers`:
+
+```js
+export default {
+  '/api/nombre': {
+    target: 'https://api.nombre.com',
+    changeOrigin: true,
+    // Replaces the /api/nombre prefix with the real path of the API.
+    rewrite: (path) => path.replace(/^\/api\/nombre/, '/v1'),
+    headers: { Authorization: `Bearer ${apiKey}` },
+  },
+}
+```
+
+El archivo real es `04-country-app/proxy.conf.mjs`; el
+[Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy) lo explica paso a paso.
 
 **4. El proxy de producción (Nginx).** Una pieza nueva: el navegador, al pedir
 algo, dice desde qué página lo pide en un encabezado llamado `Referer`. El
@@ -810,9 +835,23 @@ server {
 
 - `server_name` lleva el dominio real y `localhost`, porque `valid_referers
   server_names` compara contra esa lista.
-- Para una clave en encabezado:
-  `proxy_set_header Authorization "Bearer ${NOMBRE_API_KEY}";` en lugar de
-  `set $args`.
+
+Para una clave en encabezado (REST Countries, en `04-country-app`), reemplaza
+las cuatro líneas desde `set $args` por estas cinco:
+
+```nginx
+        rewrite ^/api/nombre(.*)$ /v1$1 break;
+        proxy_pass https://api.nombre.com;
+        proxy_set_header Host api.nombre.com;
+        proxy_set_header Authorization "Bearer ${NOMBRE_API_KEY}";
+        proxy_ssl_server_name on;
+```
+
+El `rewrite` cambia el prefijo `/api/nombre` por la ruta real de la API y
+`break` le dice a Nginx que siga en esta misma `location` con la ruta nueva.
+Como la ruta ya está armada, `proxy_pass` va sin barra final: reenvía la
+petición tal cual quedó. El archivo real es
+`04-country-app/nginx.conf.template` ([Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)).
 
 **5. El `Dockerfile` copia la plantilla, no la configuración.**
 
