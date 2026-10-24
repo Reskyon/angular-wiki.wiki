@@ -24,7 +24,7 @@ y `<carpeta>` la carpeta con número (`05-pipes-app`).
 | 3    | La clave de la API en `.env` y un proxy en `ng serve`             | El proyecto no llama a una API con clave   |
 | 4    | `Dockerfile`, Nginx y `.dockerignore`                             | El proyecto no se publica                  |
 | 5    | Coolify y el subdominio en Cloudflare                             | El proyecto no se publica                  |
-| 6    | README, CLAUDE.md y la página de la wiki                          | Nunca                                      |
+| 6    | README, AGENTS.md y la página de la wiki                          | Nunca                                      |
 
 ## 1. Formato del código: Prettier y ESLint
 
@@ -483,11 +483,33 @@ en ese momento.
 del paso 5.1, la variable y el comando para probar la imagen en local
 (`03-gifs-app/README.md` sirve de modelo).
 
-**6.2. CLAUDE.md** de la raíz: una fila en la tabla de carpetas y una sección
+**6.2. `AGENTS.md` de la raíz:** una fila en la tabla de carpetas y una sección
 `## <carpeta>` con lo que no se deduce del código (nombre del proyecto en
-Coolify, dominio, variable, decisiones).
+Coolify, dominio, variable, decisiones). Es el único archivo de contexto para
+los agentes de IA: Codex lo lee directamente y Claude Code lo lee a través de
+`CLAUDE.md`, que sólo contiene la línea `@AGENTS.md` (una importación). Por
+eso se edita siempre `AGENTS.md`, nunca `CLAUDE.md`.
 
-**6.3. La wiki.** Cada proyecto tiene su página con el nombre de la carpeta
+**6.3. Los archivos de contexto del proyecto.** `ng new` deja tres copias
+iguales de sus reglas de buenas prácticas para asistentes: `AGENTS.md`,
+`.claude/CLAUDE.md` y `.github/copilot-instructions.md`. Se conserva
+`AGENTS.md` y se reemplaza `.claude/CLAUDE.md` por un puntero de dos líneas,
+para que Claude lea el mismo archivo que Codex:
+
+```markdown
+<!-- Puntero: el contexto de este proyecto está en ../AGENTS.md. No editar este archivo; editar AGENTS.md. -->
+@../AGENTS.md
+```
+
+El archivo de Copilot se deja como está; no se mantiene. La skill
+`agent-context` (`/agent-context`, en Claude y en Codex) comprueba esta
+estructura en todo el repositorio y hace el reemplazo sola:
+
+```bash
+py ~/.codex/skills/agent-context/scripts/check_context.py --fix
+```
+
+**6.4. La wiki.** Cada proyecto tiene su página con el nombre de la carpeta
 (`05-pipes-app`), que abre con una introducción propia (qué construye, carpeta,
 enlace al sitio publicado, lista «Qué vas a aprender» con un enlace por módulo
 y enlaces a la parte anterior y siguiente). Además se agrega la parte al
@@ -495,7 +517,7 @@ y enlaces a la parte anterior y siguiente). Además se agrega la parte al
 recomendada) y a la navegación de la portada ([Home](Home)). La página se
 mantiene con `/wiki-study-guide-update`.
 
-**6.4. Publicar la wiki.** No hay nada que configurar: la Action
+**6.5. Publicar la wiki.** No hay nada que configurar: la Action
 `mirror-wiki` copia la wiki privada a la pública y hace que el sitio se
 reconstruya (se lanza a mano desde la pestaña *Actions* o sola una vez al
 día). Una página con nombre `NN-nombre` entra al menú del sitio por sí sola;
