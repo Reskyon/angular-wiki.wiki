@@ -2,7 +2,8 @@
 
 Una aplicación pequeña para aprender **pipes**: las piezas de Angular que
 cambian cómo se **muestra** un valor en la plantilla (mayúsculas, números con
-decimales, monedas, porcentajes) sin tocar el valor original. Es una aplicación
+decimales, monedas, porcentajes). Al trabajar con listas también aprenderás a
+distinguir una copia de una modificación del array original. Es una aplicación
 Angular 22 creada con `ng new`, con Tailwind CSS y daisyUI para el aspecto,
 igual que la [Parte 4: Country App](04-country-app). Aquí no hay API: cada
 pantalla es una prueba de un grupo de pipes. El único servicio es
@@ -11,55 +12,41 @@ pantalla es una prueba de un grupo de pipes. El único servicio es
 
 **Proyecto:** `05-pipes-app/`. **Sitio publicado:**
 [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic). Ábrelo
-mientras lees: cada módulo describe algo que se puede ver ahí. Para correrlo
+mientras lees. Para correrlo
 en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 los pipes de texto, los de números, los de fecha, un pipe propio, el diseño responsive,
 los pipes poco comunes, `AsyncPipe`, un componente compartido, un segundo pipe
-propio con argumento, un archivo de constantes y pipes propios sobre `enum`.
+propio con argumento, un archivo de constantes, pipes propios sobre `enum`,
+ordenación de arrays y búsqueda con un campo que se puede limpiar.
 
 **Qué vas a aprender:**
 
-- **Pipes de texto.** Qué es un pipe, cómo usar `lowercase`, `uppercase` y
-  `titlecase`, y cómo leer el título de la ruta con `ActivatedRoute`
-  ([Módulo PP1](#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta)).
-- **Pipes de números.** Formatear con `number`, `currency` y `percent`, y qué
-  significa el texto `'1.2-2'`
-  ([Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent)).
-- **Pipes de fecha.** Formatear fechas con `date`: formatos predefinidos,
-  formatos propios, el idioma de la app con `LOCALE_ID` (y cómo cambiarlo), zona horaria y una
-  fecha que avanza sola con `effect`
-  ([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
-- **Un pipe propio.** Escribir un pipe con `@Pipe` y `transform`, y usar
-  `Intl` (qué es y para qué sirve) para mostrar la hora de Caracas, Houston y Madrid, con
-  la opción de mostrar solo fecha o solo hora
-  ([Módulo PP4](#módulo-pp4-un-pipe-propio-zona-horaria-con-intl)).
-- **Que se vea bien en el celular.** Pantallas responsive con los prefijos de
-  Tailwind (`md:`, `lg:`) y un navbar con menú de hamburguesa de daisyUI
-  ([Módulo PP5](#módulo-pp5-que-se-vea-bien-en-el-celular-responsive-con-tailwind-y-daisyui)).
-- **Pipes poco comunes.** Elegir una frase según un valor (`i18nSelect`) o una
-  cantidad (`i18nPlural`, con el `#`), cortar una lista con `slice`, ver un
-  objeto con `json` y recorrerlo con `keyvalue`
-  ([Módulo PP6](#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue)).
-- **`AsyncPipe`.** Mostrar el valor de una promesa o de un observable sin
-  `subscribe()`, y encenderlos y apagarlos con una señal y un `@if`
-  ([Módulo PP7](#módulo-pp7-asyncpipe-promesas-y-observables)).
-- **Un componente compartido.** El badge «Docs» que enlaza a la documentación de
-  cada pipe: `input()`, `computed()`, colores que Tailwind sí genera y
-  `ng-content select` para ponerlo junto al título de una card
-  ([Módulo PP8](#módulo-pp8-un-componente-compartido-el-badge-de-documentación)).
-- **Un segundo pipe propio.** `toggleCase`: un pipe con argumento opcional, un
-  tipo de unión para ese argumento y un botón que lo cambia
-  ([Módulo PP9](#módulo-pp9-un-pipe-propio-con-argumento-togglecase)).
-- **Constantes.** Sacar los datos de ejemplo y las direcciones del componente a
-  `constants/app.constants.ts`, y cuándo una constante pasa a ser una señal
-  ([Módulo PP10](#módulo-pp10-constantes-los-datos-fuera-del-componente)).
-- **Pipes propios con `enum`.** Qué es un `enum` y su mapeo inverso, `yesNo`,
-  `creatorMap` y `colorMap` (con argumento), cómo asociar cada opción de un enum
-  con un valor (`ColorMap`), por qué ahí no se usa `keyvalue`, encadenar con
-  `titlecase` y pintar una tabla de héroes con `@for`
-  ([Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap)).
+- **Texto, números y fechas.** Dar formato a los valores, leer el título de la
+  ruta y elegir idioma y zona horaria
+  ([Módulo PP1](#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta),
+  [Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent),
+  [Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
+- **Pipes propios y presentación.** Crear `timeZone` con `Intl`, adaptar la
+  pantalla al celular y compartir el badge de documentación con `input()`,
+  `computed()` y proyección de contenido
+  ([Módulo PP4](#módulo-pp4-un-pipe-propio-zona-horaria-con-intl),
+  [Módulo PP5](#módulo-pp5-que-se-vea-bien-en-el-celular-responsive-con-tailwind-y-daisyui),
+  [Módulo PP8](#módulo-pp8-un-componente-compartido-el-badge-de-documentación)).
+- **Otros valores y tareas que terminan después.** Elegir frases, cortar listas,
+  recorrer objetos y mostrar promesas y observables con `AsyncPipe`
+  ([Módulo PP6](#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue),
+  [Módulo PP7](#módulo-pp7-asyncpipe-promesas-y-observables)).
+- **Argumentos, constantes y enums.** Crear `toggleCase`, separar los datos del
+  componente y traducir booleanos y enums con `yesNo`, `colorMap` y `creatorMap`
+  ([Módulo PP9](#módulo-pp9-un-pipe-propio-con-argumento-togglecase),
+  [Módulo PP10](#módulo-pp10-constantes-los-datos-fuera-del-componente),
+  [Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap)).
+- **Ordenar y buscar héroes.** Entender el comparador de `sort`, los empates,
+  `localeCompare`, el filtrado y las referencias; pasar `#searchInput` al reset
+  ([Módulo PP12](#módulo-pp12-ordenar-héroes-con-sort-y-switch),
+  [Módulo PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -2044,7 +2031,8 @@ heroes = signal<Hero[]>(heroes)
 creator = Creator
 ```
 
-La plantilla recorre la señal con un `@for`, y colorea la editorial comparando
+En esta etapa anterior a la búsqueda y la ordenación, la plantilla recorre la
+señal con un `@for`, y colorea la editorial comparando
 con `creator.DC` y `creator.Marvel`, no con los números:
 
 ```html
@@ -2314,3 +2302,543 @@ te avisa. Con claves escritas a mano, el error aparecería recién en pantalla,
 como un valor vacío.
 
 <!-- /study-guide:section:pipes-pp11-enums-yesno -->
+
+<!-- study-guide:section:pipes-pp12-hero-sort-by -->
+
+## Módulo PP12: Ordenar héroes con `sort` y `switch`
+
+### El problema que resuelve
+
+La tabla de `custom` ya muestra héroes. Ahora quieres que un botón los ordene
+por nombre y otro ponga primero a quienes vuelan. No puedes comparar un nombre,
+un booleano y un enum de la misma manera: cada propiedad necesita su regla.
+
+La ordenación está en `hero-sort-by.pipe.ts`. La construcción de un pipe ya está en el
+[Módulo PP9](#módulo-pp9-un-pipe-propio-con-argumento-togglecase); aquí el foco
+es entender y poder repetir la ordenación de un array (*sorting*).
+
+### El código
+
+Este es el método actual de `src/app/pipes/hero-sort-by.pipe.ts`, sin los
+comentarios que se desarrollan debajo:
+
+```ts
+transform(value: Hero[], sortBy: keyof Hero | null): Hero[] {
+  if (!sortBy) {
+    return value
+  }
+
+  switch (sortBy) {
+    case 'name':
+      return value.sort((a, b) => a.name.localeCompare(b.name))
+    case 'canFly':
+      return value.sort((a, b) => Number(b.canFly) - Number(a.canFly))
+    case 'color':
+      return value.sort((a, b) => a.color - b.color)
+    case 'creator':
+      return value.sort((a, b) => a.creator - b.creator)
+    default:
+      break
+  }
+
+  return value
+}
+```
+
+### Elegir una propiedad con `keyof` y `switch`
+
+El componente guarda la elección en una señal:
+
+```ts
+sortBy = signal<keyof Hero | null>(null)
+
+handleSort(sortBy: keyof Hero | null) {
+  this.sortBy.set(sortBy)
+}
+```
+
+`keyof Hero` representa los nombres de las propiedades de `Hero`:
+`'id' | 'name' | 'canFly' | 'color' | 'creator'`. No contiene los valores de un
+héroe concreto. `null` significa que no hay criterio elegido.
+
+`switch (sortBy)` compara la elección con cada `case` usando igualdad estricta
+(`===`, sin convertir tipos). Si vale `'name'`, entra en ese caso; si vale
+`'color'`, entra en el del color. `default` recoge las opciones sin caso propio:
+por ahora, `'id'` pertenece al tipo, pero no tiene ordenación implementada.
+
+En cada caso hay un `return`: termina **todo el método** y devuelve la lista.
+Por eso no hace falta un `break` después. En cambio, el `break` de `default`
+solo sale del `switch`; después se ejecuta el `return value` final. Cuando la
+elección es `null`, el primer `if` devuelve la lista sin entrar al `switch`.
+
+### Qué devuelve el comparador de `sort`
+
+En `sort((a, b) => ...)`, `a` y `b` son dos elementos del array. La función que
+recibes dentro de otra función se llama *callback*. Aquí actúa como
+**comparador** (*comparator*): devuelve un número que decide el orden de esa
+pareja. `sort` lo llama tantas veces como necesita; tú no eliges las parejas ni
+debes depender del orden en que las compara.
+
+| Resultado | Dónde debe quedar `a` respecto de `b` |
+| --- | --- |
+| Negativo | Antes de `b` |
+| Positivo | Después de `b` |
+| Cero | Empatan para ese criterio; conservan su orden relativo |
+
+**Negativo no significa descendente, ni positivo significa ascendente.** El
+signo decide dónde va una pareja. La fórmula del comparador decide el sentido
+del orden de toda la lista.
+
+Ejemplo independiente para practicar con números:
+
+```ts
+[10, 2, 5].sort((a, b) => a - b) // [2, 5, 10]
+[10, 2, 5].sort((a, b) => b - a) // [10, 5, 2]
+```
+
+En el primero, si `a` vale `10` y `b` vale `2`, `10 - 2` da `8`. Es positivo:
+`10` debe ir **después** de `2`. En el segundo, para esa misma pareja,
+`2 - 10` da `-8`: `10` debe ir **antes** de `2`.
+
+Sin comparador, `sort()` compara representaciones de texto: `[2, 10].sort()`
+produce `[10, 2]`. Para números, pasa una resta; no devuelvas solo
+`a > b`, porque da un booleano y no distingue los tres resultados.
+
+### Cero significa empate en la propiedad elegida
+
+Superman y Batman tienen `creator: Creator.DC`. Al compararlos por editorial,
+`a.creator - b.creator` da `0 - 0`, es decir, `0`.
+
+Eso no los convierte en el mismo héroe: solo empatan en editorial. Si Superman
+aparecía antes que Batman en el array recibido, seguirá antes. Conservar ese
+orden en los empates se llama **ordenación estable** (*stable sort*).
+
+No aparece un desempate alfabético automáticamente. Si lo necesitas, debes
+escribirlo. Esta es una **variante didáctica**, no el comparador actual:
+
+```ts
+value.sort((a, b) => a.creator - b.creator || a.name.localeCompare(b.name))
+```
+
+Si la resta es distinta de cero, se usa ese resultado. Si da cero, `||` evalúa
+la comparación de nombres. Así ordenas primero por editorial y, dentro de
+cada editorial, por nombre.
+
+### Nombres: `localeCompare`
+
+En `a.name.localeCompare(b.name)`, el primer nombre se compara con el segundo
+siguiendo reglas de ordenación de texto de un idioma (*locale*), como el
+tratamiento de acentos y mayúsculas. Devuelve un número negativo, cero o
+positivo: justo el contrato que necesita `sort`.
+
+```ts
+'Batman'.localeCompare('Superman') < 0 // true
+'Superman'.localeCompare('Batman') > 0 // true
+'Batman'.localeCompare('Batman') === 0 // true
+```
+
+No compruebes si devuelve exactamente `-1` o `1`: lo que importa es el signo.
+Con `a.name.localeCompare(b.name)`, Batman va antes que Superman. Intercambiar
+los nombres, `b.name.localeCompare(a.name)`, invierte el sentido.
+
+El código actual no pasa un idioma, así que usa el predeterminado del entorno
+de JavaScript. El `LOCALE_ID` de Angular no configura este método. Si quieres
+elegirlo expresamente, esta es una **variante**, no el código actual:
+
+```ts
+value.sort((a, b) => a.name.localeCompare(b.name, 'es-AR'))
+```
+
+### Booleanos y enums: convertir o restar
+
+Cada botón usa estos criterios del archivo actual:
+
+| Propiedad | Comparador | Resultado |
+| --- | --- | --- |
+| `name` | `a.name.localeCompare(b.name)` | Orden de nombres según el idioma del entorno |
+| `canFly` | `Number(b.canFly) - Number(a.canFly)` | Primero `true`, después `false` |
+| `color` | `a.color - b.color` | `red`, `black`, `blue`, `green` |
+| `creator` | `a.creator - b.creator` | DC antes que Marvel |
+
+`Number(true)` es `1` y `Number(false)` es `0`. La resta `b - a` ordena de mayor
+a menor: si `a` vuela y `b` no, `0 - 1` da `-1`, así que `a` va primero. Si
+los dos vuelan o ninguno vuela, da cero. Con `a - b` irían primero quienes no
+vuelan.
+
+`Color` y `Creator` ya son enums numéricos, explicados en el
+[Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap).
+`Color.red` vale `0`, `black` vale `1`, `blue` vale `2` y `green` vale `3`.
+`Creator.DC` vale `0` y `Marvel` vale `1`. La resta `a - b` los ordena de menor
+a mayor. **No ordena sus nombres alfabéticamente**: sigue los números del enum.
+
+### Cómo funciona por dentro
+
+`sort()` cambia el **mismo array** que recibe y devuelve esa misma referencia.
+Una referencia es el acceso a un objeto concreto en memoria: dos variables
+pueden apuntar al mismo array y ver ambas el cambio.
+
+Ejemplo independiente:
+
+```ts
+const numbers = [10, 2, 5]
+const sortedNumbers = numbers.sort((a, b) => a - b)
+
+numbers // [2, 5, 10]
+sortedNumbers === numbers // true
+```
+
+Para ordenar sin cambiar la lista de partida, puedes crear otra. Estas son
+**alternativas**, no la implementación actual de `heroSortBy`:
+
+```ts
+const original = [10, 2, 5]
+const copiedSort = [...original].sort((a, b) => a - b)
+const newSort = original.toSorted((a, b) => a - b)
+
+original // [10, 2, 5]
+copiedSort // [2, 5, 10]
+newSort // [2, 5, 10]
+```
+
+`[...original]` crea un array con los elementos del original; `sort` modifica
+esa copia. `toSorted` devuelve directamente otro array ordenado.
+
+Con héroes, ambas son **copias superficiales** (*shallow copies*): cambia el
+contenedor, pero los objetos de dentro siguen compartidos. Ordenar la copia
+no reordena el original; cambiar `copiedHeroes[0].name` sí modifica ese héroe
+compartido.
+
+### Errores comunes
+
+- **Confundir el signo con ascendente o descendente.** El signo habla de `a`
+  respecto de `b`; el sentido lo establece la fórmula completa.
+- **Interpretar cero como igualdad de objetos.** Solo significa empate según
+  el comparador, y no añade otro criterio por sí solo.
+- **Esperar orden alfabético al restar enums.** La resta compara sus números.
+- **Creer que `sort` devuelve una copia.** Cambia el array que recibe; el
+  orden de los pipes importa, como explica el
+  [Módulo PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda).
+- **Suponer que `keyof Hero` implementa todos los casos.** Acepta `'id'`, pero
+  el `switch` actual no tiene un `case 'id'`.
+
+### Resumen
+
+El `switch` elige una regla por propiedad. El comparador devuelve un número:
+negativo coloca `a` antes, positivo después y cero conserva el orden relativo
+del empate. `localeCompare` compara texto, la conversión con `Number` permite
+ordenar booleanos y una resta compara enums numéricos. `sort` modifica su array;
+una copia previa o `toSorted` permiten conservar la lista de partida.
+
+### Preguntas de entrevista
+
+#### 1. ¿Un comparador negativo ordena de forma descendente?
+
+**Respuesta:**
+
+No. Solo indica que `a` debe ir antes que `b`. Tanto `a - b` como `b - a`
+pueden devolver negativos; la primera fórmula produce orden ascendente y la
+segunda descendente para estos números.
+
+#### 2. ¿Qué significa devolver cero y cómo añades un desempate?
+
+**Respuesta:**
+
+Significa que los elementos empatan según ese criterio y conservan su orden
+relativo en el array recibido. Para desempatar por nombre, compara los nombres
+cuando el primer resultado sea cero, como en
+`a.creator - b.creator || a.name.localeCompare(b.name)`.
+
+#### 3. ¿Qué garantiza `localeCompare` y cómo eliges el idioma?
+
+**Respuesta:**
+
+Devuelve un número cuyo signo expresa el orden entre dos textos según reglas
+de idioma; no garantiza valores exactos de `-1` y `1`. Puedes pasar `'es-AR'`
+como segundo argumento. `LOCALE_ID` no elige ese idioma por ti.
+
+#### 4. ¿Una copia con spread evita todas las modificaciones compartidas?
+
+**Respuesta:**
+
+No. Evita compartir el contenedor del array, pero sigue compartiendo los
+objetos que contiene. Reordenar la copia no cambia el orden del original;
+editar una propiedad de un héroe compartido sí afecta al mismo objeto.
+
+#### 5. ¿Por qué estos `case` no llevan `break`?
+
+**Respuesta:**
+
+Porque el `return` ya sale de todo el método. `break` solo saldría del
+`switch`. Si no hay ninguno de los dos, la ejecución continúa por el siguiente
+caso aunque su etiqueta no coincida.
+
+Para ampliar: [operador `keyof` de TypeScript](https://www.typescriptlang.org/docs/handbook/2/keyof-types.html).
+
+<!-- /study-guide:section:pipes-pp12-hero-sort-by -->
+
+<!-- study-guide:section:pipes-pp13-hero-filter-reset -->
+
+## Módulo PP13: Filtrar héroes y limpiar la búsqueda
+
+### El problema que resuelve
+
+Al escribir «man» quieres ver solo los héroes cuyo nombre contiene ese texto.
+Después quieres ordenarlos y poder vaciar el campo con Reset. Son tres tareas:
+seleccionar elementos del array, ordenar el resultado y mantener el campo y
+el estado del componente de acuerdo.
+
+Los ejemplos están en `hero-filter.pipe.ts` y `custom-page.component`.
+El reset quita el criterio y el
+texto de búsqueda; la limitación sobre recuperar el orden inicial se explica
+debajo.
+
+### El código
+
+El método de `src/app/pipes/hero-filter.pipe.ts` recibe la lista y el texto:
+
+```ts
+transform(value: Hero[], filterBy: string): Hero[] {
+  if (!value) return []
+  // Receives an array of heroes and a filter string, returns heroes whose names include the filter string
+  return value.filter((hero) => hero.name.toLowerCase().includes(filterBy.toLowerCase()))
+}
+```
+
+`filter` recorre la lista y conserva cada elemento cuyo callback devuelve
+`true`. Devuelve **otro array**, sin quitar elementos del original. Como en
+una copia superficial, los héroes de dentro siguen siendo los mismos objetos.
+
+`toLowerCase()` convierte el texto a minúsculas. Se aplica a ambos lados para
+que buscar `'MAN'` y `'man'` dé el mismo resultado. `includes()` responde si
+un texto contiene otro. No elimina acentos ni espacios: buscar `' man '`
+también busca esos espacios.
+
+Ejemplo independiente con nombres del proyecto:
+
+```ts
+const names = ['Superman', 'Batman', 'Thor']
+const matches = names.filter((name) => name.toLowerCase().includes('MAN'.toLowerCase()))
+
+matches // ['Superman', 'Batman']
+names // ['Superman', 'Batman', 'Thor']
+```
+
+Todo texto contiene `''`, así que un filtro vacío devuelve todos los héroes,
+**en un array nuevo cuando se ejecuta `transform`**. Si Angular reutiliza el
+resultado de un pipe puro, no ejecuta de nuevo `filter` en cada renderizado.
+
+### De la plantilla al componente
+
+La página guarda el texto y el criterio en señales, y los actualiza con estos
+métodos actuales:
+
+```ts
+heroes = signal<Hero[]>(heroes)
+sortBy = signal<keyof Hero | null>(null)
+searchQuery = signal<string>('')
+
+handleSort(sortBy: keyof Hero | null) {
+  this.sortBy.set(sortBy)
+}
+
+handleSearch(query: string) {
+  this.searchQuery.set(query)
+}
+```
+
+El input y el botón Reset de `custom-page.component.html` son:
+
+```html
+<input
+  type="text"
+  class="input input-bordered mr-4"
+  placeholder="Search by hero name..."
+  (input)="handleSearch(searchInput.value)"
+  #searchInput
+/>
+<button class="btn btn-neutral" (click)="reset(searchInput)">Reset</button>
+```
+
+`#searchInput` crea una **referencia de plantilla** (*template reference
+variable*). En este input nativo representa el elemento del navegador, un
+`HTMLInputElement`; no es el texto escrito ni una signal.
+
+Al escribir, el evento `input` llama a `handleSearch` con `searchInput.value`,
+que sí es un `string`. Al pulsar Reset, pasas `searchInput` completo porque el
+método necesita acceder al campo para vaciarlo.
+
+### Filtrar antes de ordenar
+
+La expresión actual del `@for` es:
+
+```html
+@for (
+  hero of heroes() | heroFilter: searchQuery() | heroSortBy: sortBy();
+  track hero.id;
+  let i = $index
+) {
+```
+
+Es la apertura del bloque; el cuerpo con las filas se explicó en el
+[Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap).
+Los pipes se aplican de izquierda a derecha:
+
+```text
+heroes() -> heroFilter(searchQuery()) -> heroSortBy(sortBy()) -> filas
+```
+
+Primero `filter` produce la lista de coincidencias. Después `sort` reordena
+**esa lista filtrada**, así que la constante `heroes` conserva su orden.
+Cuando cambia el criterio, el argumento `sortBy()` cambia y Angular vuelve a
+ejecutar el pipe de ordenación aunque la búsqueda siga igual.
+
+Con el orden anterior, `heroSortBy | heroFilter`, había otro efecto: `sort`
+devolvía la misma referencia de entrada. Como los pipes son puros por defecto,
+`heroFilter` podía reutilizar su resultado anterior si recibía el mismo array
+y el mismo texto. El orden cambiaba por dentro, pero el filtrado almacenado
+no se recalculaba. La detección por referencia no compara cada elemento.
+
+El orden actual resuelve ese caso. Una **alternativa**, sin cambiar el orden
+de los pipes, sería que `heroSortBy` devolviera una copia ordenada como
+`[...value].sort(...)`. No es la implementación que usa ahora el proyecto.
+
+### Limpiar el campo y el estado
+
+El reset actual del componente recibe el elemento:
+
+```ts
+reset(searchInput: HTMLInputElement) {
+  this.sortBy.set(null)
+  this.searchQuery.set('')
+  searchInput.value = ''
+  this.heroes.set(heroes)
+}
+```
+
+- `sortBy.set(null)` quita el criterio de ordenación.
+- `searchQuery.set('')` quita el filtro de los datos.
+- `searchInput.value = ''` borra el texto visible. Asignar `.value` desde
+  TypeScript no dispara por sí solo el evento `input`, por eso también se
+  actualiza la signal.
+- `heroes.set(heroes)` vuelve a asignar la constante importada. No crea una
+  copia y, si ya es la misma referencia, la signal no notifica un cambio.
+
+**Quitar el criterio no siempre recupera el orden inicial.** Si la búsqueda ya
+estaba vacía, vaciarla de nuevo no cambia su valor. `heroFilter` puede conservar
+el array que `sort` reordenó. Al recibir `null`, `heroSortBy` lo devuelve como
+está: no deshace la ordenación. Si antes había texto de búsqueda, cambiarlo a
+`''` sí hace que el filtro cree otro array desde los datos de partida.
+
+Para forzar un array de entrada nuevo, una **variante** sería usar
+`this.heroes.set([...heroes])` en lugar de `this.heroes.set(heroes)`. Con la
+cadena actual, la constante no fue reordenada y esa copia permite reconstruir
+la lista inicial. Otra posibilidad sería ordenar copias desde el principio.
+Estas alternativas se distinguen del código actual para no dar por resuelto
+un comportamiento que todavía depende de la secuencia de acciones.
+
+También puedes evitar pasar el elemento: como **alternativa al enfoque
+actual**, añade `[value]="searchQuery()"` al input y deja que la signal
+controle su texto. En ese caso, vaciarla desde `reset()` actualiza el campo y
+ya no hace falta asignar `searchInput.value`.
+
+### Agrupar los imports con `index.ts`
+
+El nuevo `src/app/pipes/index.ts` importa y exporta los pipes de esa carpeta.
+Este archivo de entrada común se suele llamar *barrel*. El componente los
+importa así:
+
+```ts
+import {
+  ColorMapPipe,
+  CreatorMapPipe,
+  HeroFilterPipe,
+  HeroSortByPipe,
+  TimeZonePipe,
+  ToggleCasePipe,
+  YesNoPipe,
+} from '../../pipes'
+```
+
+Eso organiza los imports de TypeScript. No registra los pipes en Angular:
+siguen apareciendo en `imports: [...]` del componente standalone.
+
+### Cómo funciona por dentro
+
+El input actualiza `searchQuery`, el filtro selecciona héroes y el ordenador
+aplica el criterio elegido. Angular vuelve a ejecutar cada pipe puro cuando
+cambia alguno de sus argumentos: un valor primitivo se compara por su valor
+y un array por su referencia. `track hero.id` identifica las filas aunque
+cambie su posición; no decide cuándo se ejecutan los pipes.
+
+Ordenar no cambia los campos de los héroes. Filtrar tampoco crea héroes
+nuevos: crea otro array que contiene referencias a los que coinciden.
+
+### Errores comunes
+
+- **Pasar `searchInput.value` a un reset que espera `HTMLInputElement`.**
+  Estarías pasando un texto donde se necesita el elemento.
+- **Vaciar solo el input.** La búsqueda guardada en la signal seguiría activa.
+- **Vaciar solo la signal con el input actual.** Sin un enlace `[value]`, el
+  texto visible no se limpia automáticamente.
+- **Confundir `set(heroes)` con una copia.** Es el mismo array importado, y
+  volver a asignarlo no garantiza otra ejecución del filtro.
+- **Esperar que `null` deshaga un `sort`.** Devolver el array como está no
+  recupera un orden anterior.
+- **Esperar que la búsqueda ignore acentos o recorte espacios.** El código
+  actual solo convierte a minúsculas y usa `includes`.
+
+### Resumen
+
+`filter` devuelve otro array con las coincidencias. La cadena actual filtra
+primero y ordena después para trabajar sobre ese resultado. `#searchInput`
+permite pasar el elemento al reset y vaciar su `.value`, además de limpiar la
+signal. Recuperar el orden inicial requiere que se reconstruya la lista o
+que la ordenación no modifique una lista reutilizada.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué podía fallar el orden al encadenar dos pipes puros?
+
+**Respuesta:**
+
+Porque `sort` modificaba el mismo array y el filtro siguiente recibía la misma
+referencia y el mismo texto. Angular reutilizaba el resultado filtrado anterior.
+Filtrar primero evita ese caso; devolver una copia ordenada también permite
+que el siguiente pipe detecte otra referencia.
+
+#### 2. ¿`filter` con una búsqueda vacía devuelve el mismo array?
+
+**Respuesta:**
+
+No. Cuando se ejecuta, devuelve otro array con todos los elementos porque
+todos los nombres contienen `''`. Los objetos de dentro siguen compartidos.
+Angular sí puede reutilizar ese resultado si no cambian las entradas del pipe.
+
+#### 3. ¿Qué diferencia hay entre `searchInput` y `searchInput.value`?
+
+**Respuesta:**
+
+`searchInput` es el elemento del navegador; `.value` es su texto. Pasa el
+texto para buscar y el elemento para que un método pueda manipular el campo,
+como vaciarlo con `.value = ''`.
+
+#### 4. ¿Por qué el reset actual puede conservar el último orden?
+
+**Respuesta:**
+
+Porque quitar el criterio no deshace el `sort` anterior. Si el filtro no vuelve
+a ejecutarse, conserva el array ya ordenado. Asignar la misma constante no
+cambia la referencia de la signal; una copia nueva fuerza la reconstrucción
+de la lista en esta cadena.
+
+#### 5. ¿Un archivo `index.ts` sustituye los imports de Angular?
+
+**Respuesta:**
+
+No. Solo concentra las exportaciones de TypeScript en una ruta. Cada pipe que
+usa una plantilla standalone debe seguir en `imports: [...]` del componente.
+
+Para ampliar: [pipes y detección de cambios](https://angular.dev/guide/templates/pipes#change-detection-with-pipes)
+y [referencias de plantilla](https://angular.dev/guide/templates/variables#template-reference-variables).
+
+<!-- /study-guide:section:pipes-pp13-hero-filter-reset -->
