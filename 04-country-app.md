@@ -3914,7 +3914,11 @@ searchByCapital(query: string): Observable<Country[]> {
 }
 ```
 
-`searchByRequest` hace exactamente lo mismo con `queryCountryCache`. El flujo:
+`searchByRequest` hace lo mismo con `queryCountryCache`, con una diferencia: ese
+método sirve para nombre, región y código, así que la clave lleva también la
+propiedad (`${searchBy}:${query}`, por ejemplo `region:europe`). Si la clave
+fuera sólo el texto, buscar la región «europe» y luego «europe» por nombre
+devolvería la misma lista en vez de «no hay países». El flujo:
 
 ```text
 searchByCapital('Madrid')
@@ -3973,19 +3977,17 @@ ninguna pantalla lo lee, sólo acelera la respuesta.
 ### Instructivo: añadir un caché a un método de servicio
 
 1. Un `Map<string, T>` privado por cada tipo de consulta.
-2. Normalizar la clave (`trim`, minúsculas).
+2. Normalizar la clave (`trim`, minúsculas) y, si el método busca por varias
+   propiedades, incluir la propiedad en la clave.
 3. Antes de pedir: si `cache.has(key)`, devolver `of(cache.get(key) ?? [])`.
 4. En el `pipe`, después del `map`: `tap((value) => cache.set(key, value))`.
 5. Verificar en *Network* que la segunda consulta no hace petición.
 
 ### Errores comunes
 
-- **Una clave que no distingue el tipo de búsqueda.** `searchByRequest` busca
-  por nombre, región y código, pero `queryCountryCache` usa sólo el texto como
-  clave. Buscar la región «europe» guarda sus países bajo `europe`; buscar
-  después «europe» por nombre encuentra esa clave y muestra la misma lista, en
-  vez de «no hay países». La clave debería incluir la propiedad:
-  `${searchBy}:${query}`. Queda pendiente en el repositorio.
+- **Una clave que no distingue el tipo de búsqueda.** Si un método sirve para
+  varias propiedades y la clave es sólo el texto, dos búsquedas distintas con
+  el mismo texto comparten entrada. La clave tiene que incluir la propiedad.
 - **Guardar también los errores.** Si el `set` fuera antes del `catchError` o
   dentro de él, un fallo de red quedaría cacheado para siempre.
 - **Olvidar normalizar.** «Madrid» y «madrid» como dos entradas distintas.
