@@ -34,7 +34,7 @@ curso.
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región y búsqueda en la URL (C1 a C18) |
-| [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`) un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`) `AsyncPipe` y un componente compartido (PP1 a PP8) |
+| [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`) un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`) `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes y pipes con `enum` (PP1 a PP11) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Pasos para dejar un proyecto nuevo igual que los demás: formato, Tailwind y daisyUI, proxy, Coolify |
@@ -115,6 +115,9 @@ angular-ufh/
                                 Módulo PP6: pipes poco comunes: i18nSelect, i18nPlural, slice, json, keyvalue
                                 Módulo PP7: AsyncPipe: promesas y observables
                                 Módulo PP8: un componente compartido: el badge de documentación
+                                Módulo PP9: un pipe propio con argumento: toggleCase
+                                Módulo PP10: constantes: los datos fuera del componente
+                                Módulo PP11: pipes propios con enums: yesNo, colorMap y creatorMap
 ```
 
 ## Ruta recomendada
@@ -203,6 +206,9 @@ angular-ufh/
 | PP6   | Pipes poco comunes              | Elegir frases con `i18nSelect` e `i18nPlural` (el `#`), y usar `slice`, `json` y `keyvalue` |
 | PP7   | `AsyncPipe`                     | Mostrar promesas y observables sin `subscribe()` y encenderlos y apagarlos con una señal |
 | PP8   | Componente compartido           | Hacer un badge de documentación con `input()`, `computed()`, colores de Tailwind y `ng-content select` |
+| PP9   | Pipe propio con argumento       | Crear `toggleCase` con `@Pipe`, un parámetro con valor por defecto y un tipo de unión |
+| PP10  | Constantes                      | Sacar datos y direcciones a `app.constants.ts` y pasar a una señal lo que cambia |
+| PP11  | Pipes propios con enums         | Traducir booleanos y `enum` con `yesNo`, `colorMap` y `creatorMap`, y encadenar pipes |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 

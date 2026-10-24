@@ -14,7 +14,8 @@ en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 los pipes de texto, los de números, los de fecha, un pipe propio, el diseño responsive,
-los pipes poco comunes, `AsyncPipe` y un componente compartido.
+los pipes poco comunes, `AsyncPipe`, un componente compartido, un segundo pipe
+propio con argumento, un archivo de constantes y pipes propios sobre `enum`.
 
 **Qué vas a aprender:**
 
@@ -46,6 +47,16 @@ los pipes poco comunes, `AsyncPipe` y un componente compartido.
   cada pipe: `input()`, `computed()`, colores que Tailwind sí genera y
   `ng-content select` para ponerlo junto al título de una card
   ([Módulo PP8](#módulo-pp8-un-componente-compartido-el-badge-de-documentación)).
+- **Un segundo pipe propio.** `toggleCase`: un pipe con argumento opcional, un
+  tipo de unión para ese argumento y un botón que lo cambia
+  ([Módulo PP9](#módulo-pp9-un-pipe-propio-con-argumento-togglecase)).
+- **Constantes.** Sacar los datos de ejemplo y las direcciones del componente a
+  `constants/app.constants.ts`, y cuándo una constante pasa a ser una señal
+  ([Módulo PP10](#módulo-pp10-constantes-los-datos-fuera-del-componente)).
+- **Pipes propios con `enum`.** Qué es un `enum` y su mapeo inverso, `yesNo`,
+  `creatorMap` y `colorMap` (con argumento), encadenar con `titlecase` y pintar
+  una tabla de héroes con `@for`
+  ([Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1561,3 +1572,497 @@ error se vería recién en pantalla. Con un tipo de unión (`'primary' | 'accent
 ...`), un valor que no está en la lista falla al compilar.
 
 <!-- /study-guide:section:pipes-pp8-componente-docs-link -->
+
+<!-- study-guide:section:pipes-pp9-togglecase -->
+
+## Módulo PP9: Un pipe propio con argumento: `toggleCase`
+
+### El problema que resuelve
+
+En la página `custom` quieres mostrar un nombre en mayúsculas o en minúsculas, y
+que un botón cambie entre las dos. Con `uppercase` y `lowercase` tendrías que
+escribir dos pipes distintos en la plantilla y decidir cuál mostrar con un `@if`.
+
+Un pipe propio con **argumento** lo resuelve: es un solo pipe, y el argumento
+dice cómo debe transformar. Ya viste uno en el [Módulo PP4](#módulo-pp4-un-pipe-propio-zona-horaria-con-intl)
+(`timeZone` recibe la zona); este es el más pequeño posible para ver la idea.
+
+### El código
+
+El pipe vive en `src/app/pipes/toggle-case.pipe.ts`:
+
+```ts
+@Pipe({
+  name: 'toggleCase',
+})
+export class ToggleCasePipe implements PipeTransform {
+  transform(value: any, CaseType: CaseType = 'uppercase'): string {
+    const name = signal(value)
+    return CaseType === 'uppercase' ? name().toUpperCase() : name().toLowerCase()
+  }
+}
+```
+
+Y el tipo del argumento está en `src/app/interfaces/toggle-case.interfaces.ts`:
+
+```ts
+export type CaseType = 'uppercase' | 'lowercase'
+```
+
+En la plantilla se usa sin argumento (toma el valor por defecto) y con argumento:
+
+```html
+{{ name() | toggleCase }}
+{{ name() | toggleCase: toggleCaseValue() }}
+```
+
+Y en el componente, una señal guarda cuál de los dos modos está activo y el
+botón la cambia:
+
+```ts
+toggleCaseValue = signal<'uppercase' | 'lowercase'>('uppercase')
+
+handleToggleCase() {
+  this.toggleCaseValue.set(this.toggleCaseValue() === 'uppercase' ? 'lowercase' : 'uppercase')
+}
+```
+
+### Cómo funciona por dentro
+
+- `@Pipe({ name: 'toggleCase' })` es el nombre que escribes después de la barra
+  `|`. Es parecido al `selector` de un componente.
+- `implements PipeTransform` obliga a tener un método `transform`. Angular lo
+  llama cada vez que cambia el valor de la izquierda.
+- El primer parámetro de `transform` es el valor de la izquierda de `|`. Los
+  demás son los argumentos que se escriben después de `:`.
+- El segundo parámetro tiene un valor por defecto (`'uppercase'`), así que el
+  argumento es opcional: `toggleCase` solo equivale a `toggleCase: 'uppercase'`.
+- El tipo `CaseType` es una unión de dos textos. Si escribes
+  `toggleCase: 'titlecase'`, el compilador avisa.
+- El pipe es **standalone** (como los componentes de este proyecto), así que no
+  se declara en ningún módulo: cada componente que lo usa lo pone en su
+  `imports`, igual que `TimeZonePipe`.
+- Un pipe **puro** (el que Angular crea por defecto) solo se vuelve a ejecutar
+  si cambia el valor o algún argumento. Por eso el botón funciona: al cambiar
+  `toggleCaseValue()`, cambia el argumento y el pipe se ejecuta de nuevo.
+
+### Errores comunes
+
+- **Olvidar poner el pipe en `imports`** del componente: la plantilla da error
+  de que no existe el pipe.
+- **Llamar `transform` desde la plantilla** (`{{ pipe.transform(...) }}`) en vez
+  de usar `|`.
+- **Pasar el argumento sin los `:`** (`toggleCase 'lowercase'`): la sintaxis es
+  `toggleCase: 'lowercase'`.
+- **Cambiar el valor por dentro** (por ejemplo, modificar un objeto y esperar
+  que el pipe se entere): un pipe puro mira si el valor es otro, no si cambió
+  por dentro.
+- **Usar `any` en `value`** cuando solo tiene sentido con texto: `string` es
+  más claro y el compilador avisa si pasas otra cosa.
+
+### Resumen
+
+Un pipe propio es una clase con `@Pipe` y un método `transform`. El primer
+parámetro es el valor; los siguientes son los argumentos, y pueden tener valor
+por defecto. Se importa en cada componente que lo usa y, al ser puro, se vuelve
+a ejecutar solo cuando cambia el valor o un argumento.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué hace falta para crear un pipe propio?
+
+**Respuesta:**
+
+Una clase con el decorador `@Pipe({ name: '...' })` que implemente
+`PipeTransform`, es decir, que tenga un método `transform`. El `name` es lo que
+se escribe en la plantilla después de `|`. Como es standalone, se agrega al
+`imports` del componente que lo usa.
+
+#### 2. ¿Cómo recibe argumentos un pipe?
+
+**Respuesta:**
+
+Como parámetros extra de `transform`. El primero es el valor de la izquierda de
+`|` y el resto son los argumentos que se escriben después de `:`, en el mismo
+orden. Si el parámetro tiene valor por defecto, el argumento es opcional.
+
+#### 3. ¿Qué es un pipe puro y por qué importa?
+
+**Respuesta:**
+
+Es un pipe que Angular solo vuelve a ejecutar cuando cambia el valor de entrada
+o alguno de sus argumentos (por referencia). Importa para el rendimiento:
+`transform` no se llama en cada ciclo de detección de cambios. Pero si le pasas
+un objeto y lo modificas por dentro, el pipe no se entera. Hay pipes impuros
+(`pure: false`), que se ejecutan siempre, pero son más lentos y casi nunca
+hacen falta.
+
+#### 4. ¿Por qué usar un pipe y no un método del componente en la plantilla?
+
+**Respuesta:**
+
+Un método se vuelve a llamar en cada ciclo de detección de cambios, aunque nada
+haya cambiado. Un pipe puro guarda el resultado y solo recalcula cuando cambia
+su entrada. Además, el pipe se puede reutilizar en cualquier plantilla sin
+copiar código.
+
+<!-- /study-guide:section:pipes-pp9-togglecase -->
+
+<!-- study-guide:section:pipes-pp10-constantes -->
+
+## Módulo PP10: Constantes: los datos fuera del componente
+
+### El problema que resuelve
+
+Al principio, los datos de ejemplo viven dentro del componente: el nombre
+`'Geralt of Rivia'`, la lista de personajes, la dirección de la wiki. Cuando
+otra página necesita el mismo dato lo copias, y ahora hay dos lugares que
+cambiar. Además, el componente se llena de datos y cuesta ver su lógica.
+
+La solución es sacarlos a un archivo de **constantes**: se escriben una vez y
+cada componente los importa.
+
+### El código
+
+Todo está en `src/app/constants/app.constants.ts`:
+
+```ts
+import { Character } from '../interfaces/pages.interfaces'
+
+export const EXTERNAL_WIKI_URL = 'https://angular-wiki.reskyon.com/05-pipes-app/'
+export const EXTERNAL_ORGANIZATION_URL = 'https://github.com/Reskyon'
+
+export const characterOne: Character = {
+  name: 'Geralt of Rivia',
+  age: 100,
+  gender: 'male',
+  address: 'Kaer Morhen',
+}
+
+export const characterList = ['Geralt of Rivia', 'Cirilla Fiona Elen Riannon', /* ... */]
+```
+
+`Character` es una `interface` en `src/app/interfaces/pages.interfaces.ts`:
+
+```ts
+export interface Character {
+  name: string
+  age: number
+  gender: string
+  address: string
+}
+```
+
+Hay dos clases de datos en el archivo:
+
+- **Direcciones** (`EXTERNAL_WIKI_URL`, `EXTERNAL_ORGANIZATION_URL`): las usan el
+  navbar y el footer para sus links.
+- **Datos de ejemplo** (`characterOne`, `characterTwo`, `characterThree`,
+  `characterList`): los usan las páginas para probar los pipes.
+
+Y así se usan. La página `custom` toma el nombre del personaje y lo guarda en
+una señal para pasárselo al pipe:
+
+```ts
+import { characterOne } from '../../constants/app.constants'
+
+name = signal(characterOne.name)
+```
+
+El navbar y el footer solo importan la dirección que necesitan:
+
+```ts
+import { EXTERNAL_WIKI_URL } from '../../constants/app.constants'
+```
+
+### Cómo funciona por dentro
+
+- Un `export const` en un archivo `.ts` normal es un valor que cualquier otro
+  archivo puede importar. No hay nada de Angular: es TypeScript común.
+- Cada componente importa **solo lo que usa** (`{ characterOne }`), no todo el
+  archivo.
+- Poner el tipo (`: Character`) a cada objeto hace que el compilador avise si
+  falta un campo o si escribes mal uno. Lo ves al guardar, no en pantalla.
+- Las constantes son datos que no cambian. Si un dato debe cambiar y la
+  pantalla debe enterarse, se mete en una señal: `signal(characterOne.name)`.
+  La constante es el valor de partida; la señal es la que se actualiza.
+- Los tipos (`Character`, `CaseType`) van en `interfaces/`, separados de los
+  datos, que van en `constants/`. Así cada carpeta tiene una sola función.
+
+### Errores comunes
+
+- **Modificar una constante** desde un componente (`characterOne.name = '...'`):
+  como el objeto lo comparten todas las páginas, el cambio se ve en todas. Si
+  necesitas cambiarlo, haz una copia (`{ ...characterOne }`) o usa una señal.
+- **Meter claves secretas en el archivo de constantes**: va al navegador y
+  cualquiera la ve. Una clave secreta va siempre por el proxy (ver la
+  [Parte 3: Gifs App](03-gifs-app)). Una dirección pública como la de la wiki
+  sí puede estar aquí.
+- **Copiar el mismo dato en dos componentes** en vez de importarlo.
+- **Un solo archivo gigante** cuando el proyecto crece: conviene separar por
+  tema (direcciones, personajes) si el archivo ya no se lee de un vistazo.
+
+### Resumen
+
+Los datos que se repiten o que ensucian el componente van a
+`constants/app.constants.ts` y se importan donde se necesitan. Los tipos van
+aparte, en `interfaces/`. Una constante no cambia; si algo debe cambiar en
+pantalla, se parte de la constante y se guarda en una señal.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué sacar los datos a un archivo de constantes?
+
+**Respuesta:**
+
+Para tener cada dato en un solo lugar: si cambia, lo cambias una vez y todos los
+componentes lo ven. Además el componente queda con su lógica, sin datos de
+ejemplo en medio, y es más fácil de leer y de probar.
+
+#### 2. ¿Cuál es la diferencia entre `constants/` e `interfaces/`?
+
+**Respuesta:**
+
+`constants/` guarda **valores** que existen en tiempo de ejecución (un texto, un
+objeto, una lista). `interfaces/` guarda **tipos**, que solo existen mientras
+compilas y desaparecen del código final. Separarlos deja claro qué es un dato y
+qué es la forma que debe tener.
+
+#### 3. Una constante es un objeto y dos componentes lo importan. Si uno lo modifica, ¿qué pasa?
+
+**Respuesta:**
+
+El otro también ve el cambio, porque los dos tienen una referencia al mismo
+objeto (un módulo se carga una sola vez). `const` solo impide reasignar la
+variable, no cambiar las propiedades del objeto. Para evitarlo se hace una copia
+(`{ ...characterOne }`), se usa una señal, o se marca el tipo como `Readonly`.
+
+#### 4. ¿Cuándo una constante debe pasar a ser una señal?
+
+**Respuesta:**
+
+Cuando el valor debe cambiar y la pantalla debe enterarse. La constante sigue
+siendo el valor de partida (`signal(characterOne.name)`), y la señal es la que
+se actualiza con `set()`. Así los datos fijos quedan en un lugar y el estado
+que cambia, en el componente.
+
+<!-- /study-guide:section:pipes-pp10-constantes -->
+
+<!-- study-guide:section:pipes-pp11-enums-yesno -->
+
+## Módulo PP11: Pipes propios con enums: `yesNo`, `colorMap` y `creatorMap`
+
+### El problema que resuelve
+
+En la página `custom` hay una tabla de héroes. Cada héroe trae datos que no se
+pueden mostrar tal cual: `canFly` es `true` o `false`, y `color` y `creator`
+son **números** (0, 1, 2…). Si los pones en la tabla, el usuario lee «true» y
+«2», que no dicen nada.
+
+Hace falta traducir cada dato a algo que se entienda: «Yes» o «No», el nombre
+del color, el nombre de la editorial. Tres pipes propios lo hacen, y la
+plantilla queda limpia, sin `@if` ni funciones.
+
+### Qué es un `enum`
+
+Un `enum` es una lista de nombres que TypeScript guarda como números. Sirve
+para no escribir números sueltos en el código:
+
+```ts
+export enum Color {
+  red,    // 0
+  black,  // 1
+  blue,   // 2
+  green,  // 3
+}
+
+export enum Creator {
+  DC,     // 0
+  Marvel, // 1
+}
+```
+
+Así escribes `Color.blue` en vez de `2`, y el código se lee solo. Un detalle
+útil de los enums numéricos: funcionan en los dos sentidos.
+
+```ts
+Color.blue // 2   (del nombre al número)
+Color[2]   // 'blue'   (del número al nombre: el «mapeo inverso»)
+```
+
+Eso es justo lo que necesitan los pipes. Solo funciona con enums numéricos: si
+le pones valores de texto (`red = 'red'`), el camino inverso no existe.
+
+### El código
+
+El héroe y el tipo del resultado de `yesNo` están en
+`src/app/interfaces/pages.interfaces.ts`:
+
+```ts
+export interface Hero {
+  id: number
+  name: string
+  canFly: boolean
+  color: Color
+  creator: Creator
+}
+
+export type YesNo = 'Yes' | 'No'
+```
+
+**`yesNo`**: de un booleano a texto.
+
+```ts
+@Pipe({ name: 'yesNo' })
+export class YesNoPipe implements PipeTransform {
+  transform(value: boolean): YesNo {
+    return value ? 'Yes' : 'No'
+  }
+}
+```
+
+**`creatorMap`**: de un número a su nombre, con el mapeo inverso.
+
+```ts
+@Pipe({ name: 'creatorMap' })
+export class CreatorMapPipe implements PipeTransform {
+  transform(value: Creator): string {
+    return Creator[value]
+  }
+}
+```
+
+**`colorMap`**: devuelve el nombre del color o su código hexadecimal, según un
+argumento opcional.
+
+```ts
+@Pipe({ name: 'colorMap' })
+export class ColorMapPipe implements PipeTransform {
+  transform(value: Color, color: 'name' | 'value' = 'name'): string {
+    return color === 'name' ? Color[value] : ColorMap[value]
+  }
+}
+```
+
+`ColorMap` es un objeto de `constants/app.constants.ts` que guarda el código de
+cada color (ver [Módulo PP10](#módulo-pp10-constantes-los-datos-fuera-del-componente)):
+
+```ts
+export const ColorMap = {
+  [Color.red]: '#E57373',
+  [Color.black]: '#424242',
+  [Color.blue]: '#64B5F6',
+  [Color.green]: '#81C784',
+}
+```
+
+Y así se usan en la tabla, dentro de un `@for`:
+
+```html
+@for (hero of heroes(); track hero.id; let i = $index) {
+  <tr>
+    <td>{{ hero.name }}</td>
+    <td>{{ hero.canFly | yesNo }}</td>
+    <td>
+      <div class="badge" [style.backgroundColor]="hero.color | colorMap: 'value'">
+        {{ hero.color | colorMap | titlecase }}
+      </div>
+    </td>
+    <td>{{ hero.creator | creatorMap | titlecase }}</td>
+  </tr>
+}
+```
+
+### Cómo funciona por dentro
+
+- Cada pipe recibe el dato crudo y devuelve texto. El dato original (`hero`) no
+  cambia: el pipe solo cambia **cómo se muestra**.
+- `colorMap` se usa de dos maneras con el mismo nombre: sin argumento da el
+  nombre (`'red'`), y con `: 'value'` da el código (`'#E57373'`). El argumento
+  es opcional porque tiene un valor por defecto.
+- Los pipes se pueden **encadenar**: `hero.color | colorMap | titlecase` primero
+  pasa de número a nombre y después pone la primera letra en mayúscula.
+  `titlecase` es un pipe de Angular que ya conoces del
+  [Módulo PP1](#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta).
+- El código hexadecimal va a `[style.backgroundColor]`, que cambia un estilo
+  del elemento. No se puede usar una clase de Tailwind, porque el color sale de
+  un dato y Tailwind solo genera las clases que aparecen escritas completas
+  (ver [Módulo PP8](#módulo-pp8-un-componente-compartido-el-badge-de-documentación)).
+- `[class.text-success]="hero.canFly"` agrega la clase solo si la condición es
+  verdadera. Con eso la columna «Flight?» se ve verde para «Yes» y de otro
+  color para «No».
+- `@for` necesita `track hero.id`: le dice a Angular cómo reconocer cada fila,
+  para no repintar toda la tabla cuando cambia la lista.
+- Los tres pipes son standalone y puros: cada uno va en el `imports` del
+  componente y solo se ejecuta cuando cambia su valor o su argumento (ver
+  [Módulo PP9](#módulo-pp9-un-pipe-propio-con-argumento-togglecase)).
+
+### Errores comunes
+
+- **Usar `Color[value]` con un enum de texto**: el mapeo inverso solo existe en
+  los enums numéricos.
+- **Comparar con el número** (`hero.creator === 1`) en vez de con el enum
+  (`Creator.Marvel`): funciona, pero nadie recuerda qué es el 1. En la
+  plantilla no se puede escribir `Creator.Marvel` directamente: hay que
+  guardar el enum en una propiedad del componente.
+- **Armar la clase de Tailwind con el nombre del color**
+  (`'bg-' + colorName`): Tailwind no la genera. Para colores que vienen de un
+  dato, usa el código hexadecimal con `[style.backgroundColor]`.
+- **Dejar un `console.log` dentro de `transform`**: se ejecuta cada vez que
+  cambia el valor y llena la consola.
+- **Olvidar agregar `TitleCasePipe` al `imports`**: es un pipe de Angular, pero
+  en un componente standalone también hay que importarlo.
+
+### Resumen
+
+Un `enum` guarda nombres como números, y el mapeo inverso (`Color[2]`) devuelve
+el nombre. Tres pipes propios traducen datos crudos a texto legible: `yesNo`
+(booleano a «Yes»/«No»), `creatorMap` (número a nombre) y `colorMap` (número a
+nombre o a código hexadecimal, según un argumento). Se pueden encadenar con
+pipes de Angular como `titlecase`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué es el mapeo inverso de un enum?
+
+**Respuesta:**
+
+Es que un enum numérico se puede leer en los dos sentidos. `Color.blue` da `2`,
+y `Color[2]` da `'blue'`. TypeScript lo crea solo para los enums numéricos; en
+los enums de texto no existe.
+
+#### 2. ¿Por qué usar un pipe y no preguntar en la plantilla con `@if`?
+
+**Respuesta:**
+
+Porque la traducción queda en un solo lugar y se reutiliza. Con `@if` tendrías
+que repetir la condición en cada tabla o página que muestre el dato. Además, un
+pipe puro no se vuelve a calcular si su valor no cambió.
+
+#### 3. ¿Cómo se encadenan pipes y en qué orden se ejecutan?
+
+**Respuesta:**
+
+Se escriben uno tras otro con `|`, y se ejecutan de izquierda a derecha: la
+salida de uno es la entrada del siguiente. En `hero.color | colorMap |
+titlecase`, `colorMap` convierte el número en `'red'` y `titlecase` lo deja en
+`'Red'`.
+
+#### 4. ¿Para qué sirve `track` en un `@for`?
+
+**Respuesta:**
+
+Para que Angular reconozca cada elemento de la lista. Si la lista cambia, Angular
+sabe qué filas son las mismas, cuáles son nuevas y cuáles se fueron, y solo
+toca esas en vez de repintar todo. Se usa algo único, como el `id`.
+
+#### 5. ¿Por qué el color se pone con `[style.backgroundColor]` y no con una clase de Tailwind?
+
+**Respuesta:**
+
+Porque el color viene de un dato y se conoce al ejecutar. Tailwind genera el
+CSS leyendo el código fuente y solo crea las clases que están escritas
+completas; una clase armada con el nombre del color no existe. Un estilo en
+línea con el código hexadecimal no depende de eso.
+
+<!-- /study-guide:section:pipes-pp11-enums-yesno -->
