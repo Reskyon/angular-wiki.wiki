@@ -57,8 +57,7 @@ compila y las pone en un dominio (se explica en
 | Parte 3: GIFs App    | `03-gifs-app/`    | [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/)      |
 | Parte 4: Country App | `04-country-app/` | [angular-country.reskyon.com](https://angular-country.reskyon.com/) |
 | Parte 5: Pipes App | `05-pipes-app/` | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic) |
+| Parte 6: Reactive Forms App | `06-reactive-forms-app/` | [angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic) |
 
 La Parte 1 (`01-typescript-intro/`) no se publica: sus resultados se ven en la
-consola del navegador al ejecutarla en local. La Parte 6
-(`06-reactive-forms-app/`) tampoco está publicada todavía: se ve con
-`npm start`.
+consola del navegador al ejecutarla en local.

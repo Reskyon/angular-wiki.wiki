@@ -41,6 +41,7 @@ Reskyon/angular-ufh  (privado)
 ├── 03-gifs-app/                  ──► angular-gifs.reskyon.com
 ├── 04-country-app/               ──► angular-country.reskyon.com
 ├── 05-pipes-app/                 ──► angular-pipes.reskyon.com
+├── 06-reactive-forms-app/        ──► angular-forms.reskyon.com
 ├── .github/workflows/
 │   └── mirror-wiki.yml           copia la wiki y avisa al sitio
 └── (wiki privada)                Reskyon/angular-ufh.wiki   ← se edita aquí
@@ -350,7 +351,7 @@ Coolify es la plataforma que construye y publica. Aunque se configura con
 formularios, cada campo tiene una razón. Entenderlas es lo que permite
 reproducir el montaje o arreglarlo cuando falla.
 
-### Cinco aplicaciones, un mismo patrón
+### Seis aplicaciones, un mismo patrón
 
 | Aplicación | Repositorio | *Base directory* | Dominio |
 | ---------- | ----------- | ---------------- | ------- |
@@ -358,6 +359,7 @@ reproducir el montaje o arreglarlo cuando falla.
 | `03-gifs-app` | `Reskyon/angular-ufh` | `/03-gifs-app` | `angular-gifs.reskyon.com` |
 | `04-country-app` | `Reskyon/angular-ufh` | `/04-country-app` | `angular-country.reskyon.com` |
 | `05-pipes-app` | `Reskyon/angular-ufh` | `/05-pipes-app` | `angular-pipes.reskyon.com` |
+| `06-reactive-forms-app` | `Reskyon/angular-ufh` | `/06-reactive-forms-app` | `angular-forms.reskyon.com` |
 | Sitio de la wiki | `Reskyon/angular-wiki` | raíz del repositorio | `angular-wiki.reskyon.com` |
 
 Campos comunes de cada aplicación:
@@ -417,7 +419,8 @@ despliegue de esa app en el
 `04-country-app` repite el mismo patrón con `REST_COUNTRIES_API_KEY`. La única
 diferencia es que REST Countries pide la clave en un encabezado y no en la URL,
 así que Nginx la agrega con `proxy_set_header` ([Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)).
-`05-pipes-app` no llama a ninguna API, así que no tiene variables en Coolify.
+`05-pipes-app` y `06-reactive-forms-app` no llaman a ninguna API, así que no
+tienen variables en Coolify.
 
 ### Del dominio al contenedor
 
@@ -565,7 +568,7 @@ niveles de detalle.
 ### La versión de 2 minutos (con el dibujo)
 
 1. **Qué hay:** dos repositorios (privado con el código y la wiki fuente;
-   público con la copia y el sitio) y cinco sitios publicados.
+   público con la copia y el sitio) y seis sitios publicados.
 2. **El código:** un `push` a `main` → Coolify clona, usa el `Dockerfile` de la
    carpeta (*Base directory*), construye en dos etapas y publica detrás de
    Traefik y Cloudflare.

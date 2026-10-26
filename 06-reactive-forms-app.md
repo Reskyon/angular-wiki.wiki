@@ -10,9 +10,10 @@ ni daisyUI. Viene después de la [Parte 5: Pipes App](05-pipes-app) porque usa
 el pipe `json` para mirar el estado del formulario
 ([Módulo PP6](05-pipes-app#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue)).
 
-**Proyecto:** `06-reactive-forms-app/`. **Sitio publicado:** todavía no está
-publicado. Para verlo corre `npm start` dentro de la carpeta y abre
-`http://localhost:4200/reactive/basic`.
+**Proyecto:** `06-reactive-forms-app/`. **Sitio publicado:**
+[angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic).
+Ábrelo mientras lees. Para correrlo en local usa `npm start` dentro de la
+carpeta (`http://localhost:4200/reactive/basic`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 solo la pantalla **Basic** (`/reactive/basic`); las páginas `dynamic`,
