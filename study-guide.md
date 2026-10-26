@@ -35,6 +35,7 @@ curso.
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región y búsqueda en la URL (C1 a C18) |
 | [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`), un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`), `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes, pipes con `enum`, ordenación de arrays, filtrado y reset (PP1 a PP13) |
+| [Parte 6: Reactive Forms App](06-reactive-forms-app)     | `06-reactive-forms-app/` | Bootstrap y su grid, un menú lateral con `routerLinkActive`, `FormGroup` y `FormControl`, `FormBuilder` y validadores, el estado del formulario (`valid`, `pristine`, `touched`), mensajes de error con `isValidField` y `getFieldError`, y los límites de este enfoque (RF1 a RF6) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
@@ -121,6 +122,13 @@ angular-ufh/
                                 Módulo PP11: pipes propios con enums: yesNo, colorMap y creatorMap
                                 Módulo PP12: ordenar héroes con sort y switch
                                 Módulo PP13: filtrar héroes y limpiar la búsqueda
+└── 06-reactive-forms-app/      Parte 6: Reactive Forms App        → página 06-reactive-forms-app
+                                Módulo RF1: Bootstrap y el menú lateral
+                                Módulo RF2: FormGroup y FormControl
+                                Módulo RF3: FormBuilder y validadores
+                                Módulo RF4: el estado del formulario
+                                Módulo RF5: mensajes de error con isValidField y getFieldError
+                                Módulo RF6: cuando el formulario crece
 ```
 
 ## Ruta recomendada
@@ -214,6 +222,17 @@ angular-ufh/
 | PP11  | Pipes propios con enums         | Traducir booleanos y `enum` con `yesNo`, `colorMap` y `creatorMap`, y encadenar pipes |
 | PP12  | Ordenar héroes | Entender el comparador de `sort`, los empates, `localeCompare`, booleanos y enums ([módulo](05-pipes-app#módulo-pp12-ordenar-héroes-con-sort-y-switch)) |
 | PP13  | Filtrar y limpiar | Encadenar `heroFilter` y `heroSortBy`, entender las referencias y pasar `#searchInput` al reset ([módulo](05-pipes-app#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda)) |
+
+**Parte 6: Reactive Forms App** ([06-reactive-forms-app](06-reactive-forms-app))
+
+| Etapa | Tema                           | Resultado esperado                                |
+| ----- | ------------------------------ | ------------------------------------------------- |
+| RF1   | Bootstrap y menú lateral        | Instalar Bootstrap, usar `container`, `row` y `col`, y marcar la página activa con `routerLinkActive` |
+| RF2   | `FormGroup` y `FormControl`     | Crear un formulario en el componente y enlazarlo con `[formGroup]` y `formControlName` |
+| RF3   | `FormBuilder` y validadores     | Escribir los campos como arrays y usar `required`, `minLength` y `min` |
+| RF4   | Estado del formulario           | Leer `valid`, `pristine`, `touched`, `value` y `errors`, y evitar el JSON circular |
+| RF5   | Mensajes de error               | Mostrar el error solo al tocar el campo, con `isValidField` y `getFieldError` |
+| RF6   | Cuando el formulario crece      | Explicar los límites de este enfoque y cómo mantenerlo legible |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 

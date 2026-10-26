@@ -30,6 +30,10 @@ que es pública y de sólo lectura. También está como sitio web en
     pipes poco comunes, `AsyncPipe`, un componente compartido, un pipe propio
     con argumento, constantes, pipes con `enum`, ordenación de arrays,
     filtrado y limpieza del campo de búsqueda.
+  - [Parte 6: Reactive Forms App](06-reactive-forms-app) —
+    `06-reactive-forms-app/`, una aplicación para aprender formularios
+    reactivos con Bootstrap: `FormGroup`, `FormBuilder`, validadores, estado
+    del formulario y mensajes de error.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.
@@ -55,4 +59,6 @@ compila y las pone en un dominio (se explica en
 | Parte 5: Pipes App | `05-pipes-app/` | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic) |
 
 La Parte 1 (`01-typescript-intro/`) no se publica: sus resultados se ven en la
-consola del navegador al ejecutarla en local.
+consola del navegador al ejecutarla en local. La Parte 6
+(`06-reactive-forms-app/`) tampoco está publicada todavía: se ve con
+`npm start`.
