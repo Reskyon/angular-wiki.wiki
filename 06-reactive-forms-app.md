@@ -34,8 +34,8 @@ esqueletos.
   `errors`, y entender por qué pasar un `FormControl` completo al pipe `json`
   falla ([Módulo RF4](#módulo-rf4-el-estado-del-formulario)).
 - **Mostrar errores y sus límites.** Sacar la lógica de los mensajes de la
-  plantilla con `isValidField` y `getFieldError`
-  ([Módulo RF5](#módulo-rf5-mensajes-de-error-con-isvalidfield-y-getfielderror)),
+  plantilla con la clase `FormUtils`
+  ([Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils)),
   y ver por qué este enfoque se complica cuando el formulario crece
   ([Módulo RF6](#módulo-rf6-cuando-el-formulario-crece)).
 
@@ -402,7 +402,7 @@ formulario **tipado**: `myForm.controls.name` existe y
 `myForm.controls['nme']` no compila. Con la anotación, el tipo pasa a
 `FormGroup<any>`: se puede leer un control con un texto cualquiera
 (`controls[fieldName]`, que usan los métodos del
-[Módulo RF5](#módulo-rf5-mensajes-de-error-con-isvalidfield-y-getfielderror)),
+[Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils)),
 pero TypeScript ya no revisa que el nombre exista. Es un intercambio:
 flexibilidad a cambio de seguridad.
 
@@ -565,7 +565,7 @@ Porque `errors` de un grupo solo contiene los errores de los validadores del
 
 <!-- study-guide:section:reactive-forms-rf5-error-messages -->
 
-## Módulo RF5: Mensajes de error con `isValidField` y `getFieldError`
+## Módulo RF5: Mensajes de error con `FormUtils`
 
 ### El problema que resuelve
 
@@ -591,56 +591,109 @@ Funciona, pero no es buena práctica: la condición se repite por cada error y
 por cada campo, y la plantilla se llena de lógica. Con tres campos y dos
 validadores cada uno serían unos seis bloques como estos.
 
-### La versión actual: dos métodos
+### La versión actual: una clase compartida
 
-La lógica pasa al componente:
+La lógica salió del componente a `src/app/shared/utils/form-utils.ts`, una
+clase `FormUtils` con métodos estáticos (no guarda estado, así que no hace falta
+crear instancias). Cada página la guarda en una propiedad
+(`formUtils = FormUtils`) para poder llamarla desde la plantilla:
 
 ```ts
-isValidField(field: string): boolean | null {
-  return !!this.myForm.controls[field].errors && this.myForm.controls[field].touched
-}
-
-getFieldError(fieldName: string): string | null {
-  const control = this.myForm.controls[fieldName]
-  if (!control || !control.errors) return null
-
-  const errors = this.myForm.controls[fieldName].errors ?? {}
-
-  // Iterate over the error keys and return the message of the first known error. Unknown keys are skipped.
-  for (const key of Object.keys(errors)) {
-    switch (key) {
-      case 'required':
-        return 'This field is required'
-      case 'minlength':
-        return `Minimum length is ${errors['minlength'].requiredLength}`
-      case 'min':
-        return `Minimum value is ${errors['min'].min}`
-    }
+export class FormUtils {
+  static hasControlError(control: AbstractControl | null | undefined): boolean {
+    return !!control?.errors && control.touched
   }
 
-  return null
+  static hasFieldError(form: FormGroup, field: string): boolean {
+    return FormUtils.hasControlError(form.controls[field])
+  }
+
+  static hasFieldErrorInArray(formArray: FormArray, index: number): boolean {
+    return FormUtils.hasControlError(formArray.controls[index])
+  }
+
+  static getFieldError(form: FormGroup, fieldName: string): string | null {
+    return FormUtils.getControlError(form.controls[fieldName])
+  }
+
+  static getFieldErrorInArray(formArray: FormArray, index: number): string | null {
+    return FormUtils.getControlError(formArray.controls[index])
+  }
+
+  static getControlError(control: AbstractControl | null | undefined): string | null {
+    if (!control?.errors) return null
+    const errors = control.errors
+
+    // Return the message of the first known error. Unknown keys are skipped.
+    for (const key of Object.keys(errors)) {
+      switch (key as ControlValidationError) {
+        case 'required':
+          return FORM_REQUIRED_ERROR
+        case 'minlength':
+          return FORM_MIN_LENGTH_ERROR(errors['minlength'].requiredLength)
+        case 'min':
+          return FORM_MIN_VALUE_ERROR(errors['min'].min)
+      }
+    }
+    return null
+  }
 }
 ```
 
 Y la plantilla queda igual para los tres campos:
 
 ```html
-@if (isValidField('name')) {
-  <span class="form-text text-danger">{{ getFieldError('name') }}</span>
+@if (formUtils.hasFieldError(myForm, 'name')) {
+  <span class="form-text text-danger">{{ formUtils.getFieldError(myForm, 'name') }}</span>
 }
 ```
 
-- `isValidField` responde «¿hay que mostrar un error?»: hay errores **y** el
+- `hasFieldError` responde «¿hay que mostrar un error?»: hay errores **y** el
   campo fue tocado. El `!!` convierte el objeto de errores (o `null`) en
   `true` o `false`.
 - `getFieldError` traduce la clave del error a un texto. Recorre las claves de
   `errors`, devuelve el mensaje de la primera que conoce y, si ninguna
   coincide, `null`. Los datos del mensaje (`requiredLength`, `min`) salen del
   propio objeto de error.
+- Los textos viven aparte, en `shared/constants/form.constants.ts`
+  (`FORM_REQUIRED_ERROR`, `FORM_MIN_LENGTH_ERROR`, `FORM_MIN_VALUE_ERROR`), y
+  los nombres de los errores que se conocen están en el tipo
+  `ControlValidationError`.
 
 Los métodos reciben el nombre del campo como `string` (no como `'name' |
 'price' | …`) porque `myForm` está anotado como `FormGroup`
 ([Módulo RF3](#módulo-rf3-formbuilder-y-validadores)).
+
+### Un campo suelto y un elemento de un array son lo mismo
+
+Un campo del formulario y un elemento de un `FormArray` (por ejemplo, la lista
+de juegos favoritos de la página `dynamic`) son los dos un `AbstractControl`:
+tienen `errors` y `touched`. La regla «hay errores **y** fue tocado» es
+idéntica, así que vive en un solo sitio, `hasControlError`, y el mensaje en
+`getControlError`. Los otros métodos solo **buscan** el control (por nombre o
+por posición) y se lo pasan:
+
+```html
+@for (game of favoriteGames.controls; track $index; let i = $index) {
+  <input class="form-control" [formControlName]="i" />
+  @if (formUtils.hasFieldErrorInArray(favoriteGames, i)) {
+    <span class="form-text text-danger">
+      {{ formUtils.getFieldErrorInArray(favoriteGames, i) }}
+    </span>
+  }
+}
+```
+
+Si el control no existe (un nombre mal escrito, o una posición que
+desapareció al borrar un elemento), `hasControlError` devuelve `false` y
+`getControlError` devuelve `null` en vez de romper la página.
+
+### El nombre cuenta
+
+Esos métodos se llamaron antes `isValidField` e `isValidFieldinArray`, pero
+devolvían `true` justo cuando el campo era **inválido**: `@if
+(isValidField('name'))` se leía al revés. Con `hasFieldError` el `@if` dice lo
+que pasa: «si el campo tiene un error, muéstralo».
 
 ### Por qué no un mensaje fijo
 
@@ -649,13 +702,14 @@ Una versión aún más simple sería `errors && touched` con un texto fijo como
 real es `required`, pero el mensaje diría «3 letras». Por eso hay que mirar
 **qué** validador falló, no solo que falló.
 
-### Cosas que se pueden mejorar
+### Cómo se llegó aquí
 
-El método repite `this.myForm.controls[fieldName].errors` una segunda vez
-(`control.errors` ya lo tiene) y las dos funciones viven dentro de este
-componente: si `dynamic-page` necesita lo mismo, habría que copiarlas. Lo
-habitual es mover los mensajes a una función compartida (la carpeta
-`shared/utils/` está para eso).
+Las dos funciones nacieron dentro del componente `basic`. Al llegar la página
+`dynamic`, que necesitaba lo mismo, copiarlas habría duplicado la lógica, así
+que pasaron a `shared/utils/`. Después se vio que la versión para un campo y la
+de un elemento de array hacían lo mismo sobre un control, y se quedó un solo
+par de métodos (`hasControlError` y `getControlError`) con envoltorios por
+nombre.
 
 ### Errores comunes
 
@@ -685,7 +739,17 @@ La plantilla debería describir **qué se muestra**, no calcular **cuándo** y
 permite cambiar un mensaje en un solo sitio y deja la plantilla casi igual
 para todos los campos.
 
-#### 3. ¿Qué hace `getFieldError` si un campo tiene dos errores a la vez?
+#### 3. ¿Por qué hay un método para un campo y otro para un elemento de array, si hacen lo mismo?
+
+**Respuesta:**
+
+Los dos trabajan sobre un `AbstractControl`, así que la regla vive en un único
+método que recibe el control (`hasControlError`). Los otros solo encuentran el
+control, por nombre en un `FormGroup` o por posición en un `FormArray`, y se
+lo pasan. Si la regla cambia, se cambia en un sitio, y la plantilla sigue
+llamando por nombre sin saber cómo se resuelve.
+
+#### 4. ¿Qué hace `getFieldError` si un campo tiene dos errores a la vez?
 
 **Respuesta:**
 
@@ -693,7 +757,7 @@ Devuelve solo el mensaje del primero que reconoce, según el orden de las
 claves de `errors`. Si necesitas mostrar todos, habría que acumularlos en un
 array en vez de hacer `return` dentro del bucle.
 
-#### 4. ¿Cómo se construye el texto «Minimum length is 3»?
+#### 5. ¿Cómo se construye el texto «Minimum length is 3»?
 
 **Respuesta:**
 
@@ -732,8 +796,9 @@ reactivos?».
 - **La clase se llena de mezcla.** Estructura, valores iniciales, validadores
   y mensajes terminan en el mismo bloque, y cuesta ver qué valida cada campo.
 - **Se repite mucho.** Los mismos validadores y mensajes aparecen en varios
-  campos y varias páginas, como `isValidField` y `getFieldError`, que hoy
-  solo sirven a esta pantalla.
+  campos y varias páginas. Por eso `hasFieldError` y `getFieldError` ya
+  salieron del componente a la clase compartida `FormUtils`
+  ([Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils)).
 
 ### Lo que lo alivia
 
@@ -748,9 +813,11 @@ reactivos?».
 
 ### Lo que todavía falta
 
-El botón **Guardar** aún no hace nada: el `<form>` no tiene `(ngSubmit)` y los
-datos no se envían a ningún sitio. Es un paso posterior, junto con las
-páginas `dynamic` y `switches`.
+El botón **Guardar** de `basic` llama a `formUtils.onSave(myForm)` con
+`(ngSubmit)`: si el formulario es inválido marca todos los campos como tocados
+(para que salgan los errores) y, si es válido, lo vacía con `reset()`. Los
+datos todavía no se envían a ningún sitio. Ese paso llega después, junto con
+las páginas `dynamic` y `switches`.
 
 ### Errores comunes
 
