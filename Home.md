@@ -33,7 +33,7 @@ que es pública y de sólo lectura. También está como sitio web en
   - [Parte 6: Reactive Forms App](06-reactive-forms-app) —
     `06-reactive-forms-app/`, una aplicación para aprender formularios
     reactivos con Bootstrap: `FormGroup`, `FormBuilder`, validadores, estado
-    del formulario y mensajes de error.
+    del formulario, mensajes de error y listas dinámicas con `FormArray`.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.

@@ -16,9 +16,9 @@ el pipe `json` para mirar el estado del formulario
 carpeta (`http://localhost:4200/reactive/basic`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-solo la pantalla **Basic** (`/reactive/basic`); las páginas `dynamic`,
-`switches`, `auth` y `country` existen en las rutas pero todavía son
-esqueletos.
+las pantallas **Basic** (`/reactive/basic`) y **Dynamic**
+(`/reactive/dynamic`); las páginas `switches`, `auth` y `country` existen en
+las rutas pero todavía son esqueletos.
 
 **Qué vas a aprender:**
 
@@ -38,6 +38,9 @@ esqueletos.
   ([Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils)),
   y ver por qué este enfoque se complica cuando el formulario crece
   ([Módulo RF6](#módulo-rf6-cuando-el-formulario-crece)).
+- **Listas que crecen.** Agregar y borrar campos mientras el usuario usa la
+  página con un `FormArray`
+  ([Módulo RF7](#módulo-rf7-listas-dinámicas-con-formarray)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -491,7 +494,7 @@ pipe `json` ([Módulo PP6](05-pipes-app#módulo-pp6-pipes-poco-comunes-i18nselec
 ### Los errores de cada campo
 
 ```html
-<!-- myForm.errors is null: the group has no validators of its own; each field validator reports on its own control -->
+<!-- errors: null when the field is valid, or an object keyed by the validator that failed (required, minlength, min). The group itself has no validators, so myForm.errors is always null; each field reports its own errors. -->
 <span>Name Field Errors</span>
 <pre>{{ myForm.controls['name'].errors | json }}</pre>
 ```
@@ -674,7 +677,7 @@ idéntica, así que vive en un solo sitio, `hasControlError`, y el mensaje en
 por posición) y se lo pasan:
 
 ```html
-@for (game of favoriteGames.controls; track $index; let i = $index) {
+@for (game of favoriteGames.controls; track game; let i = $index) {
   <input class="form-control" [formControlName]="i" />
   @if (formUtils.hasFieldErrorInArray(favoriteGames, i)) {
     <span class="form-text text-danger">
@@ -855,3 +858,258 @@ envían juntos, como una dirección. Si el grupo solo existe para ordenar la
 vista, añade niveles de acceso y de plantilla sin dar nada a cambio.
 
 <!-- /study-guide:section:reactive-forms-rf6-form-complexity -->
+
+<!-- study-guide:section:reactive-forms-rf7-form-array -->
+
+## Módulo RF7: Listas dinámicas con `FormArray`
+
+### El problema que resuelve
+
+En la página `basic` los campos son fijos: producto, precio y existencias. En
+la página `dynamic` hay una lista de **juegos favoritos** y el usuario decide
+cuántos hay: agrega uno, borra otro. Un `FormGroup` no sirve para eso, porque
+sus claves se escriben una vez en el código. Para una lista que crece y se
+encoge existe `FormArray`.
+
+### Las tres piezas, ahora con una lista
+
+```text
+myForm (FormGroup)
+├── name            -> FormControl
+└── favoriteGames   -> FormArray
+    ├── [0] 'Metal Gear'      -> FormControl
+    └── [1] 'Final Fantasy'   -> FormControl
+```
+
+- `FormControl`: un campo.
+- `FormGroup`: campos con **nombre** fijo (`name`, `price`).
+- `FormArray`: campos con **posición** (0, 1, 2…) y cantidad variable.
+
+### Crear el array
+
+```ts
+myForm: FormGroup = this.fb.group({
+  name: ['', [Validators.required, Validators.minLength(3)]],
+  favoriteGames: this.fb.array(
+    [
+      ['Metal Gear', Validators.required],
+      ['Final Fantasy', Validators.required],
+    ],
+    [Validators.minLength(3)],
+  ),
+})
+```
+
+`fb.array(controles, validadores)` recibe dos cosas:
+
+1. Los **elementos**, con la misma forma abreviada de `fb.group`:
+   `[valor inicial, validadores]`. Cada juego empieza con su valor y con
+   `required` (un juego vacío es un error).
+2. Los validadores **del array completo**. `Validators.minLength(3)` aquí
+   significa «la lista debe tener al menos 3 juegos», no «cada juego debe tener
+   3 letras». Como arranca con 2, la lista es inválida hasta que el usuario
+   agrega un tercero.
+
+### Un getter para llegar al array
+
+```ts
+get favoriteGames() {
+  return this.myForm.get('favoriteGames') as FormArray
+}
+```
+
+Un *getter* es una propiedad que ejecuta una función cada vez que se lee.
+`myForm.get(...)` devuelve el tipo genérico `AbstractControl`; el `as FormArray`
+le dice a TypeScript lo que ya sabemos, y así se pueden usar `push`,
+`removeAt`, `clear` y `controls`. Con el getter, la plantilla escribe
+`favoriteGames` en vez de repetir `myForm.get('favoriteGames') as FormArray`.
+
+### Dibujar la lista en la plantilla
+
+```html
+<div class="col-sm-9" formArrayName="favoriteGames">
+  @for (game of favoriteGames.controls; track game; let i = $index) {
+    <input class="form-control" [formControlName]="i" />
+    <button type="button" (click)="onDeleteFavorite(i)">Delete</button>
+  }
+</div>
+```
+
+- `formArrayName="favoriteGames"` dice: dentro de este `div`, los controles son
+  los elementos de ese array.
+- Dentro de un `formArrayName`, `formControlName` recibe la **posición** (un
+  número), no un nombre. Por eso va entre corchetes: `[formControlName]="i"`.
+- `let i = $index` da la posición de cada elemento. Se escribe con `$`; sin él,
+  Angular no reconoce la variable y el componente no compila.
+
+### Por qué `track game` y no `track $index`
+
+Con `track $index`, Angular reconoce cada `<input>` por su **posición**. Si
+vacías la lista y la vuelves a llenar, las posiciones 0 y 1 siguen existiendo,
+así que Angular reutiliza los mismos inputs. Pero esos inputs siguen
+conectados a los **controles viejos**, que ya no están en el array. El
+resultado: los valores nuevos existen en el modelo y el formulario los muestra
+vacíos.
+
+Con `track game` (`game` es el propio `FormControl`), cada input se reconoce
+por su control. Un control nuevo es un input nuevo, bien conectado.
+
+### Agregar y borrar
+
+```ts
+newFavorite = new FormControl('', Validators.required)
+
+onAddFavorite() {
+  if (this.newFavorite.invalid) return
+  // ...se comprueba que no esté repetido (abajo)...
+  this.favoriteGames.push(this.fb.control(newGame, Validators.required))
+  this.newFavorite.reset()
+}
+
+onDeleteFavorite(index: number) {
+  this.favoriteGames.removeAt(index)
+}
+```
+
+- `push` agrega un control al final y `removeAt(i)` quita el de la posición
+  `i`. La plantilla se redibuja sola.
+- `newFavorite` es un `FormControl` **suelto**, fuera de `myForm`: es solo el
+  cuadro donde se escribe el juego antes de pulsar «Add favorite». Si estuviera
+  dentro de `myForm`, su `required` dejaría inválido todo el formulario cada
+  vez que el cuadro está vacío. Por eso el `<input>` usa
+  `[formControl]="newFavorite"` (un control, sin grupo) en vez de
+  `formControlName`.
+- Los botones de agregar y borrar llevan `type="button"`. Un botón dentro de un
+  `<form>` sin tipo es de envío, y enviaría el formulario.
+
+### Evitar duplicados al agregar
+
+```ts
+const newGame = (this.newFavorite.value ?? '').trim()
+if (!newGame) return
+const exists = this.favoriteGames.controls.some(
+  (control) => (control.value ?? '').trim().toLowerCase() === newGame.toLowerCase(),
+)
+if (exists) {
+  this.addFavoriteError.set(FORM_DUPLICATED_ERROR)
+  return
+}
+```
+
+Se compara sin espacios y sin distinguir mayúsculas, para que «zelda» y
+«Zelda » cuenten como el mismo juego. El mensaje sale de una *signal* del
+componente (`addFavoriteError`), no de un validador: el duplicado nunca entra
+al array, así que Angular no tiene ningún error que informar. Decidimos y
+mostramos el mensaje nosotros.
+
+### Los errores: del elemento y del array
+
+Hay dos niveles de error, y se preguntan distinto
+([Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils)):
+
+```html
+<!-- Error de UN elemento (por ejemplo, está vacío): se pregunta por posición -->
+@if (formUtils.hasFieldErrorInArray(favoriteGames, i)) {
+  <span class="form-text text-danger">{{ formUtils.getFieldErrorInArray(favoriteGames, i) }}</span>
+}
+
+<!-- Error de la LISTA entera (mínimo de juegos): el array es un campo de myForm -->
+@if (formUtils.hasFieldError(myForm, 'favoriteGames')) {
+  <span class="form-text text-danger">{{ formUtils.getFieldError(myForm, 'favoriteGames') }}</span>
+}
+```
+
+Los errores del array se pueden ver en vivo con
+`{{ favoriteGames.errors | json }}`: `null` si cumple el mínimo, o
+`{ "minlength": { "requiredLength": 3, "actualLength": 2 } }` si no.
+
+### Guardar y reiniciar
+
+```ts
+onSubmit() {
+  this.myForm.markAllAsTouched()
+}
+
+reset() {
+  this.myForm.reset({ name: '' })
+  this.favoriteGames.clear()
+  for (const game of ['Metal Gear', 'Final Fantasy']) {
+    this.favoriteGames.push(this.fb.control(game, Validators.required))
+  }
+  this.newFavorite.reset()
+  this.addFavoriteError.set(null)
+}
+```
+
+- `onSubmit` solo muestra lo que está mal (`markAllAsTouched`). No usa
+  `FormUtils.onSave` porque su `form.reset()` dejaría la lista vacía. Enviar
+  los datos a algún sitio llega más adelante.
+- `FormArray.reset(valores)` solo reinicia los elementos para los que recibe un
+  valor. Si el usuario agregó 3 juegos y reinicias con 2 valores, el tercero
+  sigue ahí, vacío. Por eso se vacía la lista con `clear()` y se vuelve a
+  construir la inicial. Tampoco sirve pasar `[['Metal Gear'], ['Final Fantasy']]`:
+  cada elemento recibiría un array como valor, no un texto.
+- `newFavorite` está fuera de `myForm`, así que `myForm.reset()` no lo toca: se
+  limpia aparte.
+
+### Errores comunes
+
+- **Usar `track $index` en una lista de controles:** tras `clear()` o un borrado
+  los inputs quedan conectados a controles que ya no existen.
+- **Escribir `let i = index` en vez de `let i = $index`.**
+- **Pasar la posición a `[formControl]`** en vez de a `[formControlName]`
+  dentro de un `formArrayName`.
+- **Meter el cuadro de «agregar» dentro del formulario:** su `required` bloquea
+  el guardado.
+- **Esperar que `FormArray.reset()` quite los elementos sobrantes:** no lo hace.
+- **Dejar un botón sin `type="button"` dentro del `<form>`:** envía el
+  formulario.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cuándo usas `FormArray` y cuándo `FormGroup`?
+
+**Respuesta:**
+
+`FormGroup` cuando los campos tienen un nombre fijo y conocido al escribir el
+código (`name`, `price`). `FormArray` cuando hay una lista de campos del mismo
+tipo y la cantidad cambia mientras el usuario usa la página, como los teléfonos
+o los juegos favoritos. El array identifica a sus elementos por posición.
+
+#### 2. ¿Qué significa `Validators.minLength(3)` en un `FormArray`?
+
+**Respuesta:**
+
+Que la lista debe tener al menos 3 elementos. Es un validador del **array**, no
+de cada elemento: su error vive en `favoriteGames.errors`, no en el control de
+un juego. Para exigir algo a cada elemento, el validador va en cada control
+(`Validators.required` en cada juego).
+
+#### 3. ¿Por qué los inputs quedaban vacíos después de reiniciar con `track $index`?
+
+**Respuesta:**
+
+Porque Angular reutiliza los elementos del DOM que tienen la misma clave. Con
+`track $index`, la clave es la posición, que no cambia al vaciar y rellenar la
+lista. Los inputs se quedan conectados a los controles antiguos, que ya no
+están en el array. Con `track` sobre el propio control, un control nuevo
+produce un input nuevo.
+
+#### 4. ¿Qué recibe `formControlName` dentro de un `formArrayName`?
+
+**Respuesta:**
+
+La posición del elemento en el array, un número. En un `FormGroup` recibe el
+nombre del campo, un texto. Por eso dentro de la lista se escribe
+`[formControlName]="i"`, con corchetes, para que Angular lo evalúe como número.
+
+#### 5. ¿Por qué el cuadro para escribir el nuevo favorito no está dentro del formulario?
+
+**Respuesta:**
+
+Porque es solo un auxiliar para escribir antes de agregar. Si formara parte de
+`myForm`, su `required` haría inválido todo el formulario cada vez que esté
+vacío, su valor aparecería en `myForm.value` y no se podría guardar. Fuera del
+grupo, `myForm` solo contiene lo que de verdad se guarda.
+
+<!-- /study-guide:section:reactive-forms-rf7-form-array -->
