@@ -982,6 +982,33 @@ onDeleteFavorite(index: number) {
 - Los botones de agregar y borrar llevan `type="button"`. Un botón dentro de un
   `<form>` sin tipo es de envío, y enviaría el formulario.
 
+### Agregar con la tecla Enter
+
+```html
+<input
+  class="form-control"
+  [formControl]="newFavorite"
+  (keydown.enter)="$event.preventDefault(); onAddFavorite()"
+/>
+```
+
+Dentro de un `<form>`, pulsar Enter en un cuadro de texto **envía el
+formulario**. Aquí no queremos eso: queremos agregar el juego. Por eso el
+evento hace dos cosas: `preventDefault()` cancela el envío y `onAddFavorite()`
+agrega el juego.
+
+Hay que escucharlo en `keydown` y no en `keyup`. Al pulsar Enter pasa esto, en
+este orden:
+
+1. `keydown`: el navegador decide enviar el formulario. Aquí todavía se puede
+   cancelar.
+2. `submit`: el formulario ya se envió y `(ngSubmit)` ejecutó `onSubmit()`.
+3. `keyup`: se suelta la tecla. Ya no hay nada que cancelar.
+
+`preventDefault()` solo cancela la acción por defecto del evento en el que se
+llama, y solo si llega antes de que ocurra. En `keyup` llega tarde: el
+formulario ya se envió y `onSubmit()` ya marcó todos los campos con error.
+
 ### Evitar duplicados al agregar
 
 ```ts
@@ -1064,6 +1091,8 @@ reset() {
 - **Esperar que `FormArray.reset()` quite los elementos sobrantes:** no lo hace.
 - **Dejar un botón sin `type="button"` dentro del `<form>`:** envía el
   formulario.
+- **Cancelar el Enter en `keyup`:** el envío ocurre en `keydown`, así que
+  `preventDefault()` llega tarde.
 
 ### Preguntas de entrevista
 
