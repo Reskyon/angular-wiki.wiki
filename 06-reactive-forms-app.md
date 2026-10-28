@@ -16,9 +16,9 @@ el pipe `json` para mirar el estado del formulario
 carpeta (`http://localhost:4200/reactive/basic`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-las pantallas **Basic** (`/reactive/basic`) y **Dynamic**
-(`/reactive/dynamic`); las páginas `switches`, `auth` y `country` existen en
-las rutas pero todavía son esqueletos.
+las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`)
+y **Switches** (`/reactive/switches`); las páginas `auth` y `country` existen
+en las rutas pero todavía son esqueletos.
 
 **Qué vas a aprender:**
 
@@ -41,6 +41,9 @@ las rutas pero todavía son esqueletos.
 - **Listas que crecen.** Agregar y borrar campos mientras el usuario usa la
   página con un `FormArray`
   ([Módulo RF7](#módulo-rf7-listas-dinámicas-con-formarray)).
+- **Opciones para elegir.** Radios, switches y casillas de «acepto los
+  términos», con `Validators.requiredTrue`
+  ([Módulo RF8](#módulo-rf8-radios-switches-y-casillas)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -819,8 +822,9 @@ reactivos?».
 El botón **Guardar** de `basic` llama a `formUtils.onSave(myForm)` con
 `(ngSubmit)`: si el formulario es inválido marca todos los campos como tocados
 (para que salgan los errores) y, si es válido, lo vacía con `reset()`. Los
-datos todavía no se envían a ningún sitio. Ese paso llega después, junto con
-las páginas `dynamic` y `switches`.
+datos todavía no se envían a ningún sitio. Ese paso llega más adelante. Las
+páginas `dynamic` y `switches` tampoco envían nada todavía: solo muestran lo que
+está mal.
 
 ### Errores comunes
 
@@ -1009,6 +1013,34 @@ este orden:
 llama, y solo si llega antes de que ocurra. En `keyup` llega tarde: el
 formulario ya se envió y `onSubmit()` ya marcó todos los campos con error.
 
+### `[formControl]` o `formControlName`
+
+Los dos conectan un `<input>` con un control: lo que se escribe actualiza
+`control.value`, y el estado (`valid`, `touched`, `dirty`) se mantiene al día.
+Lo único que cambia es **cómo encuentra Angular el control**.
+
+| | `[formControl]="newFavorite"` | `formControlName="name"` |
+| --- | --- | --- |
+| Qué le pasas | El objeto `FormControl` | El nombre del control (o su posición, dentro de un `formArrayName`) |
+| Necesita un grupo encima | No | Sí: un `[formGroup]` o un `formArrayName` |
+| Quién encuentra el control | Tú, desde la clase | Angular, buscándolo en el grupo |
+| Cuándo usarlo | Un control suelto, fuera de un formulario | Un campo que forma parte del `FormGroup` |
+
+`formControlName="name"` equivale a `myForm.controls['name']`: Angular mira el
+`[formGroup]` más cercano y busca ahí. Por eso, si el `<input>` no está dentro
+de un `[formGroup]`, falla: no sabe en qué grupo buscar.
+
+En esta pantalla están las dos formas:
+
+- `formControlName="name"`: el campo vive dentro de `myForm`.
+- `[formControlName]="i"`: los juegos de la lista, donde el «nombre» es la
+  posición.
+- `[formControl]="newFavorite"`: el cuadro de «agregar», que está fuera de
+  `myForm` a propósito.
+
+Regla corta: si el control está dentro de un grupo o array, `formControlName`;
+si está suelto, `[formControl]`.
+
 ### Evitar duplicados al agregar
 
 ```ts
@@ -1142,3 +1174,174 @@ vacío, su valor aparecería en `myForm.value` y no se podría guardar. Fuera de
 grupo, `myForm` solo contiene lo que de verdad se guarda.
 
 <!-- /study-guide:section:reactive-forms-rf7-form-array -->
+
+<!-- study-guide:section:reactive-forms-rf8-radios-switches -->
+
+## Módulo RF8: Radios, switches y casillas
+
+### El problema que resuelve
+
+Hasta ahora todos los campos eran cuadros de texto o números. Un formulario
+real también tiene opciones para elegir: un género (una opción entre varias),
+un interruptor de notificaciones (sí o no) y una casilla de «acepto los
+términos» (que debe estar marcada para poder guardar). La pantalla `switches`
+junta los tres.
+
+Lo bueno: se conectan igual que un cuadro de texto, con `formControlName`. Lo
+que cambia es el **tipo de valor** que guarda cada control.
+
+### El código del repositorio
+
+```ts
+myForm = this.fb.group({
+  gender: [this.formGender, Validators.required],
+  wantNotifications: [true],
+  termsAndConditions: [false, Validators.requiredTrue],
+})
+```
+
+| Campo | Tipo de input | Valor que guarda | Validador |
+| --- | --- | --- | --- |
+| `gender` | radio (dos opciones) | `'M'` o `'F'` | `required` |
+| `wantNotifications` | checkbox con estilo de switch | `true` o `false` | ninguno |
+| `termsAndConditions` | checkbox | `true` o `false` | `requiredTrue` |
+
+### Radios: varios inputs, un solo control
+
+```html
+<input type="radio" value="M" formControlName="gender" />
+<input type="radio" value="F" formControlName="gender" />
+```
+
+Los dos `<input>` apuntan al **mismo control** (`gender`). Cada uno aporta su
+`value`. Al marcar uno, el control guarda el `value` de ese input; al marcar el
+otro, cambia. Por eso solo puede estar elegida una opción a la vez.
+
+El valor inicial (`'M'`) viene de `formGender`, una propiedad de la clase con
+el tipo `Gender = 'M' | 'F'`. Con ese valor, el radio «Male» arranca marcado.
+
+### Switch y casilla: un booleano
+
+```html
+<input class="form-check-input" type="checkbox" formControlName="wantNotifications" />
+```
+
+Un `checkbox` guarda `true` si está marcado y `false` si no. El «switch» de
+Bootstrap es el mismo `checkbox` con otra clase (`form-switch` en el `div` que
+lo envuelve): cambia el dibujo, no el funcionamiento. Se escribe `[true]`
+como valor inicial para que arranque encendido.
+
+### `required` no sirve para una casilla: `requiredTrue`
+
+Con `Validators.required`, una casilla desmarcada **pasa** la validación,
+porque `false` es un valor (no está vacío). Para obligar a que el usuario la
+marque hace falta `Validators.requiredTrue`: solo acepta `true`.
+
+```ts
+termsAndConditions: [false, Validators.requiredTrue]
+```
+
+Si la casilla está sin marcar, el control queda inválido y el formulario no
+se puede guardar.
+
+### Mostrar el error de los términos
+
+```html
+@if (formUtils.hasFieldError(myForm, 'termsAndConditions')) {
+  <span class="form-text text-danger"> {{ texts.termsError }} </span>
+}
+```
+
+Es la misma `FormUtils.hasFieldError` del
+[Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils): responde «¿hay error
+**y** el usuario ya tocó el campo?». El mensaje no sale de `getFieldError`
+sino de un texto propio de esta pantalla («You must accept the terms of use»),
+porque el mensaje genérico («This field is required») no explica bien qué hay
+que hacer con una casilla.
+
+### Los textos en un solo objeto
+
+La pantalla tiene cinco textos (los dos géneros, la etiqueta de notificaciones,
+la de términos y el error). En vez de cinco propiedades sueltas en el
+componente, viven en un objeto en `form.constants.ts`:
+
+```ts
+export const SWITCHES_PAGE_TEXTS = {
+  termsError: 'You must accept the terms of use',
+  notifications: 'I want to receive notifications',
+  terms: 'Terms and conditions of use',
+  genderMale: 'Male',
+  genderFemale: 'Female',
+} as const
+```
+
+El componente solo expone un campo, `texts = SWITCHES_PAGE_TEXTS`, y la
+plantilla escribe `{{ texts.terms }}`. Con `as const` TypeScript trata cada
+texto como un valor fijo y avisa si escribes mal una clave.
+
+### Guardar
+
+```ts
+onSubmit() {
+  if (this.myForm.invalid) {
+    this.myForm.markAllAsTouched()
+    return
+  }
+}
+```
+
+Si el formulario es inválido, `markAllAsTouched()` hace visibles todos los
+errores (aquí, el de los términos). Si es válido, por ahora no hace nada: enviar
+los datos llega más adelante.
+
+### Errores comunes
+
+- **Usar `Validators.required` en una casilla de términos:** una casilla
+  desmarcada vale `false`, y `false` cuenta como valor, así que pasa. Usa
+  `requiredTrue`.
+- **Poner `formControlName` distinto en cada radio:** entonces son controles
+  separados y se pueden marcar los dos. Un grupo de radios comparte el mismo
+  `formControlName`.
+- **Olvidar el `value` de los radios:** sin él, el control no sabe qué guardar
+  al marcar uno.
+- **Esperar texto en un checkbox:** su valor es `true` o `false`, no el texto
+  de la etiqueta.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cómo se conecta un grupo de radios a un formulario reactivo?
+
+**Respuesta:**
+
+Todos los `<input type="radio">` del grupo llevan el **mismo**
+`formControlName`, y cada uno su propio `value`. El control guarda el `value`
+del radio que está marcado. Como comparten control, solo uno puede estar
+elegido a la vez.
+
+#### 2. ¿Qué diferencia hay entre `Validators.required` y `Validators.requiredTrue`?
+
+**Respuesta:**
+
+`required` falla cuando el valor está vacío (`null`, `''`, un array vacío).
+`false` no está vacío, así que pasa. `requiredTrue` falla salvo que el valor
+sea exactamente `true`. Por eso `requiredTrue` es el validador de las casillas
+que el usuario está obligado a marcar, como «acepto los términos».
+
+#### 3. ¿Qué valor guarda un checkbox en un formulario reactivo?
+
+**Respuesta:**
+
+Un booleano: `true` si está marcado y `false` si no. Un switch de Bootstrap es
+el mismo checkbox con otro aspecto, así que guarda lo mismo.
+
+#### 4. ¿Por qué agrupar los textos de una pantalla en un objeto?
+
+**Respuesta:**
+
+Porque el componente se queda con un solo campo en vez de uno por texto, la
+plantilla usa un nombre corto (`texts.terms`) y los textos quedan juntos en un
+archivo, lo que facilita cambiarlos o traducirlos sin tocar la lógica. Con
+`as const`, TypeScript conoce las claves exactas y detecta un nombre mal
+escrito.
+
+<!-- /study-guide:section:reactive-forms-rf8-radios-switches -->
