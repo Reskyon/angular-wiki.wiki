@@ -45,9 +45,12 @@ las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`),
   términos», con `Validators.requiredTrue`
   ([Módulo RF8](#módulo-rf8-radios-switches-y-casillas)).
 - **Validar entre campos.** Patrones con `Validators.pattern`, un validador
-  propio que compara dos campos, y por qué su error queda en el grupo y no en
-  el campo
+  propio que compara dos campos, otro para un solo campo, y por qué el error del
+  primero queda en el grupo y no en el campo
   ([Módulo RF9](#módulo-rf9-validación-entre-campos-y-patrones)).
+- **Esperar al servidor.** Un validador asíncrono, el estado `PENDING` y por
+  qué comprobar solo `invalid` antes de enviar es un riesgo
+  ([Módulo RF10](#módulo-rf10-validadores-asíncronos)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1381,8 +1384,19 @@ vean los dos.
 myForm = this.fb.group(
   {
     name: ['', [Validators.required, Validators.pattern(FormUtils.namePattern)]],
-    email: ['', [Validators.required, Validators.pattern(FormUtils.emailPattern)]],
-    username: ['', [Validators.required, Validators.pattern(FormUtils.alphanumericPattern)]],
+    email: [
+      '',
+      [Validators.required, Validators.pattern(FormUtils.emailPattern)],
+      [FormUtils.checkingServerResponse],
+    ],
+    username: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(FormUtils.alphanumericPattern),
+        FormUtils.checkForTakenValue,
+      ],
+    ],
     password: ['', [Validators.required, Validators.minLength(6)]],
     confirmPassword: ['', [Validators.required, Validators.minLength(6)]],
   },
@@ -1394,6 +1408,13 @@ myForm = this.fb.group(
 
 `fb.group` recibe **dos** argumentos: los campos y, opcionalmente, un objeto de
 opciones. En `validators` van los validadores del **grupo entero**.
+
+Dos cosas más que se ven en el código:
+
+- El tercer elemento del campo `email` es un validador asíncrono, que se explica
+  en el [Módulo RF10](#módulo-rf10-validadores-asíncronos).
+- El campo `username` lleva, junto a `required` y `pattern`, un validador propio
+  de un solo campo: `FormUtils.checkForTakenValue`. Se explica más abajo.
 
 ### Patrones: `Validators.pattern`
 
@@ -1449,7 +1470,7 @@ identifica el error después.
 
 ```ts
 static areFieldsEqual(field1: string, field2: string): ValidatorFn {
-  const controlError: ControlError = { passwordMismatch: true }
+  const controlError: ValidationErrors = { passwordMismatch: true }
 
   return (formGroup: AbstractControl) => {
     const control1 = formGroup.get(field1)?.value
@@ -1460,6 +1481,8 @@ static areFieldsEqual(field1: string, field2: string): ValidatorFn {
 }
 ```
 
+- `ValidationErrors` es el tipo que trae Angular para el objeto de error: un
+  objeto cuyas claves son los nombres de los errores.
 - Es una función que **devuelve** una función. `areFieldsEqual('password',
   'confirmPassword')` se ejecuta una vez, al construir el formulario, y entrega
   el validador de verdad, que ya sabe los dos nombres. Así sirve para cualquier
@@ -1470,6 +1493,52 @@ static areFieldsEqual(field1: string, field2: string): ValidatorFn {
   comparar y devuelve `null`.
 - Dos campos vacíos son iguales (`'' === ''`), así que al empezar no hay
   desigualdad; aparece cuando el usuario escribe algo distinto.
+
+### Un validador propio para un solo campo
+
+No todo validador propio compara dos campos. El nombre de usuario no puede ser
+uno que ya existe, y para eso basta con mirar **ese** campo:
+
+```ts
+static checkForTakenValue(control: AbstractControl): ValidationErrors | null {
+  const controlError: ValidationErrors = { usernameTaken: true }
+  const formValue = control.value
+  if (formValue === REJECTED_FIELD_VALUES.username) {
+    return controlError
+  }
+  return null
+}
+```
+
+```ts
+export const REJECTED_FIELD_VALUES = {
+  email: '...', // a fixed email that the fake server answers as taken
+  username: 'taken',
+}
+```
+
+Se compara con `areFieldsEqual`:
+
+| | `areFieldsEqual` | `checkForTakenValue` |
+| --- | --- | --- |
+| Dónde se pone | En el grupo (`validators` de `fb.group`) | En el campo, junto a `required` y `pattern` |
+| Qué recibe | El grupo entero | El control del campo |
+| Forma | Una función que **fabrica** el validador (recibe los nombres) | Es el validador: no necesita argumentos |
+| Cómo se pasa | `areFieldsEqual('password', 'confirmPassword')`, con paréntesis | `FormUtils.checkForTakenValue`, **sin** paréntesis |
+| Dónde queda el error | En `myForm.errors` | En `username.errors` |
+
+- Como no recibe argumentos, no hace falta que sea una función que devuelve otra:
+  la función misma es el validador, y se pasa sin ejecutarla. Angular la llama
+  cada vez que cambia el valor del campo.
+- Como el error queda en el propio campo, el `getFieldError(myForm, 'username')`
+  de siempre lo encuentra. No hay nada especial en la plantilla.
+- Es **síncrono**: contesta al instante porque el valor «ocupado» es un dato fijo
+  que ya tenemos (`REJECTED_FIELD_VALUES`). Si la lista de usuarios estuviera en
+  un servidor, tendría que ser asíncrono, como el del email
+  ([Módulo RF10](#módulo-rf10-validadores-asíncronos)).
+- Los validadores de un campo se ejecutan **todos**. Si fallan dos a la vez, el
+  campo tiene los dos errores en `errors`, y `getControlError` muestra el primero
+  que conoce.
 
 ### Dónde queda el error: en el grupo, no en el campo
 
@@ -1518,18 +1587,23 @@ switch (key as ControlValidationError) {
     return FormUtils.patternTypeError(patternRequired)
   case 'passwordMismatch':
     return FORM_PASSWORD_MISMATCH_ERROR
+  case 'usernameTaken':
+    return FORM_USERNAME_TAKEN_ERROR
   case 'custom':
     return customError ?? null
 }
 ```
 
-- `passwordMismatch` no es una clave de Angular: es la que devuelve nuestro
-  `areFieldsEqual`.
+- `passwordMismatch` y `usernameTaken` no son claves de Angular: son las que
+  devuelven nuestros `areFieldsEqual` y `checkForTakenValue`.
 - `custom` es la salida para un validador propio cuyo mensaje decide la página:
   `getFieldError(form, campo, 'mi mensaje')` lo recibe en `customError`. Si no
   se pasa, devuelve `null`.
 - Las claves nuevas también se agregan al tipo `ControlValidationError`. Si
   falta ahí, TypeScript no las reconoce en el `switch`.
+- Esta es la versión de esta etapa. Más adelante se suma `emailTaken`, el error
+  de un validador asíncrono
+  ([Módulo RF10](#módulo-rf10-validadores-asíncronos)).
 
 ### El panel de depuración
 
@@ -1537,8 +1611,9 @@ Debajo del formulario hay un panel con el estado en vivo: `valid`, `status`,
 `pending`, `value`, `errors` del grupo y `errors` de cada campo. Sirve para ver
 exactamente lo anterior: al escribir contraseñas distintas, «Form Errors»
 muestra `{ "passwordMismatch": true }` y los errores de `confirmPassword` siguen
-en `null`. `pending` es `true` mientras corre un validador asíncrono; aquí no
-hay ninguno, así que siempre es `false`.
+en `null`. `pending` es `true` mientras corre un validador asíncrono; el campo
+email tiene uno ([Módulo RF10](#módulo-rf10-validadores-asíncronos)), y
+entonces `pending` pasa a `true` durante unos segundos.
 
 ### Guardar
 
@@ -1624,4 +1699,223 @@ vacío: no tienen nada que comprobar. Si el campo es obligatorio, hace falta
 `required` además. Con las dos reglas, un campo vacío falla por `required` y
 uno lleno con mal formato falla por `pattern`.
 
+#### 6. ¿Cuándo un validador propio es una función simple y cuándo una que devuelve otra función?
+
+**Respuesta:**
+
+Si no necesita datos de fuera, la función simple basta: es el validador y se pasa
+tal cual, sin paréntesis (`checkForTakenValue`). Si necesita parámetros, como los
+nombres de los dos campos que compara, se escribe una función que los recibe y
+**devuelve** el validador ya configurado (`areFieldsEqual('password',
+'confirmPassword')`). En los dos casos, lo que Angular guarda es una función que
+recibe un control.
+
 <!-- /study-guide:section:reactive-forms-rf9-cross-field-validation -->
+
+<!-- study-guide:section:reactive-forms-rf10-async-validators -->
+
+## Módulo RF10: Validadores asíncronos
+
+### El problema que resuelve
+
+Hay preguntas que el navegador no puede contestar solo. «¿Este email ya está
+registrado?» solo lo sabe el servidor. Un validador normal contesta **al
+instante**: recibe el valor y devuelve el resultado. Para una pregunta que tarda
+hace falta un validador que conteste **después**: un validador asíncrono
+(*async validator*).
+
+En la pantalla de registro (`/auth/sign-up`), el campo email lo usa. No hay
+servidor en este proyecto, así que el validador **finge** que lo consulta: espera
+2 segundos y trata un email fijo (`REJECTED_FIELD_VALUES.email`) como ya ocupado.
+
+### El código del repositorio
+
+```ts
+function sleep() {
+  return new Promise((resolve) => setTimeout(resolve, 2000))
+}
+
+static async checkingServerResponse(control: AbstractControl): Promise<ValidationErrors | null> {
+  const controlError: ValidationErrors = { emailTaken: true }
+
+  // Simulate a server response delay
+  await sleep()
+
+  const formValue = control.value
+  // Check if the email already exists on the server
+  if (formValue === REJECTED_FIELD_VALUES.email) {
+    return controlError
+  }
+
+  return null
+}
+```
+
+- `sleep` devuelve una promesa (*Promise*, «un valor que llegará más tarde») que
+  se cumple a los 2 segundos. Representa la demora de un servidor de verdad.
+- `await sleep()` detiene la función hasta que pasan los 2 segundos.
+- Después devuelve lo mismo que un validador normal: un objeto de error
+  (`{ emailTaken: true }`) o `null` si todo está bien.
+- Como la función es `async`, **siempre** devuelve una promesa, aunque el
+  `return` parezca devolver un objeto. Eso es lo que Angular pide a un
+  validador asíncrono: una promesa o un *observable*.
+
+`ValidationErrors` es el tipo que trae Angular para ese objeto de error: un
+objeto cuyas claves son los nombres de los errores.
+
+### ¿Y el nombre de usuario?
+
+El campo `username` también tiene un validador propio de «ya existe», pero es
+**síncrono** ([Módulo RF9](#módulo-rf9-validación-entre-campos-y-patrones)). La
+diferencia es de dónde sale la respuesta: el usuario «ocupado» es un valor fijo
+que ya está en el código, así que se contesta al instante. El email se plantea
+como una consulta al servidor, por eso es asíncrono. En una aplicación real los
+dos serían asíncronos: ninguna lista de usuarios cabe en el navegador.
+
+### Dónde se registra
+
+```ts
+email: [
+  '',
+  [Validators.required, Validators.pattern(FormUtils.emailPattern)],
+  [FormUtils.checkingServerResponse],
+],
+```
+
+El campo es un array con **tres** elementos, cada uno con su papel:
+
+```text
+[ valor inicial, validadores normales, validadores asíncronos ]
+```
+
+Se pasa la función `FormUtils.checkingServerResponse` **sin paréntesis**: no la
+ejecutamos nosotros, la ejecuta Angular cuando toca. Si se escribiera con
+paréntesis, se llamaría una vez al construir el formulario y se le pasaría su
+resultado, una promesa, en vez de la función.
+
+### Qué pasa mientras espera: `PENDING`
+
+Un control tiene tres estados de validez, no dos:
+
+| Estado | Significa |
+| --- | --- |
+| `VALID` | Pasó todos los validadores |
+| `INVALID` | Algún validador falló |
+| `PENDING` | Un validador asíncrono todavía no contestó |
+
+Mientras espera, `control.pending` es `true` y `control.errors` sigue en `null`:
+todavía no se sabe nada malo. Cuando llega la respuesta, el control pasa a
+`VALID` o a `INVALID`. El formulario entero también está en `PENDING` mientras
+**uno** de sus campos lo esté.
+
+Por eso el panel de depuración de la página muestra «Form Status» y «Form
+Pending». Escribe un email correcto y verás `PENDING` durante 2 segundos.
+
+### Cuándo se ejecuta
+
+- **Solo si los validadores normales pasan.** Con el campo vacío o mal escrito,
+  falla `required` o `pattern` y el asíncrono ni se llama. No tiene sentido
+  preguntarle al servidor por un email que ni siquiera tiene forma de email.
+- **Cada vez que cambia el valor.** Si el usuario sigue escribiendo mientras
+  espera, Angular descarta la respuesta de la ejecución anterior: una respuesta
+  lenta y vieja nunca pisa a una más nueva.
+- Con un servidor de verdad, eso significa **una petición por tecla**. Para
+  preguntar solo cuando el usuario sale del campo, el control admite la opción
+  `updateOn: 'blur'`.
+
+### Mostrar el mensaje
+
+El error del validador asíncrono se lee igual que cualquier otro. Solo hay que
+enseñarle al `switch` de `getControlError` la clave nueva:
+
+```ts
+case 'emailTaken':
+  return FORM_EMAIL_TAKEN_ERROR
+```
+
+Y agregarla al tipo `ControlValidationError` en `form.interfaces.ts`, igual que
+en el [Módulo RF9](#módulo-rf9-validación-entre-campos-y-patrones). El texto
+(«Email already exists») vive en `form.constants.ts`. La plantilla no cambia: el
+mismo `hasFieldError` y `getFieldError` del campo email muestran el mensaje, y
+solo aparece cuando el campo fue tocado.
+
+### Qué pasa al guardar
+
+```ts
+onSubmit() {
+  if (this.myForm.invalid) {
+    this.myForm.markAllAsTouched()
+    return
+  }
+}
+```
+
+Ojo con un detalle: mientras el formulario está en `PENDING`, `invalid` es
+`false` **y** `valid` también. Ninguno de los dos dice «está bien». Si alguien
+pulsa «Create» durante esos 2 segundos, `invalid` es `false` y el código sigue
+adelante como si fuera válido. Hoy no importa, porque `onSubmit` todavía no envía
+nada; cuando envíe, hay que comprobar `valid` (o esperar a que termine), no solo
+`invalid`.
+
+### Errores comunes
+
+- **Escribir `[FormUtils.checkingServerResponse()]` con paréntesis:** se pasa
+  una promesa en vez de la función.
+- **Ponerlo en la segunda posición del array del campo:** ahí van los
+  validadores normales. El asíncrono va en la tercera.
+- **Devolver un objeto suelto, sin promesa ni observable:** Angular espera una
+  promesa o un observable de un validador asíncrono y falla si recibe otra cosa.
+  Un validador que responde al instante va en la segunda posición.
+- **Un observable que nunca termina:** debe completarse después de dar la
+  respuesta. Una petición HTTP ya lo hace sola.
+- **Comprobar solo `invalid` antes de enviar:** durante `PENDING` es `false`.
+- **Esperar que corra con el campo vacío:** no corre mientras falle un validador
+  normal.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cuándo usas un validador asíncrono y cuándo uno normal?
+
+**Respuesta:**
+
+Uno normal cuando la respuesta sale de lo que ya tienes en el navegador: el
+formato de un email, un largo mínimo, dos campos iguales. Uno asíncrono cuando
+hay que preguntar a algo externo y la respuesta tarda: si un email o un nombre
+de usuario ya existe. Devuelve una promesa o un observable en vez del resultado.
+
+#### 2. ¿Qué es el estado `PENDING`?
+
+**Respuesta:**
+
+Es el estado de un control (o de un formulario) mientras un validador asíncrono
+todavía no contestó. No es válido ni inválido: se sabe que falta una respuesta.
+El formulario está en `PENDING` si cualquiera de sus campos lo está. Sirve, por
+ejemplo, para mostrar un indicador de carga o para no dejar enviar.
+
+#### 3. ¿Por qué el validador asíncrono no se ejecuta si el campo está vacío?
+
+**Respuesta:**
+
+Porque Angular solo lo lanza cuando los validadores normales del campo pasan.
+Con el campo vacío falla `required`, y preguntar al servidor sería una petición
+inútil. Además evita mandar valores que ya se sabe que son inválidos.
+
+#### 4. ¿Qué pasa si el usuario escribe mientras la validación está esperando?
+
+**Respuesta:**
+
+Angular lanza el validador otra vez con el valor nuevo y descarta la respuesta de
+la ejecución anterior. Así una respuesta lenta de un valor viejo no pisa el
+resultado de uno más nuevo. Con un servidor real conviene limitar las peticiones,
+por ejemplo con `updateOn: 'blur'`, para no preguntar en cada tecla.
+
+#### 5. ¿Por qué comprobar `invalid` antes de enviar un formulario con validadores asíncronos es un riesgo?
+
+**Respuesta:**
+
+Porque durante `PENDING` el formulario no es inválido (`invalid` es `false`) ni
+válido (`valid` es `false`). Si se comprueba solo `invalid`, un envío durante la
+espera pasaría como si todo estuviera bien. Hay que comprobar `valid`, o esperar
+a que el estado deje de ser `PENDING`.
+
+<!-- /study-guide:section:reactive-forms-rf10-async-validators -->
