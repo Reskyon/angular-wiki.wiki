@@ -419,8 +419,9 @@ despliegue de esa app en el
 `04-country-app` repite el mismo patrón con `REST_COUNTRIES_API_KEY`. La única
 diferencia es que REST Countries pide la clave en un encabezado y no en la URL,
 así que Nginx la agrega con `proxy_set_header` ([Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)).
-`05-pipes-app` y `06-reactive-forms-app` no llaman a ninguna API, así que no
-tienen variables en Coolify.
+`06-reactive-forms-app` usa la misma API y el mismo `nginx.conf.template`, con
+su propia variable `REST_COUNTRIES_API_KEY` en Coolify. `05-pipes-app` no llama
+a ninguna API, así que no tiene variables.
 
 ### Del dominio al contenedor
 

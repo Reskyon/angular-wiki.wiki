@@ -34,7 +34,8 @@ que es pública y de sólo lectura. También está como sitio web en
     `06-reactive-forms-app/`, una aplicación para aprender formularios
     reactivos con Bootstrap: `FormGroup`, `FormBuilder`, validadores, estado
     del formulario, mensajes de error, listas dinámicas con `FormArray`, radios,
-    switches y casillas, patrones, validación entre campos y validadores asíncronos.
+    switches y casillas, patrones, validación entre campos, validadores asíncronos
+    y selectores anidados con datos de una API.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.

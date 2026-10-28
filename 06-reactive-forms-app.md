@@ -17,8 +17,8 @@ carpeta (`http://localhost:4200/reactive/basic`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`),
-**Switches** (`/reactive/switches`) y **Registro** (`/auth/sign-up`); la página
-`country` existe en las rutas pero todavía es un esqueleto.
+**Switches** (`/reactive/switches`), **Registro** (`/auth/sign-up`) y
+**Country** (`/country`, los selectores anidados).
 
 **Qué vas a aprender:**
 
@@ -51,6 +51,10 @@ las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`),
 - **Esperar al servidor.** Un validador asíncrono, el estado `PENDING` y por
   qué comprobar solo `invalid` antes de enviar es un riesgo
   ([Módulo RF10](#módulo-rf10-validadores-asíncronos)).
+- **Listas que dependen de otras.** Tres desplegables encadenados con datos de
+  una API: `valueChanges`, `switchMap`, un traductor (*mapper*) para la
+  respuesta y varias peticiones juntas con `combineLatest`
+  ([Módulo RF11](#módulo-rf11-selectores-anidados-con-datos-del-servidor)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1919,3 +1923,364 @@ espera pasaría como si todo estuviera bien. Hay que comprobar `valid`, o espera
 a que el estado deje de ser `PENDING`.
 
 <!-- /study-guide:section:reactive-forms-rf10-async-validators -->
+
+<!-- study-guide:section:reactive-forms-rf11-nested-selectors -->
+
+## Módulo RF11: Selectores anidados con datos del servidor
+
+### El problema que resuelve
+
+Tienes tres listas desplegables que dependen una de otra: eliges un continente,
+y el segundo desplegable muestra solo los países de ese continente; eliges un
+país, y el tercero muestra los países con los que limita. Se llaman selectores
+anidados (*nested selectors*). Las listas no están escritas en el código: salen
+de una API, así que cada elección dispara una petición.
+
+La pantalla está en `/country` (el componente `CountryPageComponent` y el
+servicio `CountryService`). La API es REST Countries.
+
+### Las piezas
+
+```text
+region   --valueChanges-->  GET /region/{region}        -->  coutriesByRegion   (opciones de «country»)
+country  --valueChanges-->  GET /codes.alpha_3/{code}   -->  códigos de frontera
+                            + un GET por cada código     -->  borders            (opciones de «border»)
+```
+
+- **El formulario** guarda solo lo que el usuario eligió: un texto por
+  desplegable.
+- **Las listas** (`regions`, `coutriesByRegion`, `borders`) son señales
+  (*signals*). La plantilla las recorre con `@for` y se redibuja sola cuando
+  una cambia. Son datos, no estado del formulario, por eso no viven dentro de
+  `myForm`.
+- **El servicio** es el único que conoce las URL y la forma de la respuesta.
+- **`valueChanges`** avisa cuando el usuario elige algo. Es lo que une el
+  formulario con el servicio.
+
+### El formulario y las listas
+
+```ts
+regions = signal<Region[]>(this.countryService.regions)
+coutriesByRegion = signal<Country[]>([])
+borders = signal<Country[]>([])
+
+myForm = this.fb.group({
+  region: ['', Validators.required],
+  country: ['', Validators.required],
+  border: [''],
+})
+```
+
+`region` y `country` son obligatorios. `border` no, porque hay países sin
+fronteras (una isla). `Region` es un tipo de unión
+(`'Africa' | 'Americas' | ...`): TypeScript solo acepta esos seis nombres, así
+que un error de escritura se ve al escribir y no como una respuesta vacía de
+la API.
+
+### El servicio: pedir y traducir
+
+```ts
+getCountriesByRegion(region: Region): Observable<Country[]> {
+  if (!region) {
+    return of([] as Country[])
+  }
+  const url = `${this.apiUrl}/region/${region}`
+  return this.http
+    .get<RESTCountryResponse>(url)
+    .pipe(map((response) => response.data.objects.map((item) => CountryUtils.countryMapper(item))))
+}
+```
+
+Tres ideas:
+
+- **`http.get` todavía no pide nada.** Devuelve un *Observable* («algo a lo que
+  te puedes suscribir para recibir un valor más tarde») y la petición sale
+  cuando alguien se suscribe. El servicio solo la prepara; la página la lanza.
+- **El `<T>` no comprueba nada.** `get<RESTCountryResponse>` le dice a
+  TypeScript cómo es la respuesta, pero en ejecución no se verifica. Si la API
+  cambia su forma, el error aparece más tarde y lejos de aquí.
+- **La API no devuelve una lista.** Devuelve `{ data: { objects: [...] } }`, y
+  cada país usa sus propios nombres de campo (`names.common`,
+  `codes.alpha_3`). Si se escribiera `http.get<Country[]>()`, TypeScript lo
+  daría por bueno y el `@for` de la plantilla recibiría un objeto y fallaría
+  (un `@for` no puede recorrer un objeto). Por eso hay un traductor
+  (*mapper*):
+
+```ts
+export class CountryUtils {
+  static countryMapper(item: RESTCountryItem): Country {
+    return {
+      name: {
+        common: item.names.common,
+        official: item.names.official,
+        nativeName: item.names.native,
+      },
+      cca3: item.codes.alpha_3,
+      borders: item.borders ?? [],
+    }
+  }
+}
+```
+
+Convierte la forma de la API (`RESTCountryItem`) en la que usa la app
+(`Country`). Si la API cambia un nombre, es el único archivo que se toca. El
+`?? []` cubre los países sin fronteras: el campo puede venir ausente, y así el
+resto del código siempre puede recorrer una lista. Es la misma idea del
+[Módulo C11](04-country-app#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error).
+
+La plantilla usa `country.name.common` (el nombre ya traducido) y envía
+`country.cca3` como valor: el código de tres letras (`CAN`, `USA`) es lo que
+después le pedimos a la API.
+
+### La clave no viaja al navegador
+
+El servicio llama a una URL relativa, `/api/countries/...`. Quien la reenvía a
+la API real y le agrega la clave es un proxy del servidor de desarrollo
+(`proxy.conf.mjs`), así la clave nunca llega al navegador. Para que `ng serve`
+lo use, tiene que estar registrado en `angular.json`, en
+`serve.options.proxyConfig`. Sin ese registro el servicio funciona, pero la
+petición no llega a la API.
+
+Eso solo ocurre con `ng serve`. En producción lo hace Nginx
+([Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)
+y [Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
+
+Además, `HttpClient` hay que ofrecerlo con `provideHttpClient()` en
+`app.config.ts`; sin ese proveedor, `inject(HttpClient)` falla.
+
+### Reaccionar al elegir: `valueChanges`
+
+```ts
+onFormChanged = effect((onCleanup) => {
+  const regionSubscription = this.onRegionChanged()
+  const countrySubscription = this.onCountryChanged()
+
+  onCleanup(() => {
+    regionSubscription.unsubscribe()
+    countrySubscription.unsubscribe()
+  })
+})
+```
+
+Cada control tiene `valueChanges`, un Observable que emite cada vez que cambia
+su valor. Suscribirse a él es la manera de reaccionar a lo que el usuario
+elige. El `effect` aporta `onCleanup`, que se ejecuta cuando el componente se
+destruye: ahí cancelamos las suscripciones para que no sigan vivas después de
+salir de la página. Este `effect` no lee ninguna señal, así que se ejecuta una
+sola vez.
+
+### Cuando cambia el continente
+
+```ts
+onRegionChanged(): Subscription {
+  return this.myForm
+    .get('region')!
+    .valueChanges.pipe(
+      tap(() => this.myForm.get('country')!.reset()),
+      tap(() => this.myForm.get('border')!.reset()),
+      tap(() => {
+        this.borders.set([])
+        this.coutriesByRegion.set([])
+      }),
+      switchMap((region) => {
+        if (!region) {
+          return []
+        }
+        return this.countryService.getCountriesByRegion(region as Region)
+      }),
+    )
+    .subscribe((countries) => {
+      this.coutriesByRegion.set(countries)
+    })
+}
+```
+
+Dos pasos: **limpiar** y **pedir**.
+
+1. **Limpiar.** Las elecciones anteriores ya no tienen sentido: se reinician los
+   dos desplegables de abajo y se vacían sus listas. `tap` ejecuta una acción
+   de paso y deja el valor intacto.
+2. **Pedir.** `switchMap` cambia la petición anterior por la nueva. Si el
+   usuario cambia de continente antes de que llegue la primera respuesta, la
+   petición vieja se **cancela** y su respuesta nunca se usa. Con `mergeMap`,
+   una respuesta lenta y vieja podría llegar la última y pisar la lista
+   nueva.
+
+Devolver `[]` dentro de `switchMap` (una lista vacía es una fuente válida) no
+emite nada y termina, así que `subscribe` no se ejecuta cuando el usuario
+vuelve a «-- Select a continent --».
+
+### La cascada baja sola
+
+`reset()` también hace emitir a `valueChanges` (con `null`). Cuando
+`onRegionChanged` reinicia `country`, ese cambio llega a `onCountryChanged`,
+que limpia `border` y `borders`. No hay que avisar a mano de abajo en cadena:
+cada selector reacciona al anterior.
+
+### Cuando cambia el país: dos pasos
+
+```ts
+onCountryChanged(): Subscription {
+  return this.myForm
+    .get('country')!
+    .valueChanges.pipe(
+      tap(() => this.myForm.get('border')!.reset()),
+      tap(() => this.borders.set([])),
+      filter((value) => !!value),
+      switchMap((countryCode) => {
+        if (!countryCode) {
+          return []
+        }
+        return this.countryService.getCountryByCode(countryCode as string)
+      }),
+      switchMap((country) => this.countryService.getCountryNamesByCodes(country.borders || [])),
+    )
+    .subscribe((borders) => {
+      this.borders.set(borders || [])
+    })
+}
+```
+
+La API da las fronteras como **códigos** (`['USA']`), pero el desplegable
+necesita **nombres**. Por eso hacen falta dos pasos encadenados:
+
+1. Pedir el país elegido para leer sus fronteras (primer `switchMap`).
+2. Pedir cada código para conseguir su nombre (segundo `switchMap`, que recibe
+   lo que respondió el primero).
+
+`filter` corta la cadena cuando el valor está vacío (`null` tras un `reset`):
+no hay nada que pedir.
+
+### Muchas peticiones, una respuesta
+
+```ts
+getCountryNamesByCodes(countryCodes: string[]): Observable<Country[] | null> {
+  if (!countryCodes || countryCodes.length === 0) {
+    return of([] as Country[])
+  }
+
+  const countriesRequest: Observable<Country>[] = []
+
+  countryCodes.forEach((code) => {
+    const req = this.getCountryByCode(code)
+    countriesRequest.push(req)
+  })
+  return combineLatest(countriesRequest)
+}
+```
+
+Hace **una petición por cada código** de frontera. `combineLatest` espera a que
+todas hayan respondido al menos una vez y entonces emite **un** arreglo con los
+resultados, en el mismo orden. Cada petición HTTP responde una vez y termina,
+así que aquí `combineLatest` se comporta como «espera a todas»; `forkJoin`
+daría el mismo resultado.
+
+El `if` del principio no es opcional: `combineLatest([])` termina sin emitir
+nada, y la página nunca recibiría respuesta para un país sin fronteras.
+
+Una consecuencia práctica: un país con diez fronteras lanza diez peticiones.
+Con una API que acepte varios códigos en una sola petición, sería una.
+
+### La plantilla
+
+```html
+<select formControlName="country" class="form-control">
+  <option value="">-- Select a country --</option>
+  @for (country of coutriesByRegion(); track country) {
+    <option [value]="country.cca3">
+      {{ country.name.common }}
+    </option>
+  }
+</select>
+```
+
+- La primera opción tiene valor vacío: es el estado «nada elegido» y coincide
+  con el `''` con el que empieza el control.
+- En el desplegable de fronteras, cuando la lista está vacía (sin país elegido,
+  o un país sin fronteras), una opción desactivada dice «No borders
+  available». Así el desplegable no queda vacío sin explicación.
+
+### Errores comunes
+
+- **Tipar `http.get<Country[]>()` y esperar un arreglo:** el tipo no convierte
+  nada. Si la respuesta viene envuelta, hay que sacarla y traducirla.
+- **No registrar el proxy en `angular.json`:** la petición a `/api/countries`
+  no llega a la API aunque el código esté bien.
+- **Olvidar `provideHttpClient()`:** `HttpClient` no se puede inyectar.
+- **Suscribirse y no cancelar:** la suscripción sigue viva después de salir de
+  la página. Aquí se cancela en `onCleanup`.
+- **Usar `mergeMap` en lugar de `switchMap`:** una respuesta vieja puede pisar a
+  una nueva.
+- **No limpiar los desplegables de abajo al cambiar el de arriba:** queda
+  elegido un país que no pertenece al continente nuevo.
+- **`combineLatest` con una lista vacía:** no emite nada y la pantalla se queda
+  esperando.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué `http.get` no hace la petición cuando lo llamas?
+
+**Respuesta:**
+
+Porque devuelve un Observable «frío» (*cold*): describe la petición, pero esta
+sale solo cuando alguien se suscribe, y sale una vez por cada suscripción. Por
+eso el servicio puede devolver el Observable sin saber quién lo va a usar, y la
+página decide cuándo lanzarlo (con `subscribe`, con el pipe `async` o dentro de
+un `rxResource`).
+
+#### 2. ¿Qué hace el `<T>` en `http.get<T>()`? ¿Valida la respuesta?
+
+**Respuesta:**
+
+No valida nada. Solo le dice a TypeScript cómo creemos que es la respuesta; en
+ejecución llega lo que mande el servidor. Si la forma real no coincide, el error
+aparece más tarde (por ejemplo, un `@for` que recibe un objeto). Por eso, cuando
+la API tiene su propia forma, conviene un traductor (*mapper*) que construya el
+tipo de la app a partir de lo que llegó.
+
+#### 3. ¿Por qué `switchMap` y no `mergeMap` al pedir los países de una región?
+
+**Respuesta:**
+
+Porque solo importa la última elección del usuario. `switchMap` cancela la
+petición anterior cuando llega un valor nuevo, así que una respuesta lenta y
+vieja nunca se usa. `mergeMap` dejaría correr todas las peticiones a la vez, y la
+que responda última gana, aunque sea la de una elección antigua.
+
+#### 4. ¿Cómo se actualiza un desplegable cuando cambia el de arriba?
+
+**Respuesta:**
+
+Se escucha `valueChanges` del control de arriba. Al cambiar, se reinician los
+controles de abajo y sus listas, y se pide al servidor la lista nueva. Como
+`reset()` también hace emitir a `valueChanges`, el cambio baja en cadena: al
+reiniciar `country`, se limpian también las fronteras.
+
+#### 5. ¿Por qué la lista de fronteras necesita dos pasos y varias peticiones?
+
+**Respuesta:**
+
+Porque la API devuelve las fronteras como códigos, no como nombres. Primero se
+pide el país elegido para leer sus códigos, y luego se pide cada código para
+obtener su nombre. `combineLatest` junta todas esas respuestas en un solo
+arreglo. Es una petición por frontera; una API que aceptara varios códigos a la
+vez la reduciría a una.
+
+#### 6. ¿Qué pasa si le pasas una lista vacía a `combineLatest`?
+
+**Respuesta:**
+
+Termina de inmediato sin emitir ningún valor. Si la página espera una respuesta
+para actualizar la pantalla, nunca la recibe. Por eso se comprueba antes si hay
+códigos y, si no, se devuelve `of([])`, que sí emite una lista vacía.
+
+#### 7. ¿Por qué se cancelan las suscripciones en `onCleanup`?
+
+**Respuesta:**
+
+Porque `valueChanges` no termina solo: mientras la suscripción esté viva sigue
+escuchando aunque el usuario ya haya salido de la página, y mantiene en memoria
+el componente que la creó. `onCleanup` se ejecuta al destruir el componente, y
+ahí se llama a `unsubscribe()`.
+
+<!-- /study-guide:section:reactive-forms-rf11-nested-selectors -->
