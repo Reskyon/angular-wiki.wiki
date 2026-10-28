@@ -16,9 +16,9 @@ el pipe `json` para mirar el estado del formulario
 carpeta (`http://localhost:4200/reactive/basic`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`)
-y **Switches** (`/reactive/switches`); las páginas `auth` y `country` existen
-en las rutas pero todavía son esqueletos.
+las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`),
+**Switches** (`/reactive/switches`) y **Registro** (`/auth/sign-up`); la página
+`country` existe en las rutas pero todavía es un esqueleto.
 
 **Qué vas a aprender:**
 
@@ -44,6 +44,10 @@ en las rutas pero todavía son esqueletos.
 - **Opciones para elegir.** Radios, switches y casillas de «acepto los
   términos», con `Validators.requiredTrue`
   ([Módulo RF8](#módulo-rf8-radios-switches-y-casillas)).
+- **Validar entre campos.** Patrones con `Validators.pattern`, un validador
+  propio que compara dos campos, y por qué su error queda en el grupo y no en
+  el campo
+  ([Módulo RF9](#módulo-rf9-validación-entre-campos-y-patrones)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -667,8 +671,14 @@ Y la plantilla queda igual para los tres campos:
   `ControlValidationError`.
 
 Los métodos reciben el nombre del campo como `string` (no como `'name' |
-'price' | …`) porque `myForm` está anotado como `FormGroup`
-([Módulo RF3](#módulo-rf3-formbuilder-y-validadores)).
+'price' | …`) porque el parámetro es un `FormGroup` sin tipos de campos
+([Módulo RF3](#módulo-rf3-formbuilder-y-validadores)). Un nombre mal escrito
+no lo detecta TypeScript: el método solo responde `false`.
+
+Esta es la versión de esta etapa: conoce tres errores. Más adelante la clase
+aprende `email`, `pattern` y un error propio, y `getFieldError` recibe un
+tercer parámetro opcional
+([Módulo RF9](#módulo-rf9-validación-entre-campos-y-patrones)).
 
 ### Un campo suelto y un elemento de un array son lo mismo
 
@@ -823,8 +833,8 @@ El botón **Guardar** de `basic` llama a `formUtils.onSave(myForm)` con
 `(ngSubmit)`: si el formulario es inválido marca todos los campos como tocados
 (para que salgan los errores) y, si es válido, lo vacía con `reset()`. Los
 datos todavía no se envían a ningún sitio. Ese paso llega más adelante. Las
-páginas `dynamic` y `switches` tampoco envían nada todavía: solo muestran lo que
-está mal.
+páginas `dynamic`, `switches` y el registro tampoco envían nada todavía: solo
+muestran lo que está mal.
 
 ### Errores comunes
 
@@ -1345,3 +1355,273 @@ archivo, lo que facilita cambiarlos o traducirlos sin tocar la lógica. Con
 escrito.
 
 <!-- /study-guide:section:reactive-forms-rf8-radios-switches -->
+
+<!-- study-guide:section:reactive-forms-rf9-cross-field-validation -->
+
+## Módulo RF9: Validación entre campos y patrones
+
+### El problema que resuelve
+
+La pantalla de registro (`/auth/sign-up`) pide nombre, email, usuario,
+contraseña y confirmación de contraseña. Hay dos tipos de regla:
+
+- Reglas de **un campo**: el email tiene que parecer un email, el nombre tiene
+  que ser nombre y apellido, la contraseña tiene que tener al menos 6
+  caracteres.
+- Una regla de **dos campos**: la contraseña y su confirmación tienen que ser
+  iguales.
+
+Los validadores de un campo solo ven el valor de ese campo, así que no sirven
+para la segunda regla. Hace falta un validador que viva más arriba, donde se
+vean los dos.
+
+### El código del repositorio
+
+```ts
+myForm = this.fb.group(
+  {
+    name: ['', [Validators.required, Validators.pattern(FormUtils.namePattern)]],
+    email: ['', [Validators.required, Validators.pattern(FormUtils.emailPattern)]],
+    username: ['', [Validators.required, Validators.pattern(FormUtils.alphanumericPattern)]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
+    confirmPassword: ['', [Validators.required, Validators.minLength(6)]],
+  },
+  {
+    validators: [FormUtils.areFieldsEqual('password', 'confirmPassword')],
+  },
+)
+```
+
+`fb.group` recibe **dos** argumentos: los campos y, opcionalmente, un objeto de
+opciones. En `validators` van los validadores del **grupo entero**.
+
+### Patrones: `Validators.pattern`
+
+Un patrón (*pattern*) es una expresión regular: una descripción de cómo tiene
+que verse un texto. Los del proyecto viven juntos en `form.constants.ts`:
+
+```ts
+export const PATTERNS = {
+  name: '^([a-zA-Z]+) ([a-zA-Z]+)$',
+  email: '^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,4}$',
+  alphanumeric: '^[a-zA-Z0-9]+$',
+} as const
+```
+
+- `^` es «el texto empieza aquí» y `$` es «el texto termina aquí». Sin ellos,
+  bastaría con que **un pedazo** del texto coincida.
+- `name` exige dos palabras con letras. `alphanumeric` (el usuario) solo
+  acepta letras y números, sin espacios.
+- Las letras con tilde o la «ñ» no se aceptan, a propósito: así los patrones
+  se mantienen simples. Un nombre como «José Núñez» se rechaza.
+- `Validators.pattern` también acepta el texto directamente, como en el código
+  de arriba.
+
+Cuando un patrón falla, el error trae el texto de la expresión que falló:
+
+```json
+{ "pattern": { "requiredPattern": "^([a-zA-Z]+) ([a-zA-Z]+)$", "actualValue": "Ana" } }
+```
+
+Ese `requiredPattern` es lo que permite saber **cuál** patrón falló:
+
+```ts
+static patternTypeError(pattern: string): string {
+  switch (pattern) {
+    case PATTERNS.email:
+      return FORM_EMAIL_ERROR
+    case PATTERNS.name:
+      return FORM_FULLNAME_NAME_ERROR
+    default:
+      return FORM_PATTERN_ERROR
+  }
+}
+```
+
+Compara el texto del patrón que falló con los de `PATTERNS` y devuelve el
+mensaje que corresponde. Si es otro, devuelve uno genérico («Invalid format»).
+
+### Un validador propio que compara dos campos
+
+Un validador es una función que recibe un control y devuelve `null` (todo bien)
+o un objeto que describe el error. El **nombre de la clave** es lo que
+identifica el error después.
+
+```ts
+static areFieldsEqual(field1: string, field2: string): ValidatorFn {
+  const controlError: ControlError = { passwordMismatch: true }
+
+  return (formGroup: AbstractControl) => {
+    const control1 = formGroup.get(field1)?.value
+    const control2 = formGroup.get(field2)?.value
+    if (control1 === undefined || control2 === undefined) return null
+    return control1 === control2 ? null : controlError
+  }
+}
+```
+
+- Es una función que **devuelve** una función. `areFieldsEqual('password',
+  'confirmPassword')` se ejecuta una vez, al construir el formulario, y entrega
+  el validador de verdad, que ya sabe los dos nombres. Así sirve para cualquier
+  par de campos.
+- Angular ejecuta esa función interna cada vez que cambia **cualquier** valor
+  del grupo.
+- Si un nombre no existe en el grupo, el valor es `undefined`: no se puede
+  comparar y devuelve `null`.
+- Dos campos vacíos son iguales (`'' === ''`), así que al empezar no hay
+  desigualdad; aparece cuando el usuario escribe algo distinto.
+
+### Dónde queda el error: en el grupo, no en el campo
+
+Este es el punto que más confunde. Como el validador está en el **grupo**,
+Angular guarda su error en `myForm.errors`:
+
+```text
+myForm.errors                      -> { passwordMismatch: true }
+myForm.controls['confirmPassword'].errors   -> null (o sus propios errores)
+```
+
+Por eso la plantilla no puede preguntar por `confirmPassword` para este error.
+Pregunta por el grupo:
+
+```html
+@if (formUtils.hasControlError(myForm)) {
+  <span class="form-text text-danger">{{ formUtils.getControlError(myForm) }}</span>
+}
+```
+
+Funciona porque `myForm` también es un `AbstractControl`
+([Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils)): tiene `errors` y
+`touched`, igual que un campo. Un grupo cuenta como **tocado** cuando se tocó
+cualquiera de sus campos.
+
+Angular trae `myForm.hasError('passwordMismatch')`, que también serviría.
+Usamos `hasControlError` y `getControlError` para que el mensaje salga del mismo
+sitio que los demás, con los textos en `form.constants.ts`.
+
+### Lo que aprendió `getControlError`
+
+En el [Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils) solo conocía
+tres errores. Ahora el `switch` conoce más:
+
+```ts
+switch (key as ControlValidationError) {
+  case 'required':
+    return FORM_REQUIRED_ERROR
+  case 'minlength':
+    return FORM_MIN_LENGTH_ERROR(errors['minlength'].requiredLength)
+  case 'min':
+    return FORM_MIN_VALUE_ERROR(errors['min'].min)
+  case 'email':
+    return FORM_EMAIL_ERROR
+  case 'pattern':
+    return FormUtils.patternTypeError(patternRequired)
+  case 'passwordMismatch':
+    return FORM_PASSWORD_MISMATCH_ERROR
+  case 'custom':
+    return customError ?? null
+}
+```
+
+- `passwordMismatch` no es una clave de Angular: es la que devuelve nuestro
+  `areFieldsEqual`.
+- `custom` es la salida para un validador propio cuyo mensaje decide la página:
+  `getFieldError(form, campo, 'mi mensaje')` lo recibe en `customError`. Si no
+  se pasa, devuelve `null`.
+- Las claves nuevas también se agregan al tipo `ControlValidationError`. Si
+  falta ahí, TypeScript no las reconoce en el `switch`.
+
+### El panel de depuración
+
+Debajo del formulario hay un panel con el estado en vivo: `valid`, `status`,
+`pending`, `value`, `errors` del grupo y `errors` de cada campo. Sirve para ver
+exactamente lo anterior: al escribir contraseñas distintas, «Form Errors»
+muestra `{ "passwordMismatch": true }` y los errores de `confirmPassword` siguen
+en `null`. `pending` es `true` mientras corre un validador asíncrono; aquí no
+hay ninguno, así que siempre es `false`.
+
+### Guardar
+
+```ts
+onSubmit() {
+  if (this.myForm.invalid) {
+    this.myForm.markAllAsTouched()
+    return
+  }
+}
+```
+
+Igual que en las otras páginas: si el formulario es inválido se muestran todos
+los errores. Si es válido, todavía no se envía nada.
+
+### Errores comunes
+
+- **Poner la comparación de dos campos en uno de ellos:** ese validador solo ve
+  su propio valor. Va en el grupo.
+- **Buscar el error de contraseñas distintas en `confirmPassword`:** vive en
+  `myForm.errors`. Se pregunta por el grupo.
+- **Escribir `case 'custom' || 'pattern':`.** El `||` devuelve el primer valor
+  verdadero, que es `'custom'`, así que el `case` solo reconoce `'custom'`. Para
+  varios valores se escriben dos `case` seguidos:
+
+  ```ts
+  case 'custom':
+  case 'pattern':
+    return customError ?? null
+  ```
+
+- **Un patrón sin `^` y `$`:** Angular los agrega al validar, pero entonces el
+  texto de `requiredPattern` ya no coincide con el de `PATTERNS` y
+  `patternTypeError` cae en el mensaje genérico.
+- **Usar `Validators.pattern` y no `required`:** un campo vacío **pasa** el
+  patrón (y también `minLength`). Por eso cada campo lleva `required` además.
+- **Agregar una clave nueva al `switch` y olvidar el tipo
+  `ControlValidationError`.**
+
+### Preguntas de entrevista
+
+#### 1. ¿Dónde pones un validador que compara dos campos y por qué?
+
+**Respuesta:**
+
+En el `FormGroup` que los contiene, con la opción `validators` de `fb.group`. Un
+validador puesto en un campo solo recibe ese control y no tiene forma cómoda de
+ver el otro; el del grupo recibe el grupo entero y lee los dos con `get()`.
+
+#### 2. ¿Dónde queda el error de un validador de grupo?
+
+**Respuesta:**
+
+En `group.errors`, no en los campos. Por eso la plantilla debe preguntar por el
+grupo (`myForm.hasError('passwordMismatch')` o, en este proyecto,
+`formUtils.hasControlError(myForm)`). Los campos individuales siguen con sus
+propios errores, que pueden ser `null`.
+
+#### 3. ¿Qué es un `ValidatorFn` y por qué `areFieldsEqual` devuelve una función?
+
+**Respuesta:**
+
+Un `ValidatorFn` es una función que recibe un control y devuelve `null` si es
+válido o un objeto con el error. `areFieldsEqual` es una función que **fabrica**
+validadores: recibe los nombres de los dos campos una vez y devuelve el
+validador que los usa. Así el mismo código sirve para contraseña, email o
+cualquier otro par.
+
+#### 4. ¿Cómo sabes qué patrón falló si `Validators.pattern` da siempre la clave `pattern`?
+
+**Respuesta:**
+
+El error trae `requiredPattern`, el texto de la expresión que falló. Se compara
+con los patrones conocidos (`PATTERNS`) y cada uno tiene su mensaje. Si no
+coincide con ninguno, se usa un mensaje genérico.
+
+#### 5. ¿Por qué `Validators.pattern` no reemplaza a `Validators.required`?
+
+**Respuesta:**
+
+Porque los validadores de patrón y de longitud mínima dan por válido un campo
+vacío: no tienen nada que comprobar. Si el campo es obligatorio, hace falta
+`required` además. Con las dos reglas, un campo vacío falla por `required` y
+uno lleno con mal formato falla por `pattern`.
+
+<!-- /study-guide:section:reactive-forms-rf9-cross-field-validation -->
