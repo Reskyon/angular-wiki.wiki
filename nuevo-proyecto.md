@@ -38,7 +38,11 @@ secciones del README y la fila y la sección del `AGENTS.md` de la raíz. Se
 puede repetir sin miedo: lo que ya está hecho lo deja igual. Quedan a mano el
 paso 5 (Coolify y Cloudflare, los imprime al final) y el 6.4 (la página de la
 wiki). Los prefijos de la API van sin la barra inicial (`api/<nombre>`): en Git
-Bash un argumento que empieza por `/` se convierte en una ruta de Windows.
+Bash un argumento que empieza por `/` se convierte en una ruta de Windows. Si la
+clave de la API llega cuando el proyecto ya está hecho, la skill `add-proxy-env`
+(`/add-proxy-env <carpeta>`, mismas opciones `--api-*`) agrega sólo el paso 3 y
+la parte del proxy del paso 4: `.env`, `proxy.conf.mjs`, la URL en los
+`environments`, `nginx.conf.template`, y actualiza el README y el `AGENTS.md`.
 
 ## Lista de control
 
