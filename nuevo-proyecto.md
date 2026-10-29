@@ -132,6 +132,28 @@ Si formateas al guardar en VS Code, la receta está en
 [Formato del código](formato-del-codigo#formatear-al-guardar-en-vs-code); es
 configuración local de cada computadora.
 
+**1.6. Sufijos de los archivos que genera el CLI.** Desde Angular 20,
+`ng generate component demo` crea `demo.ts` (sin `.component`). En este
+repositorio se conservan los nombres con sufijo, así que cada proyecto fija en
+`angular.json`, dentro de `projects.<nombre>.schematics`, junto al `style` del
+paso 2:
+
+```json
+"@schematics/angular:component": { "style": "scss", "type": "component" },
+"@schematics/angular:service": { "type": "service" },
+"@schematics/angular:directive": { "type": "directive" },
+"@schematics/angular:pipe": { "typeSeparator": "." },
+"@schematics/angular:guard": { "typeSeparator": "." },
+"@schematics/angular:interceptor": { "typeSeparator": "." },
+"@schematics/angular:resolver": { "typeSeparator": "." }
+```
+
+Con eso `ng g c demo` da `demo.component.ts` y la clase `DemoComponent`;
+`ng g s data` da `data.service.ts`; `ng g p upper` da `upper.pipe.ts`. `class`
+y `enum` aceptan un sufijo libre por comando (`ng g class user --type model` →
+`user.model.ts`) e `interface` no tiene opción: el sufijo se escribe en el
+nombre (`ng g i user.interface`). La skill `ng-setup` deja este bloque puesto.
+
 ## 2. Tailwind CSS y daisyUI
 
 Tailwind da las clases pequeñas (`text-3xl`, `flex`) y daisyUI agrega encima
@@ -203,14 +225,32 @@ plantilla: `class="btn btn-primary"` tiene que verse como un botón del tema.
 VS Code marca `@plugin` como regla CSS desconocida: es un aviso del editor, no
 del build.
 
-**2.7. Opcional: un cursor propio.** La flecha del sistema a veces casi no se
+**2.7. Opcional: cursores propios.** La flecha del sistema a veces casi no se
 ve sobre un tema de fondo claro, o simplemente quieres darle tu toque. CSS no
-puede cambiarle el color a esa flecha, pero sí reemplazarla por una imagen:
+puede cambiarle el color a esa flecha, pero sí reemplazarla por una imagen. El
+repositorio usa un juego de 12 SVG de 32×32 px, uno por tipo de cursor:
 
-1. Guarda un SVG pequeño (32×32 px es un buen tamaño) en `public/cursor.svg`.
-   Ponle un color explícito, como `fill="#ef4444"`. Con `currentColor` se ve
-   negro: dentro de un cursor la imagen no hereda el color del texto.
-2. Aplícalo en `src/styles.scss`:
+| Archivo en `public/`   | Cursor de respaldo | Cuándo sale                                  |
+| ---------------------- | ------------------ | -------------------------------------------- |
+| `cursor.svg`           | `auto`             | La flecha normal (todo el `body`)            |
+| `cursor-pointer.svg`   | `pointer`          | Enlaces y botones                            |
+| `cursor-text.svg`      | `text`             | Texto e inputs                               |
+| `cursor-not-allowed.svg` | `not-allowed`    | Elementos deshabilitados                     |
+| `cursor-wait.svg`      | `wait`             | Algo cargando (`aria-busy="true"`)           |
+| `cursor-grab.svg`      | `grab`             | Elementos arrastrables (`draggable="true"`)  |
+| `cursor-grabbing.svg`  | `grabbing`         | Mientras se arrastra (`:active`)             |
+| `cursor-move.svg`      | `move`             | Clase `.cursor-move`                         |
+| `cursor-cross.svg`     | `crosshair`        | Clase `.cursor-cross`                        |
+| `cursor-zoom.svg`      | `zoom-in`          | Clase `.cursor-zoom`                         |
+| `cursor-help.svg`      | `help`             | Clase `.cursor-help`                         |
+| `cursor-resize.svg`    | `nwse-resize`      | Clase `.cursor-resize`                       |
+
+1. Copia los 12 archivos a `public/`. Si dibujas los tuyos, ponles un color
+   explícito, como `fill="#ef4444"`: con `currentColor` se ven negros, porque
+   dentro de un cursor la imagen no hereda el color del texto. Y deja siempre
+   `width="32" height="32"` en la etiqueta `<svg>`: sin tamaño, algunos
+   navegadores ignoran la imagen.
+2. Aplícalos en `src/styles.scss`:
 
 ```scss
 body {
@@ -218,18 +258,78 @@ body {
     url('/cursor.svg') 4 2,
     auto;
 }
+
+a,
+button,
+[role='button'] {
+  cursor:
+    url('/cursor-pointer.svg') 13 2,
+    pointer;
+}
+
+p,
+h1,
+h2,
+h3,
+input,
+textarea {
+  cursor:
+    url('/cursor-text.svg') 16 16,
+    text;
+}
+
+:disabled,
+[aria-disabled='true'] {
+  cursor:
+    url('/cursor-not-allowed.svg') 16 16,
+    not-allowed;
+}
+
+[aria-busy='true'] {
+  cursor:
+    url('/cursor-wait.svg') 16 16,
+    wait;
+}
+
+[draggable='true'] {
+  cursor:
+    url('/cursor-grab.svg') 16 16,
+    grab;
+
+  &:active {
+    cursor:
+      url('/cursor-grabbing.svg') 16 16,
+      grabbing;
+  }
+}
+
+.cursor-move {
+  cursor:
+    url('/cursor-move.svg') 16 16,
+    move;
+}
+
+/* .cursor-cross, .cursor-zoom, .cursor-help y .cursor-resize siguen el mismo patrón */
 ```
 
-- `4 2` es el punto activo (*hotspot*): el lugar de la imagen que hace clic,
-  en píxeles desde su esquina superior izquierda. Muévelo a la punta de tu
-  figura; si el clic se siente desplazado, es lo primero que hay que ajustar.
-- `auto` es el cursor de respaldo si la imagen no carga.
-- Los enlaces y botones traen su propio cursor (la manita) y conservan el del
-  sistema. Para cambiarlos también:
-  `a, button { cursor: url('/cursor.svg') 4 2, pointer; }`.
+- Cada `url(...)` lleva dos números, el punto activo (*hotspot*): el lugar de
+  la imagen que hace clic, en píxeles desde su esquina superior izquierda. En
+  la flecha es la punta (`4 2`), en la manita la punta del dedo (`13 2`) y en
+  los demás el centro de la imagen (`16 16`). Si el clic se siente
+  desplazado, es lo primero que hay que ajustar.
+- El último valor (`auto`, `pointer`, `text`…) es el cursor de respaldo si la
+  imagen no carga.
 - Los navegadores limitan la imagen a 128×128 px; 32×32 es lo seguro.
+- En un proyecto con daisyUI no hace falta nada más: las clases de daisyUI
+  (`.btn`) viven en una capa de CSS (`@layer`) y los estilos de `styles.scss`,
+  que no tienen capa, les ganan. Bootstrap no usa capas y pone su propio
+  `cursor: pointer` en `.btn` y `button:not(:disabled)`; ahí hay que sumar esos
+  dos selectores a la regla de la manita (el ejemplo está en
+  `06-reactive-forms-app/`).
+- En un proyecto con `styles.css` (sin Sass) no se puede anidar `&:active`:
+  se escribe como una regla aparte, `[draggable='true']:active { ... }`.
 
-Un ejemplo real está en `05-pipes-app/` (`public/cursor.svg` y `styles.scss`).
+Un ejemplo real está en `05-pipes-app/` (`public/` y `styles.scss`).
 
 ## 3. La clave de la API: `.env` y un proxy
 
