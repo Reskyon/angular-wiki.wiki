@@ -15,6 +15,31 @@ de Angular no (`pipes-app`, en `angular.json` y `package.json`).
 En esta página, `<nombre>` es el nombre del proyecto sin número (`pipes-app`)
 y `<carpeta>` la carpeta con número (`05-pipes-app`).
 
+**Atajo: la skill `ng-setup`.** Toda la parte mecánica de esta receta la hace
+una skill compartida de Claude Code y Codex, `ng-setup` (`/ng-setup <carpeta>`;
+vive en `~/.codex/skills/ng-setup/`). Pregunta el kit de UI (Tailwind con
+daisyUI por defecto, Tailwind solo, Bootstrap o ninguno), el tema de daisyUI,
+si el proyecto llama a una API con clave y el subdominio, y después ejecuta su
+script:
+
+```bash
+py ~/.codex/skills/ng-setup/scripts/setup.py <carpeta> --ui daisyui --theme sunset --domain angular-<nombre>
+# con una API con clave, además:
+#   --api-name NOMBRE_API_KEY --api-target https://api.ejemplo.com #   --api-prefix api/<nombre> --api-path v1 --api-key-mode header   # o query
+```
+
+Cubre los pasos 1 a 4 y 6.1 a 6.3: borra el `.prettierrc` del proyecto, agrega
+los scripts de formato y lint, el kit de UI, `rootDir` y los alias `@shared/*` y
+`@environments/*` en los `tsconfig`, los `environments`, `.env` con su
+plantilla y el proxy, `Dockerfile` y Nginx, `.dockerignore`, `.env` en
+`.gitignore`, la carpeta `src/app/shared/` (`components`, `interfaces`,
+`services`, `utils`, `pages`, `constants`), el puntero `.claude/CLAUDE.md`, las
+secciones del README y la fila y la sección del `AGENTS.md` de la raíz. Se
+puede repetir sin miedo: lo que ya está hecho lo deja igual. Quedan a mano el
+paso 5 (Coolify y Cloudflare, los imprime al final) y el 6.4 (la página de la
+wiki). Los prefijos de la API van sin la barra inicial (`api/<nombre>`): en Git
+Bash un argumento que empieza por `/` se convierte en una ruta de Windows.
+
 ## Lista de control
 
 | Paso | Qué queda hecho                                                   | Se puede saltar si...                      |
@@ -35,8 +60,9 @@ pasos.
 
 **1.1. No crees un `.prettierrc` en el proyecto.** Ya existe uno en la raíz
 del repositorio y Prettier usa el más cercano sin mezclarlos: si el proyecto
-tuviera el suyo, reemplazaría al de la raíz por completo. Compruébalo desde la
-carpeta del proyecto:
+tuviera el suyo, reemplazaría al de la raíz por completo. `ng new` 22 crea uno
+(sin `semi: false`): bórralo, o deja que la skill `ng-setup` lo haga. Compruébalo
+desde la carpeta del proyecto:
 
 ```bash
 npx prettier --find-config-path src/app/app.ts
