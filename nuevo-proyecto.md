@@ -132,27 +132,34 @@ Si formateas al guardar en VS Code, la receta está en
 [Formato del código](formato-del-codigo#formatear-al-guardar-en-vs-code); es
 configuración local de cada computadora.
 
-**1.6. Sufijos de los archivos que genera el CLI.** Desde Angular 20,
+**1.6. Sufijos de los archivos generados.** Desde Angular 20,
 `ng generate component demo` crea `demo.ts` (sin `.component`). En este
-repositorio se conservan los nombres con sufijo, así que cada proyecto fija en
-`angular.json`, dentro de `projects.<nombre>.schematics`, junto al `style` del
-paso 2:
+repositorio se conservan los nombres con sufijo (`demo.component.ts`,
+`data.service.ts`, `upper.pipe.ts`), y los archivos se generan con la extensión
+de VS Code **Angular Schematics** (clic derecho sobre una carpeta → *Angular
+Schematics: Generate a file*). Esa extensión no usa el CLI ni lee
+`angular.json`: tiene su propia configuración, que se fija una vez por
+repositorio con `Ctrl+Shift+P` → *Angular Schematics: Configuration helper*
+(*Use legacy naming conventions*, *Enable SCSS*...). El resultado queda en
+`.vscode/settings.json` de la raíz, bajo
+`angular-schematics.schematicsDefaultOptions`:
 
 ```json
-"@schematics/angular:component": { "style": "scss", "type": "component" },
-"@schematics/angular:service": { "type": "service" },
-"@schematics/angular:directive": { "type": "directive" },
-"@schematics/angular:pipe": { "typeSeparator": "." },
-"@schematics/angular:guard": { "typeSeparator": "." },
-"@schematics/angular:interceptor": { "typeSeparator": "." },
-"@schematics/angular:resolver": { "typeSeparator": "." }
+"angular-schematics.schematicsDefaultOptions": {
+  "angular-*": { "externalTemplate": true, "style": "scss" },
+  "angular-component": { "suffix": "component", "fileNameSuffix": ".component" },
+  "angular-service": { "suffix": "service", "fileNameSuffix": ".service" },
+  "angular-directive": { "suffix": "directive", "fileNameSuffix": ".directive" },
+  "angular-pipe": { "fileNameSuffix": ".pipe" },
+  "angular-guard": { "fileNameSuffix": ".guard" },
+  "angular-interceptor": { "fileNameSuffix": ".interceptor" },
+  "angular-resolver": { "fileNameSuffix": ".resolver" }
+}
 ```
 
-Con eso `ng g c demo` da `demo.component.ts` y la clase `DemoComponent`;
-`ng g s data` da `data.service.ts`; `ng g p upper` da `upper.pipe.ts`. `class`
-y `enum` aceptan un sufijo libre por comando (`ng g class user --type model` →
-`user.model.ts`) e `interface` no tiene opción: el sufijo se escribe en el
-nombre (`ng g i user.interface`). La skill `ng-setup` deja este bloque puesto.
+`.vscode/` está ignorado en todo el repositorio, así que esta configuración es
+local de cada computadora: en una máquina nueva se repite el *configuration
+helper*. `ng generate` en la terminal no la ve y sigue creando `demo.ts`.
 
 ## 2. Tailwind CSS y daisyUI
 
