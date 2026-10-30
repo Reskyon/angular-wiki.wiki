@@ -5,8 +5,8 @@ componente: cuándo lo crea, cuándo lo revisa y cuándo lo destruye. Esos
 momentos se llaman **hooks del ciclo de vida** (*lifecycle hooks*): métodos que
 Angular llama por ti y donde puedes enganchar tu código. Es una aplicación
 Angular 22 creada con `ng new`, con Tailwind CSS y daisyUI, igual que la
-[Parte 5: Pipes App](05-pipes-app). Tiene tres páginas (`Home`, `About` y
-`Contact`) y un navbar para pasar de una a otra. La página de inicio muestra una
+[Parte 5: Pipes App](05-pipes-app). Tiene dos páginas (`Home` y
+`About`) y un navbar para pasar de una a otra. La página de inicio muestra una
 tabla con cada hook y su descripción, y además escribe en la consola del
 navegador una línea de color por cada uno cuando se ejecuta.
 
@@ -16,13 +16,21 @@ con la consola del navegador a la vista. Para correrlo en local usa `npm start`
 dentro de la carpeta (`http://localhost:4200/`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-el orden de los hooks, de los `effect` y de los callbacks de render.
+el orden de los hooks, de los `effect` y de los callbacks de render, cómo se
+entera un componente de que cambió un input y la diferencia entre una propiedad
+normal y una señal.
 
 **Qué vas a aprender:**
 
 - **El orden de los hooks.** Qué se ejecuta primero, qué se ejecuta una sola vez
   y qué se repite en cada revisión
   ([Módulo LH1](#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida)).
+- **Los inputs y `ngOnChanges`.** Qué recibe el hook, cuándo corre y qué valor
+  tenían el input antes y después
+  ([Módulo LH2](#módulo-lh2-ngonchanges-y-los-inputs)).
+- **Propiedad normal frente a señal.** Por qué sin `zone.js` un campo normal no
+  refresca la pantalla y una señal sí, y qué hooks se repiten
+  ([Módulo LH3](#módulo-lh3-propiedad-normal-y-señal)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -80,7 +88,8 @@ color va al final para poder omitirlo.
 
 [`home-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/07-lifecycle-hooks/src/app/home/pages/home-page/home-page.component.ts)
 implementa los hooks y cada uno llama a `ConsoleLogger.format` con su nombre y
-su texto (aquí se omiten los comentarios que lleva cada método):
+su texto (aquí se omiten los comentarios y los campos de los ejemplos de los
+módulos siguientes):
 
 ```ts
 export class HomePageComponent
@@ -159,7 +168,10 @@ cambia nada, no se repiten (la app no usa `zone.js`, así que Angular no revisa
 por su cuenta). `onCleanup` y `ngOnDestroy` aparecen al salir de la página, y
 `onCleanup` también antes de que el `effect` vuelva a ejecutarse.
 
-`ngOnChanges` no aparece. Lo explica la tabla de abajo.
+El `ngOnChanges` de `HomePageComponent` no aparece, porque la página no tiene
+inputs. Los `ngOnChanges` que sí salen en la consola son los del componente del
+título, que sí recibe inputs: se explican en el
+[Módulo LH2](#módulo-lh2-ngonchanges-y-los-inputs).
 
 | Hook                    | Cuándo se ejecuta                                          | Cuántas veces |
 | ----------------------- | ---------------------------------------------------------- | ------------- |
@@ -194,7 +206,9 @@ Tres ideas que conviene tener claras:
 2. **`ngOnChanges` necesita un input.** Se ejecuta cuando cambia una propiedad
    que el componente padre le pasa. `HomePageComponent` no tiene ningún
    `input()`, así que ese hook nunca se ejecuta aquí. Para verlo hay que darle
-   un input al componente y cambiar su valor desde el padre.
+   un input al componente y cambiar su valor desde el padre; el
+   [Módulo LH2](#módulo-lh2-ngonchanges-y-los-inputs) lo hace con el componente
+   del título.
 3. **Salir de la página destruye el componente.** Si vas a `About` y vuelves a
    `Home`, Angular crea una instancia nueva: el constructor y `ngOnInit` corren
    otra vez desde cero. Antes de destruirla corre `ngOnDestroy`, que sirve para
@@ -297,3 +311,292 @@ anterior dejó pendiente.
 Para ampliar: [ciclo de vida de un componente](https://angular.dev/guide/components/lifecycle).
 
 <!-- /study-guide:section:lifecycle-lh1-hook-order -->
+
+<!-- study-guide:section:lifecycle-lh2-on-changes -->
+
+## Módulo LH2: ngOnChanges y los inputs
+
+### El problema
+
+Un componente hijo recibe datos de su padre con un `input()`. Cuando el padre
+cambia ese dato, el hijo a veces necesita saber **qué cambió** y **cuál era el
+valor anterior**: para compararlos, para registrar el cambio o para reaccionar
+solo si de verdad es distinto. `ngOnChanges` es el hook que te lo cuenta.
+
+### El código del repositorio
+
+El hijo es el componente del título,
+[`title.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/07-lifecycle-hooks/src/app/shared/components/title/title.component.ts).
+Tiene tres inputs y escribe en la consola todo lo que recibe `ngOnChanges`:
+
+```ts
+export class TitleComponent {
+  title = input<string>()
+  subTitle = input<string>()
+  link = input<string>()
+
+  ngOnChanges(changes: SimpleChanges) {
+    console.log('ngOnChanges called with changes:', changes)
+    for (const inputName in changes) {
+      const inputValues = changes[inputName]
+      console.log(`Previous value for ${inputName} ==> changed:`, inputValues.previousValue)
+      console.log(`Current value for ${inputName} ==> changed:`, inputValues.currentValue)
+      console.log(`Is first change for ${inputName}? ==>`, inputValues.firstChange)
+    }
+  }
+}
+```
+
+(Aquí se omiten los comentarios y las líneas de separación de la consola.)
+
+El padre, `HomePageComponent`, tiene una señal con un contador y un `computed`
+que arma el texto del subtítulo. Un botón sube el contador:
+
+```ts
+onChangesCount = signal(0)
+onChangesSubTitle = computed(() => `Input changed ${this.onChangesCount()} times`)
+
+changeOnChangesInput() {
+  this.onChangesCount.update((count) => count + 1)
+}
+```
+
+En la plantilla, el subtítulo del bloque «OnChanges» es el input que cambia:
+
+```html
+<app-title title="OnChanges" [subTitle]="onChangesSubTitle()" link="{{ docs.ONCHANGES }}" />
+<button (click)="changeOnChangesInput()">Change the input</button>
+```
+
+### Qué se ve en la consola
+
+Al abrir la página, cada título (hay uno por bloque) escribe un
+`ngOnChanges` con **todos** sus inputs, porque todos son nuevos:
+
+```text
+Previous value for subTitle ==> changed: undefined
+Current value for subTitle ==> changed: Input changed 0 times
+Is first change for subTitle? ==> true
+```
+
+Al pulsar el botón, el título del bloque «OnChanges» escribe solo el input que
+cambió (`title` y `link` no aparecen porque siguen igual):
+
+```text
+Previous value for subTitle ==> changed: Input changed 0 times
+Current value for subTitle ==> changed: Input changed 1 times
+Is first change for subTitle? ==> false
+```
+
+Un clic más y el anterior pasa a ser «1 times» y el actual «2 times».
+
+### Cómo funciona por dentro
+
+Cada vez que Angular revisa la plantilla del padre, mira el valor que le pasa a
+cada input y lo compara con el que le pasó la vez anterior. Si es distinto,
+guarda el cambio en un objeto (`SimpleChanges`) y llama a `ngOnChanges` **antes**
+de revisar el hijo. Por eso:
+
+1. **`changes` solo trae lo que cambió.** Es un objeto con una entrada por input
+   cambiado; la clave es el nombre del input.
+2. **Cada entrada (`SimpleChange`) tiene tres datos:** `previousValue`,
+   `currentValue` y `firstChange`.
+3. **La primera vez corre antes de `ngOnInit`.** Ahí `previousValue` es
+   `undefined` y `firstChange` es `true`: es el valor con que Angular crea el
+   componente.
+4. **Compara por referencia.** Si el padre pasa un objeto y luego lo modifica
+   por dentro (sin crear uno nuevo), Angular ve el mismo objeto y no avisa.
+5. **Funciona también con `input()` de señales**, como aquí. Para reaccionar a
+   un input de señal, lo habitual hoy es leerlo en un `computed` o un `effect`;
+   `ngOnChanges` sigue siendo útil cuando necesitas el valor anterior.
+
+### Errores comunes
+
+- **Esperar `ngOnChanges` por un campo que cambia dentro del propio componente.**
+  Solo reacciona a inputs que el padre asigna.
+- **Mutar un objeto o un arreglo que se pasa como input.** La referencia no
+  cambia y el hook no se ejecuta; hay que pasar uno nuevo.
+- **Leer `previousValue` en la primera llamada.** Es `undefined`; revisa
+  `firstChange` antes de compararlo.
+- **Poner trabajo pesado dentro.** Corre cada vez que cambia un input.
+
+### Resumen
+
+- `ngOnChanges(changes: SimpleChanges)` corre antes de `ngOnInit` y cada vez que
+  el padre cambia un input.
+- `changes` trae solo los inputs que cambiaron, con `previousValue`,
+  `currentValue` y `firstChange`.
+- Compara por referencia y solo mira inputs, no campos internos.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué recibe `ngOnChanges` y qué contiene?
+
+**Respuesta:**
+
+Recibe un objeto `SimpleChanges` con una entrada por cada input que cambió en
+esa revisión. Cada entrada es un `SimpleChange` con el valor anterior
+(`previousValue`), el nuevo (`currentValue`) y si es la primera vez
+(`firstChange`).
+
+#### 2. ¿Cuándo se ejecuta por primera vez `ngOnChanges`?
+
+**Respuesta:**
+
+Justo antes de `ngOnInit`, cuando Angular asigna los valores iniciales de los
+inputs. En esa llamada `firstChange` es `true` y `previousValue` es `undefined`.
+Si el componente no tiene inputs, nunca se ejecuta.
+
+#### 3. ¿Por qué `ngOnChanges` no se dispara si modifico un objeto que paso como input?
+
+**Respuesta:**
+
+Porque Angular compara por referencia: si el objeto es el mismo, para él no hay
+cambio, aunque por dentro tenga otros valores. Para que el hook se ejecute hay
+que pasar un objeto nuevo (por ejemplo con el operador de propagación).
+
+#### 4. Si ya uso `input()` de señales, ¿sigo necesitando `ngOnChanges`?
+
+**Respuesta:**
+
+Normalmente no: se lee el input dentro de un `computed` (para derivar un valor)
+o de un `effect` (para un efecto secundario), y se actualizan solos. El hook
+sigue funcionando con inputs de señales, y es útil si necesitas comparar el
+valor anterior con el nuevo.
+
+Para ampliar: [`ngOnChanges` en la documentación](https://angular.dev/api/core/OnChanges#ngOnChanges).
+
+<!-- /study-guide:section:lifecycle-lh2-on-changes -->
+
+<!-- study-guide:section:lifecycle-lh3-property-and-signal -->
+
+## Módulo LH3: propiedad normal y señal
+
+### El problema
+
+En una app con `zone.js`, casi cualquier cosa que cambie un campo (un clic, un
+`setTimeout`, una petición) hace que Angular vuelva a revisar la pantalla. Esta
+app **no usa `zone.js`** (*zoneless*): Angular solo revisa cuando algo se lo
+pide. Entonces surge una duda concreta: si cambio un campo normal desde un
+`setTimeout`, ¿se ve el cambio? ¿Y si cambio una señal?
+
+### El código del repositorio
+
+En `HomePageComponent` hay dos propiedades con el mismo valor inicial: una
+normal y una señal. Dos botones las cambian, y un `setTimeout` del constructor
+las cambia a los dos segundos:
+
+```ts
+propertyValue = 'Homero Thompson'
+propertyValueChanged = 'Homero Simpson'
+
+tradProperty = this.propertyValue
+signalProperty = signal(this.propertyValue)
+
+constructor() {
+  setTimeout(() => {
+    ConsoleLogger.format('setTimeout', HOME_TEXTS.SET_TIMEOUT_EXAMPLE)
+    this.signalProperty.set(this.propertyValueChanged)
+    this.tradProperty = this.propertyValueChanged
+  }, 2000)
+}
+
+changeTradProperty() {
+  this.tradProperty =
+    this.tradProperty === this.propertyValue ? this.propertyValueChanged : this.propertyValue
+}
+changeSignalProperty() {
+  this.signalProperty.set(
+    this.signalProperty() === this.propertyValue ? this.propertyValueChanged : this.propertyValue,
+  )
+}
+```
+
+(Aquí se omite el resto del constructor y los comentarios.) La plantilla muestra
+las dos (`{{ tradProperty }}` y `{{ signalProperty() }}`), los botones, la lista
+de hooks que se repiten y, en un aviso, el texto de `HOME_TEXTS.SET_TIMEOUT_EXAMPLE`.
+
+### Qué se ve
+
+| Cambio                                         | ¿Se actualiza la pantalla?                                   |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| Botón «Change Traditional Property»            | Sí, porque el clic le pide a Angular una revisión            |
+| Botón «Change Signal Property»                 | Sí                                                           |
+| `setTimeout` que solo cambia la propiedad normal | No: la pantalla sigue con el valor anterior                |
+| `setTimeout` que cambia la señal y la normal   | Sí, y se ven **las dos** al valor nuevo                      |
+
+Cada cambio que sí se refleja vuelve a ejecutar `ngDoCheck`,
+`ngAfterContentChecked`, `ngAfterViewChecked` y `afterEveryRender`. No se
+ejecutan `ngOnInit`, `ngOnChanges`, `afterNextRender` ni el `effect` (que no
+lee esa señal).
+
+### Cómo funciona por dentro
+
+Piensa en el timbre de una casa. Con `zone.js`, cada cosa que ocurre (un
+`setTimeout`, una petición) toca el timbre sola. Sin `zone.js`, nadie lo toca,
+salvo que el cambio venga de un evento de la plantilla (un clic) o de una
+señal.
+
+1. **Un campo normal es invisible para Angular.** Cambia en memoria, pero nada
+   avisa. Con un clic funciona porque el evento ya pide una revisión.
+2. **`signal.set()` marca la vista como pendiente.** Angular sabe qué plantillas
+   leen esa señal y las refresca, venga el cambio de donde venga.
+3. **Al refrescar se redibuja toda la plantilla.** Por eso, cuando la señal
+   cambia, también se ve el valor nuevo de la propiedad normal: ya había
+   cambiado en memoria y solo esperaba a que la pantalla se redibujara. Si
+   quitas la línea del `signal.set()`, la pantalla sigue con el valor viejo.
+
+La comparación se queda corta en algo: la propiedad normal no «se actualiza
+sola» con la señal; solo aprovecha que la pantalla se redibuja. Si nada la
+redibuja, el cambio no se ve.
+
+### Errores comunes
+
+- **Cambiar un campo normal desde un `setTimeout`, una promesa o una
+  suscripción y esperar que se vea** en una app sin `zone.js`. Usa una señal.
+- **Creer que la propiedad normal «funciona» porque se ve bien en un ejemplo.**
+  Puede verse bien solo porque otra señal provocó el redibujado.
+- **Pensar que el `effect` corre en cada cambio.** Solo corre cuando cambia una
+  señal que él lee.
+
+### Resumen
+
+- Sin `zone.js`, Angular revisa la pantalla por un evento de la plantilla, por
+  una señal o por otra señal de aviso explícita; un `setTimeout` no basta.
+- `signal.set()` marca la vista y la refresca; el refresco redibuja toda la
+  plantilla.
+- Con cada cambio que se refleja se repiten `ngDoCheck`, `ngAfterContentChecked`,
+  `ngAfterViewChecked` y `afterEveryRender`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué cambiar un campo normal dentro de un `setTimeout` no actualiza la pantalla sin `zone.js`?
+
+**Respuesta:**
+
+Porque nada le avisa a Angular que algo cambió. Con `zone.js`, la librería
+intercepta el `setTimeout` y dispara una revisión al terminar; sin ella, Angular
+solo revisa cuando se lo piden un evento de la plantilla, una señal o una
+llamada explícita.
+
+#### 2. ¿Por qué, si en el mismo `setTimeout` cambio también una señal, se ve el valor nuevo de la propiedad normal?
+
+**Respuesta:**
+
+Porque `signal.set()` marca la vista como pendiente y la revisión siguiente
+redibuja toda la plantilla, no solo el pedazo que usa la señal. La propiedad
+normal ya tenía el valor nuevo en memoria; lo único que faltaba era que la
+pantalla se redibujara.
+
+#### 3. ¿Qué ventaja tiene una señal sobre una propiedad normal en una app sin `zone.js`?
+
+**Respuesta:**
+
+Angular sabe qué plantillas leen la señal, así que se refresca exactamente lo
+que depende de ella desde cualquier origen (un evento, un temporizador, una
+petición). Con una propiedad normal, el cambio solo se ve si algo más provoca la
+revisión.
+
+Para ampliar: [Angular sin `zone.js`](https://angular.dev/guide/zoneless).
+
+<!-- /study-guide:section:lifecycle-lh3-property-and-signal -->

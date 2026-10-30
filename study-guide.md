@@ -36,7 +36,7 @@ curso.
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región y búsqueda en la URL (C1 a C18) |
 | [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`), un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`), `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes, pipes con `enum`, ordenación de arrays, filtrado y reset (PP1 a PP13) |
 | [Parte 6: Reactive Forms App](06-reactive-forms-app)     | `06-reactive-forms-app/` | Bootstrap y su grid, un menú lateral con `routerLinkActive`, `FormGroup` y `FormControl`, `FormBuilder` y validadores, el estado del formulario (`valid`, `pristine`, `touched`), mensajes de error con la clase compartida `FormUtils`, los límites de este enfoque, listas dinámicas con `FormArray`, radios, switches y casillas, patrones y validadores propios (de un campo y de varios) validadores asíncronos y selectores anidados con datos de una API (RF1 a RF11) |
-| [Parte 7: Lifecycle Hooks](07-lifecycle-hooks)           | `07-lifecycle-hooks/`  | Los hooks del ciclo de vida de un componente (`ngOnInit`, `ngOnChanges`, `ngDoCheck`, `ngAfterContentInit`, `ngAfterViewInit` y sus versiones `Checked`, `ngOnDestroy`), más `effect` con `onCleanup` y `afterNextRender`/`afterEveryRender`, con una tabla y logs de color (LH1) |
+| [Parte 7: Lifecycle Hooks](07-lifecycle-hooks)           | `07-lifecycle-hooks/`  | Los hooks del ciclo de vida de un componente (`ngOnInit`, `ngOnChanges`, `ngDoCheck`, `ngAfterContentInit`, `ngAfterViewInit` y sus versiones `Checked`, `ngOnDestroy`), más `effect` con `onCleanup` y `afterNextRender`/`afterEveryRender`, con una tabla y logs de color (LH1), `ngOnChanges` con un input que cambia desde el padre (LH2) y la diferencia entre una propiedad normal y una señal sin `zone.js` (LH3) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
@@ -137,6 +137,8 @@ angular-ufh/
                                 Módulo RF11: selectores anidados con datos del servidor
 └── 07-lifecycle-hooks/         Parte 7: Lifecycle Hooks           → página 07-lifecycle-hooks
                                 Módulo LH1: el orden de los hooks del ciclo de vida
+                                Módulo LH2: ngOnChanges y los inputs
+                                Módulo LH3: propiedad normal y señal
 ```
 
 ## Ruta recomendada
@@ -252,6 +254,8 @@ angular-ufh/
 | Etapa | Tema                           | Resultado esperado                                |
 | ----- | ------------------------------ | ------------------------------------------------- |
 | LH1   | El orden de los hooks           | Explicar qué corre primero, qué corre una vez y qué se repite en cada revisión, dónde entran `effect`, `onCleanup` y los callbacks de render, y por qué `ngOnChanges` pide un input |
+| LH2   | `ngOnChanges` y los inputs      | Leer un `SimpleChanges` (valor anterior, actual y `firstChange`), saber cuándo corre y por qué mutar un objeto no lo dispara |
+| LH3   | Propiedad normal y señal        | Explicar por qué, sin `zone.js`, un campo cambiado en un `setTimeout` no se ve y una señal sí, y qué hooks se repiten |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 

@@ -38,7 +38,8 @@ que es pública y de sólo lectura. También está como sitio web en
     y selectores anidados con datos de una API.
   - [Parte 7: Lifecycle Hooks](07-lifecycle-hooks) — `07-lifecycle-hooks/`,
     una aplicación para ver el orden de los hooks del ciclo de vida de un
-    componente en la consola del navegador.
+    componente en la consola del navegador, cómo `ngOnChanges` avisa de un
+    input que cambia y la diferencia entre una propiedad normal y una señal.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.
