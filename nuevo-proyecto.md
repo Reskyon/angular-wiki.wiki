@@ -142,24 +142,46 @@ Schematics: Generate a file*). Esa extensión no usa el CLI ni lee
 repositorio con `Ctrl+Shift+P` → *Angular Schematics: Configuration helper*
 (*Use legacy naming conventions*, *Enable SCSS*...). El resultado queda en
 `.vscode/settings.json` de la raíz, bajo
-`angular-schematics.schematicsDefaultOptions`:
+`angular-schematics.schematicsDefaultOptions`. Esta es la configuración del
+repositorio:
 
 ```json
 "angular-schematics.schematicsDefaultOptions": {
-  "angular-*": { "externalTemplate": true, "style": "scss" },
-  "angular-component": { "suffix": "component", "fileNameSuffix": ".component" },
-  "angular-service": { "suffix": "service", "fileNameSuffix": ".service" },
+  "angular-*": { "externalTemplate": true, "skipStyle": true, "style": "scss" },
+  "angular-component": { "ngOnInit": false, "suffix": "component", "fileNameSuffix": ".component" },
+  "angular-page": { "ngOnInit": false, "fileNameSuffix": ".page" },
   "angular-directive": { "suffix": "directive", "fileNameSuffix": ".directive" },
+  "angular-service": { "suffix": "service", "fileNameSuffix": ".service" },
   "angular-pipe": { "fileNameSuffix": ".pipe" },
   "angular-guard": { "fileNameSuffix": ".guard" },
   "angular-interceptor": { "fileNameSuffix": ".interceptor" },
-  "angular-resolver": { "fileNameSuffix": ".resolver" }
+  "angular-resolver": { "fileNameSuffix": ".resolver" },
+  "angular-async-reactive-service": { "fileNameSuffix": ".service" },
+  "angular-sync-reactive-service": { "fileNameSuffix": ".service" },
+  "angular-material-dialog": { "fileNameSuffix": ".dialog" },
+  "angular-material-table": { "suffix": "component", "fileNameSuffix": ".component" }
 }
 ```
 
+Qué hace cada clave:
+
+- `suffix`: el sufijo de la clase (`DemoComponent`, `DataService`);
+  `fileNameSuffix`, el del archivo (`demo.component.ts`). Los pipes, guards,
+  interceptors y resolvers ya llevan el sufijo en la clase, así que sólo
+  cambian el del archivo.
+- `externalTemplate: true`: la plantilla va en `demo.component.html`, no en
+  línea.
+- `skipStyle: true`: no crea el archivo de estilos; cuando un componente lo
+  necesita se agrega a mano (`styleUrl: './demo.component.scss'`). `style:
+  "scss"` es la extensión que usaría si se crea.
+- `ngOnInit: false`: la clase sale vacía, sin `constructor` ni `ngOnInit`.
+- No hay `skipChangeDetectionOnPush`: con esa clave la extensión escribía
+  `changeDetection` en el decorador; sin ella no agrega nada.
+
 `.vscode/` está ignorado en todo el repositorio, así que esta configuración es
-local de cada computadora: en una máquina nueva se repite el *configuration
-helper*. `ng generate` en la terminal no la ve y sigue creando `demo.ts`.
+local de cada computadora: en una máquina nueva se copia este bloque o se
+repite el *configuration helper*. `ng generate` en la terminal no la ve y sigue
+creando `demo.ts`.
 
 ## 2. Tailwind CSS y daisyUI
 
