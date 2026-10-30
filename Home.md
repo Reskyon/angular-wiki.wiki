@@ -36,6 +36,9 @@ que es pública y de sólo lectura. También está como sitio web en
     del formulario, mensajes de error, listas dinámicas con `FormArray`, radios,
     switches y casillas, patrones, validación entre campos, validadores asíncronos
     y selectores anidados con datos de una API.
+  - [Parte 7: Lifecycle Hooks](07-lifecycle-hooks) — `07-lifecycle-hooks/`,
+    una aplicación para ver el orden de los hooks del ciclo de vida de un
+    componente en la consola del navegador.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.
@@ -60,6 +63,7 @@ compila y las pone en un dominio (se explica en
 | Parte 4: Country App | `04-country-app/` | [angular-country.reskyon.com](https://angular-country.reskyon.com/) |
 | Parte 5: Pipes App | `05-pipes-app/` | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic) |
 | Parte 6: Reactive Forms App | `06-reactive-forms-app/` | [angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic) |
+| Parte 7: Lifecycle Hooks | `07-lifecycle-hooks/` | [angular-lifecycle.reskyon.com](https://angular-lifecycle.reskyon.com/) |
 
 La Parte 1 (`01-typescript-intro/`) no se publica: sus resultados se ven en la
 consola del navegador al ejecutarla en local.
