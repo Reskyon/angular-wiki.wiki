@@ -86,6 +86,13 @@ export class ConsoleLogger {
 El nombre sale como texto normal y el mensaje en color (verde por defecto). El
 color va al final para poder omitirlo.
 
+Una página no puede abrir las herramientas del desarrollador (el navegador no lo
+permite), así que la app muestra el atajo en su lugar. Es un componente
+reutilizable,
+[`console-hint.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/07-lifecycle-hooks/src/app/shared/components/console-hint/console-hint.component.ts),
+sin inputs: se importa `ConsoleHintComponent` en la página y se escribe
+`<app-console-hint />` donde se quiera el aviso (está en `Home` y en `About`).
+
 [`home-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/07-lifecycle-hooks/src/app/home/pages/home-page/home-page.component.ts)
 implementa los hooks y cada uno llama a `ConsoleLogger.format` con su nombre y
 su texto (aquí se omiten los comentarios y los campos de los ejemplos de los
