@@ -1003,7 +1003,9 @@ Los tres archivos tienen **el mismo texto**: componentes *standalone*, *signals*
 para el estado, `input()` y `output()` en lugar de decoradores, `@if` y `@for`
 en lugar de `*ngIf` y `*ngFor`, `inject()` para los servicios. Son copias:
 si editas una, las otras no cambian. Si no usas asistentes de IA, elige
-"Ninguna".
+"Ninguna". En este repositorio no se conservan: esas reglas viven una sola vez en
+el `AGENTS.md` de la raíz y los proyectos no llevan archivos de contexto propios
+(se explica en [nuevo-proyecto](nuevo-proyecto)).
 
 Aparte, el CLI siempre crea `.vscode/mcp.json`, aunque elijas "Ninguna": es la
 configuración del servidor MCP de Angular, que le da a los asistentes

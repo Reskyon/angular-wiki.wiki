@@ -33,8 +33,9 @@ los scripts de formato y lint, el kit de UI, `rootDir` y los alias `@shared/*` y
 `@environments/*` en los `tsconfig`, los `environments`, `.env` con su
 plantilla y el proxy, `Dockerfile` y Nginx, `.dockerignore`, `.env` en
 `.gitignore`, la carpeta `src/app/shared/` (`components`, `interfaces`,
-`services`, `utils`, `pages`, `constants`), el puntero `.claude/CLAUDE.md`, las
-secciones del README y la fila y la sección del `AGENTS.md` de la raíz. Se
+`services`, `utils`, `pages`, `constants`), el borrado de los archivos de
+contexto que deja `ng new`, las secciones del README y la fila y la sección del
+`AGENTS.md` de la raíz. Se
 puede repetir sin miedo: lo que ya está hecho lo deja igual. Quedan a mano el
 paso 5 (Coolify y Cloudflare, los imprime al final) y el 6.4 (la página de la
 wiki). Los prefijos de la API van sin la barra inicial (`api/<nombre>`): en Git
@@ -649,20 +650,20 @@ los agentes de IA: Codex lo lee directamente y Claude Code lo lee a través de
 `CLAUDE.md`, que sólo contiene la línea `@AGENTS.md` (una importación). Por
 eso se edita siempre `AGENTS.md`, nunca `CLAUDE.md`.
 
-**6.3. Los archivos de contexto del proyecto.** `ng new` deja tres copias
-iguales de sus reglas de buenas prácticas para asistentes: `AGENTS.md`,
-`.claude/CLAUDE.md` y `.github/copilot-instructions.md`. Se conserva
-`AGENTS.md` y se reemplaza `.claude/CLAUDE.md` por un puntero de dos líneas,
-para que Claude lea el mismo archivo que Codex:
+**6.3. Los archivos de contexto del proyecto: no se dejan.** Si al crear el
+proyecto se marcó la opción de IA, `ng new` escribe tres copias iguales de sus
+reglas de buenas prácticas para asistentes dentro de la carpeta: `AGENTS.md`,
+`.claude/CLAUDE.md` y `.github/copilot-instructions.md`. Ningún proyecto las
+conserva: esas reglas ya están una sola vez en el `AGENTS.md` de la raíz
+(sección «Reglas de Angular»), y Claude y Codex lo leen desde cualquier carpeta
+del repositorio. Tener copias en cada proyecto sólo las desactualiza y suma
+tamaño, y Codex lee como máximo 32 KiB. Se borran esos tres archivos del
+proyecto; **los de la raíz del repositorio nunca se tocan**.
 
-```markdown
-<!-- Puntero: el contexto de este proyecto está en ../AGENTS.md. No editar este archivo; editar AGENTS.md. -->
-@../AGENTS.md
-```
-
-El archivo de Copilot se deja como está; no se mantiene. La skill
-`agent-context` (`/agent-context`, en Claude y en Codex) comprueba esta
-estructura en todo el repositorio y hace el reemplazo sola:
+La skill `ng-setup` los borra sola, y sólo si todavía tienen el texto que
+escribió `ng new` (si alguno tiene contenido propio, lo avisa y no lo borra). La
+skill `agent-context` (`/agent-context`, en Claude y en Codex) lo comprueba en
+todo el repositorio:
 
 ```bash
 py ~/.codex/skills/agent-context/scripts/check_context.py --fix
