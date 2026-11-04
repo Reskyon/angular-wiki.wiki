@@ -158,6 +158,7 @@ angular-ufh/
                                 Módulo MP15: la última vista de cada mapa, guardada
                                 Módulo MP16: las clases de los badges con una sola fuente
                                 Módulo MP17: un pipe propio: lngLat
+                                Resumen del refactor: cómo estaba y cómo quedó (MP9–MP17)
 ```
 
 ## Ruta recomendada

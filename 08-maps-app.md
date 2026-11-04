@@ -79,6 +79,8 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **Un pipe propio.** `lngLat` formatea un punto como «lng, lat» en las dos
   páginas, con el mismo formato que `number` y puro por defecto
   ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)).
+- **Resumen del refactor.** Antes y después de cada cambio de MP9 a MP17, con su
+  justificación, y el orden para repetirlo en otro proyecto ([al final](#resumen-del-refactor-cómo-estaba-y-cómo-quedó)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -3768,3 +3770,200 @@ hace al pipe más reutilizable y evita que `shared/` dependa de las interfaces
 de `maps/`.
 
 <!-- /study-guide:section:maps-mp17-lnglat-pipe -->
+
+<!-- study-guide:section:maps-refactor-summary -->
+
+## Resumen del refactor: cómo estaba y cómo quedó
+
+Los Módulos MP1 a MP8 construyen la app pieza por pieza, y en ese camino cada
+página terminó creando su propio mapa y guardando su propio estado. Los
+Módulos MP9 a MP17 ordenan eso sin cambiar lo que el usuario ve. Esta sección
+junta los cambios en un solo lugar: qué había, qué hay y por qué, para poder
+repetir el proceso en otro proyecto. Los detalles y los fragmentos completos
+están en cada módulo.
+
+### El mapa de los cambios
+
+| Qué | Antes (MP1–MP8) | Después (MP9–MP17) | Por qué | Módulo |
+|---|---|---|---|---|
+| Crear el mapa | Tres copias (`fullscreen`, `markers`, `mini-map`): token, `viewChild`, `new Map`, listeners, controles, `remove()` | Un componente `app-map` lo hace una vez; las páginas lo enlazan | El mapa está atado a un `div` y a un ciclo de vida: eso es un componente. Una decisión, un lugar | MP10 |
+| El token de Mapbox | `mapboxgl.accessToken = ...` en cada componente | Una vez, en `mapbox.utils.ts`, junto al `workerUrl` | Quien importa el mapa, importa el token | MP10 |
+| El zoom | `signal` + `effect` + `zoomend` en cada página | `zoom = model()` en `app-map`; la página enlaza `[(zoom)]="zoomLevel"` | Un valor con dos dueños pide un enlace de dos vías, no dos copias del mismo par | MP10, MP11 |
+| Lo propio de cada página | Mezclado con la creación del mapa | `mapReady` entrega el mapa crudo; la página pone su pin o su `click` | El componente no envuelve toda la API: una vía de escape mantiene el componente chico | MP11, MP12 |
+| La lista de marcadores | En la página, con el objeto `mapboxgl.Marker` adentro; se perdía al navegar | `MarkersService` (raíz) con datos planos `{ id, color, lngLat }`; la página concilia pines por `id` con un `effect` | El servicio es la fuente de la verdad y los pines una proyección; los datos duran, el DOM no | MP13 |
+| Actualizar una fila al arrastrar | `{ ...m }` para «tocar» la señal y releer `getLngLat()` | `markersService.move(id, lngLat)`; la fila lee `marker.lngLat` | La señal cambia porque los datos cambiaron, no por un truco | MP13 |
+| Guardar entre visitas | Nada: recargar borraba todo | `persistedSignal(key, initial)`: lee `localStorage` al crearse, escribe con un `effect` | Una señal normal con dos añadidos; nadie que la usa sabe que hay `localStorage` | MP14 |
+| La última vista | Siempre el centro y el zoom de la configuración | `zoomLevel` y `coordinates` persistidos por página; el centro guardado es el `[center]` inicial | `app-map` lee `center` una vez: un valor inicial alcanza | MP15 |
+| Las clases de los badges | `badge-{{ nombre }}` + `@source inline(...)` en `tailwind.css`, dos listas a mano | `BADGE_CLASS: Record<ColorKey, string>` con las clases escritas; `[class]` en la plantilla | Tailwind lee texto; el tipo exige una clase por color y avisa al compilar | MP16 |
+| Formato de coordenadas | Dos `number: '1.4-4'` por punto, en dos plantillas | Pipe `lngLat`, con `formatNumber` y `LOCALE_ID` | Un formato en un lugar; puro, se reejecuta sólo si cambia la entrada | MP17 |
+| Textos y estilos sueltos | Textos en la plantilla, panel con SCSS y colores fijos, `div` del pin creado al importar | `FS_TEXTS`, clases del tema, `createPinElement()` | Lo que se busca, se encuentra en un lugar; el color sigue al tema; un `div` por marcador | MP9 |
+
+### Antes y después, en código
+
+**1. El mapa: de tres copias a un componente.** Antes, cada página empezaba
+igual:
+
+```ts
+// fullscreen, markers y mini-map, cada uno con su copia
+private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('map')
+private readonly destroyRef = inject(DestroyRef)
+map = signal<mapboxgl.Map | null>(null)
+zoomLevel = signal(FS_MAP_CONFIG.zoom)
+zoomEffect = effect(() => { /* map.zoomTo(zoomLevel) */ })
+
+ngAfterViewInit(): void {
+  mapboxgl.accessToken = environment.mapboxKey
+  const map = new mapboxgl.Map({ container, style, center, zoom })
+  map.on('zoomend', ...); map.on('error', ...); map.on('moveend', ...)
+  map.addControl(...) // x4
+  this.map.set(map)
+  this.destroyRef.onDestroy(() => map.remove())
+}
+```
+
+Después, eso vive una sola vez en `app-map`, y la página es un binding:
+
+```html
+<app-map
+  class="map-container"
+  [center]="coordinates()"
+  [pitch]="FS_MAP_CONFIG.pitch"
+  [(zoom)]="zoomLevel"
+  (centerChange)="coordinates.set($event)"
+  (mapReady)="onMapReady($event)"
+/>
+```
+
+Por qué un componente y no un servicio o una clase base: el mapa nace cuando
+existe un `div` y muere cuando el `div` se va. Un componente tiene exactamente
+esos dos momentos; un servicio raíz viviría más que la página, y una clase
+base esconde el ciclo de vida.
+
+**2. El zoom: de dos copias del mismo par a un `model()`.** Antes, cada página
+tenía la señal, el `effect` que llamaba a `zoomTo` y el listener `zoomend`
+que escribía la señal. Después, el par vive en `app-map` detrás de
+`zoom = model(MAP_CONFIG.zoom)`, y la página sólo enlaza su señal con
+`[(zoom)]="zoomLevel"` (sin paréntesis). La regla contra el bucle es la misma
+de siempre: una señal con el mismo valor no notifica.
+
+**3. Lo propio de cada página: `mapReady`.** `fullscreen` pone un pin y hace
+`flyTo` al resetear; `markers` escucha `click`. En vez de un input o un
+método por cada caso, `app-map` emite el mapa crudo una vez, en `load`:
+
+```ts
+onMapReady(map: mapboxgl.Map) {
+  map.on('click', (event) => this.markersService.add(event.lngLat, ColorizationUtils.colorFromList()))
+  this.map.set(map)
+}
+```
+
+**4. Los marcadores: del DOM en la página a datos en un servicio.** Antes:
+
+```ts
+// en la página; se perdía al cambiar de ruta
+export interface Marker { id: string; color: string; mapboxMarker: mapboxgl.Marker }
+markers = signal<Marker[]>([])
+addMarker(position, color) { /* new mapboxgl.Marker(...).addTo(map); markers.update(...) */ }
+```
+
+Después, el servicio guarda datos y la página dibuja:
+
+```ts
+// MarkersService (raíz)
+export interface Marker { id: string; color: string; lngLat: Coordinates }
+readonly markers = persistedSignal<Marker[]>('markers', [...])
+add(lngLat, color) / move(id, lngLat) / remove(id) / removeAll()
+```
+
+```ts
+// la página: pines por id, conciliados por un effect
+private readonly pins = new Map<string, mapboxgl.Marker>()
+private readonly syncPins = effect(() => {
+  // quita los pines cuyo id ya no está, mueve los que siguen, crea los que faltan
+})
+```
+
+Por qué: un pin es un elemento del DOM atado a un mapa que se destruye con la
+página; los datos planos sobreviven, se serializan y se prueban sin navegador.
+El efecto compara y arregla; por eso sirve igual para «agregaron uno» que para
+«volví a la página con un mapa nuevo».
+
+**5. Persistencia: una función, no un servicio de storage.**
+
+```ts
+export function persistedSignal<T>(key: string, initial: T): WritableSignal<T> {
+  const state = signal<T>(readStored(fullKey, initial)) // lee una vez
+  effect(() => localStorage.setItem(fullKey, JSON.stringify(state()))) // escribe en cada cambio
+  return state
+}
+```
+
+Se usa igual que `signal()`. Hay que llamarla en un contexto de inyección
+(inicializador de campo), como `inject()`. JSON solamente, `try/catch` en los
+dos lados, prefijo con versión (`maps-app.v1.`). Se persiste lo que es dato y
+es del usuario (marcadores, última vista); no los objetos de Mapbox, el índice
+de color ni las constantes.
+
+**6. Las clases de los badges: de dos listas a una fuente tipada.** Antes,
+`badge-{{ nombre }}` en la plantilla y `@source inline("badge-{...}")` en
+`tailwind.css`, que había que mantener a mano. Después:
+
+```ts
+export const BADGE_CLASS: Record<ColorKey, string> = { primary: 'badge-primary', /* ... */ }
+```
+
+```html
+<span class="badge badge-sm" [class]="ColorizationUtils.badgeClassByName(marker.color)"></span>
+```
+
+Tailwind encuentra las clases escritas en el `.ts`; `Record<ColorKey, ...>`
+hace que un color nuevo sin clase no compile.
+
+**7. El formato: de dos `number` a un pipe.** `{{ punto | lngLat }}` en las
+dos páginas, con `formatNumber` y `LOCALE_ID` para que se vea igual que
+`number`. Puro por defecto: en una lista, sólo las filas que cambian se
+vuelven a formatear.
+
+### Qué quedó donde
+
+| Carpeta | Contenido |
+|---|---|
+| `maps/components/map/` | `app-map`: el mapa de Mapbox como componente |
+| `maps/components/mini-map/` | Vista previa de un lugar: `app-map` sin interacción y un pin |
+| `maps/pages/fullscreen-map-page/` | Panel de zoom y coordenadas, pin fijo, reset |
+| `maps/pages/markers-page/` | Pines conciliados con el servicio, panel con la lista |
+| `maps/pages/houses-page/` | Tarjetas con un mini mapa cada una |
+| `maps/services/markers.service.ts` | Los marcadores como datos, persistidos |
+| `maps/utils/` | `mapbox.utils.ts` (build CSP, worker, token) y `marker.utils.ts` (el `div` del pin) |
+| `shared/utils/` | `persisted-signal.ts`, `colorization.utils.ts` |
+| `shared/pipes/` | `lng-lat.pipe.ts` |
+| `shared/constants/` | `COLOR_LIST`, `ColorKey`, `BADGE_CLASS`, `STORAGE_KEY_PREFIX` |
+
+### Cómo repetirlo en otro proyecto
+
+El orden importa: cada paso deja la app funcionando y el siguiente se apoya en
+él.
+
+1. **Limpiar primero.** Textos a constantes, estilos a clases del tema, nada
+   que toque el DOM al importar un módulo, nada que nadie lea. Sin cambio de
+   comportamiento, para que el refactor de verdad empiece sobre terreno parejo
+   (MP9).
+2. **Envolver la librería en un componente.** Inputs que se leen una vez para
+   lo que no cambia, un `model()` para lo que va en dos direcciones, un
+   `output` que entregue el objeto crudo cuando esté listo. Migrar primero el
+   consumidor más simple (MP10).
+3. **Migrar las páginas de a una**, cada una con su commit, y verificar en el
+   navegador lo que esa página hacía antes (MP11, MP12).
+4. **Sacar el estado que tiene que sobrevivir a un servicio raíz**, como datos
+   planos; dejar en la página lo que es DOM, y conciliarlos con un `effect`
+   por `id` (MP13).
+5. **Persistir con una función que devuelva una señal**, con versión en la
+   clave y `try/catch`; decidir qué se guarda y qué no (MP14, MP15).
+6. **Cerrar las listas duplicadas con un tipo** (`Record<Clave, ...>`) y los
+   formatos duplicados con un pipe (MP16, MP17).
+
+Y una regla para todo el camino: lo que se explica en un módulo sigue siendo
+cierto después del refactor; sólo cambió de lugar. Por eso los módulos
+anteriores llevan una nota de «etapa anterior» en vez de reescribirse.
+
+<!-- /study-guide:section:maps-refactor-summary -->
