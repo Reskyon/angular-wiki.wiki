@@ -3,7 +3,9 @@
 Receta para dejar un proyecto de Angular nuevo igual que los demás de
 `angular-ufh`: mismo formato de código, Tailwind CSS con daisyUI, la clave de
 la API detrás de un proxy y el despliegue en Coolify con su subdominio. Son
-pasos mecánicos; el porqué de cada uno está en el módulo que se enlaza.
+pasos mecánicos; el porqué de cada uno está en el módulo que se enlaza. Al
+final hay un paso opcional, los cursores propios, que no cambia cómo funciona
+el proyecto pero sí cómo se ve.
 
 Para seguirla necesitas un proyecto recién creado con `ng new` (el
 [Módulo A2](02-bases#módulo-a2-crear-un-proyecto-con-ng-new) explica las
@@ -55,6 +57,7 @@ la parte del proxy del paso 4: `.env`, `proxy.conf.mjs`, la URL en los
 | 4    | `Dockerfile`, Nginx y `.dockerignore`                             | El proyecto no se publica                  |
 | 5    | Coolify y el subdominio en Cloudflare                             | El proyecto no se publica                  |
 | 6    | README, AGENTS.md y la página de la wiki                          | Nunca                                      |
+| 7    | Cursores propios (SVG en `public/` y reglas en `styles.scss`)     | Siempre: es opcional                       |
 
 ## 1. Formato del código: Prettier y ESLint
 
@@ -255,111 +258,10 @@ plantilla: `class="btn btn-primary"` tiene que verse como un botón del tema.
 VS Code marca `@plugin` como regla CSS desconocida: es un aviso del editor, no
 del build.
 
-**2.7. Opcional: cursores propios.** La flecha del sistema a veces casi no se
-ve sobre un tema de fondo claro, o simplemente quieres darle tu toque. CSS no
-puede cambiarle el color a esa flecha, pero sí reemplazarla por una imagen. El
-repositorio usa un juego de 12 SVG de 32×32 px, uno por tipo de cursor:
-
-| Archivo en `public/`   | Cursor de respaldo | Cuándo sale                                  |
-| ---------------------- | ------------------ | -------------------------------------------- |
-| `cursor.svg`           | `auto`             | La flecha normal (todo el `body`)            |
-| `cursor-pointer.svg`   | `pointer`          | Enlaces y botones                            |
-| `cursor-text.svg`      | `text`             | Texto e inputs                               |
-| `cursor-not-allowed.svg` | `not-allowed`    | Elementos deshabilitados                     |
-| `cursor-wait.svg`      | `wait`             | Algo cargando (`aria-busy="true"`)           |
-| `cursor-grab.svg`      | `grab`             | Elementos arrastrables (`draggable="true"`)  |
-| `cursor-grabbing.svg`  | `grabbing`         | Mientras se arrastra (`:active`)             |
-| `cursor-move.svg`      | `move`             | Clase `.cursor-move`                         |
-| `cursor-cross.svg`     | `crosshair`        | Clase `.cursor-cross`                        |
-| `cursor-zoom.svg`      | `zoom-in`          | Clase `.cursor-zoom`                         |
-| `cursor-help.svg`      | `help`             | Clase `.cursor-help`                         |
-| `cursor-resize.svg`    | `nwse-resize`      | Clase `.cursor-resize`                       |
-
-1. Copia los 12 archivos a `public/`. Si dibujas los tuyos, ponles un color
-   explícito, como `fill="#ef4444"`: con `currentColor` se ven negros, porque
-   dentro de un cursor la imagen no hereda el color del texto. Y deja siempre
-   `width="32" height="32"` en la etiqueta `<svg>`: sin tamaño, algunos
-   navegadores ignoran la imagen.
-2. Aplícalos en `src/styles.scss`:
-
-```scss
-body {
-  cursor:
-    url('/cursor.svg') 4 2,
-    auto;
-}
-
-a,
-button,
-[role='button'] {
-  cursor:
-    url('/cursor-pointer.svg') 13 2,
-    pointer;
-}
-
-p,
-h1,
-h2,
-h3,
-input,
-textarea {
-  cursor:
-    url('/cursor-text.svg') 16 16,
-    text;
-}
-
-:disabled,
-[aria-disabled='true'] {
-  cursor:
-    url('/cursor-not-allowed.svg') 16 16,
-    not-allowed;
-}
-
-[aria-busy='true'] {
-  cursor:
-    url('/cursor-wait.svg') 16 16,
-    wait;
-}
-
-[draggable='true'] {
-  cursor:
-    url('/cursor-grab.svg') 16 16,
-    grab;
-
-  &:active {
-    cursor:
-      url('/cursor-grabbing.svg') 16 16,
-      grabbing;
-  }
-}
-
-.cursor-move {
-  cursor:
-    url('/cursor-move.svg') 16 16,
-    move;
-}
-
-/* .cursor-cross, .cursor-zoom, .cursor-help y .cursor-resize siguen el mismo patrón */
-```
-
-- Cada `url(...)` lleva dos números, el punto activo (*hotspot*): el lugar de
-  la imagen que hace clic, en píxeles desde su esquina superior izquierda. En
-  la flecha es la punta (`4 2`), en la manita la punta del dedo (`13 2`) y en
-  los demás el centro de la imagen (`16 16`). Si el clic se siente
-  desplazado, es lo primero que hay que ajustar.
-- El último valor (`auto`, `pointer`, `text`…) es el cursor de respaldo si la
-  imagen no carga.
-- Los navegadores limitan la imagen a 128×128 px; 32×32 es lo seguro.
-- En un proyecto con daisyUI no hace falta nada más: las clases de daisyUI
-  (`.btn`) viven en una capa de CSS (`@layer`) y los estilos de `styles.scss`,
-  que no tienen capa, les ganan. Bootstrap no usa capas y pone su propio
-  `cursor: pointer` en `.btn` y `button:not(:disabled)`; ahí hay que sumar esos
-  dos selectores a la regla de la manita (el ejemplo está en
-  `06-reactive-forms-app/`).
-- En un proyecto con `styles.css` (sin Sass) no se puede anidar `&:active`:
-  se escribe como una regla aparte, `[draggable='true']:active { ... }`.
-
-Un ejemplo real está en `05-pipes-app/` (`public/` y `styles.scss`).
+**2.7. Opcional: cursores propios.** Si quieres reemplazar la flecha del
+sistema por un juego de cursores propio, está en la sección
+[7. Opcional: cursores propios](#7-opcional-cursores-propios), al final: no
+depende de Tailwind y vale para cualquier kit de UI.
 
 ## 3. La clave de la API: `.env` y un proxy
 
@@ -685,3 +587,129 @@ sólo una página sin número (como esta) hay que declararla en
 `site/scripts/prepare.py` del repositorio `github.com/Reskyon/angular-wiki`.
 Cómo funciona todo eso está en el
 [Módulo P2](ci-cd-y-despliegue#módulo-p2-de-la-edición-de-la-wiki-al-sitio-web).
+
+## 7. Opcional: cursores propios
+
+Este paso no es parte de la receta obligatoria: el proyecto funciona igual sin
+él. Es un detalle de identidad que todos los proyectos de Angular del
+repositorio comparten, así que si quieres que el nuevo se vea como los demás,
+aquí está cómo.
+
+La flecha del sistema a veces casi no se ve sobre un tema de fondo claro, o
+simplemente quieres darle tu toque. CSS no puede cambiarle el color a esa
+flecha, pero sí reemplazarla por una imagen. El repositorio usa un juego de 12
+SVG de 32×32 px, uno por tipo de cursor:
+
+| Archivo en `public/`   | Cursor de respaldo | Cuándo sale                                  |
+| ---------------------- | ------------------ | -------------------------------------------- |
+| `cursor.svg`           | `auto`             | La flecha normal (todo el `body`)            |
+| `cursor-pointer.svg`   | `pointer`          | Enlaces y botones                            |
+| `cursor-text.svg`      | `text`             | Texto e inputs                               |
+| `cursor-not-allowed.svg` | `not-allowed`    | Elementos deshabilitados                     |
+| `cursor-wait.svg`      | `wait`             | Algo cargando (`aria-busy="true"`)           |
+| `cursor-grab.svg`      | `grab`             | Elementos arrastrables (`draggable="true"`)  |
+| `cursor-grabbing.svg`  | `grabbing`         | Mientras se arrastra (`:active`)             |
+| `cursor-move.svg`      | `move`             | Clase `.cursor-move`                         |
+| `cursor-cross.svg`     | `crosshair`        | Clase `.cursor-cross`                        |
+| `cursor-zoom.svg`      | `zoom-in`          | Clase `.cursor-zoom`                         |
+| `cursor-help.svg`      | `help`             | Clase `.cursor-help`                         |
+| `cursor-resize.svg`    | `nwse-resize`      | Clase `.cursor-resize`                       |
+
+**7.1. Copia los 12 archivos a `public/`** (por ejemplo, desde
+`05-pipes-app/public/`): Angular los sirve desde la raíz del sitio, así que en
+el CSS se nombran como `/cursor.svg`. Si dibujas los tuyos, ponles un color
+explícito, como `fill="#ef4444"`: con `currentColor` se ven negros, porque
+dentro de un cursor la imagen no hereda el color del texto. Y deja siempre
+`width="32" height="32"` en la etiqueta `<svg>`: sin tamaño, algunos
+navegadores ignoran la imagen.
+
+**7.2. Aplícalos en `src/styles.scss`:**
+
+```scss
+body {
+  cursor:
+    url('/cursor.svg') 4 2,
+    auto;
+}
+
+a,
+button,
+[role='button'] {
+  cursor:
+    url('/cursor-pointer.svg') 13 2,
+    pointer;
+}
+
+p,
+h1,
+h2,
+h3,
+input,
+textarea {
+  cursor:
+    url('/cursor-text.svg') 16 16,
+    text;
+}
+
+:disabled,
+[aria-disabled='true'] {
+  cursor:
+    url('/cursor-not-allowed.svg') 16 16,
+    not-allowed;
+}
+
+[aria-busy='true'] {
+  cursor:
+    url('/cursor-wait.svg') 16 16,
+    wait;
+}
+
+[draggable='true'] {
+  cursor:
+    url('/cursor-grab.svg') 16 16,
+    grab;
+
+  &:active {
+    cursor:
+      url('/cursor-grabbing.svg') 16 16,
+      grabbing;
+  }
+}
+
+.cursor-move {
+  cursor:
+    url('/cursor-move.svg') 16 16,
+    move;
+}
+
+/* .cursor-cross, .cursor-zoom, .cursor-help y .cursor-resize siguen el mismo patrón */
+```
+
+- Cada `url(...)` lleva dos números, el punto activo (*hotspot*): el lugar de
+  la imagen que hace clic, en píxeles desde su esquina superior izquierda. En
+  la flecha es la punta (`4 2`), en la manita la punta del dedo (`13 2`) y en
+  los demás el centro de la imagen (`16 16`). Si el clic se siente
+  desplazado, es lo primero que hay que ajustar.
+- El último valor (`auto`, `pointer`, `text`…) es el cursor de respaldo si la
+  imagen no carga.
+- Los navegadores limitan la imagen a 128×128 px; 32×32 es lo seguro.
+
+**7.3. Ajustes según el kit de UI.**
+
+- Con **Tailwind y daisyUI** no hace falta nada más: las clases de daisyUI
+  (`.btn`) viven en una capa de CSS (`@layer`) y los estilos de `styles.scss`,
+  que no tienen capa, les ganan.
+- Con **Bootstrap** hay que sumar dos selectores a la regla de la manita,
+  `.btn` y `button:not(:disabled)`, porque Bootstrap no usa capas y pone su
+  propio `cursor: pointer` en ellos (el ejemplo está en
+  `06-reactive-forms-app/`).
+- Con **`styles.css`** (sin Sass) no se puede anidar `&:active`: se escribe
+  como una regla aparte, `[draggable='true']:active { ... }`.
+
+**7.4. Compruébalo** con `npm start`: la flecha cambia en toda la página, la
+manita sale sobre los botones y los enlaces, y el cursor de texto sobre los
+párrafos y los campos. Si alguno no cambia, revisa que el archivo esté en
+`public/` y que la ruta del `url(...)` empiece con `/`.
+
+Un ejemplo real está en `05-pipes-app/` (`public/` y `styles.scss`), y su
+README tiene la misma receta en inglés.
