@@ -9,8 +9,9 @@ librería de afuera que no es de Angular: no hay un componente listo, así que
 hay que **conectarla a mano** con el ciclo de vida del componente y con las
 señales. Tiene tres rutas: `fullscreen` (un mapa a pantalla completa con un
 pin, un control de zoom, las coordenadas del centro y un botón para volver al
-inicio), `markers` (un pin que se puede arrastrar, con una variante de pin
-propio) y `houses`, que por ahora es sólo un marcador de posición.
+inicio), `markers` (un clic en el mapa agrega un pin arrastrable; un panel
+los lista con su color y sus coordenadas, y permite volar hasta uno o
+borrarlo) y `houses`, que por ahora es sólo un marcador de posición.
 
 **Proyecto:** `08-maps-app/`. **Sitio publicado:**
 [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen).
@@ -42,6 +43,10 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **Marcadores.** Un pin que el usuario arrastra, el evento que avisa dónde lo
   soltó y un pin con imagen propia
   ([Módulo MP6](#módulo-mp6-marcadores-arrastrar-el-pin-y-un-pin-propio)).
+- **Una lista de marcadores.** Agregar pines con un clic, guardarlos en una
+  señal con un color en orden, volar hasta uno, borrarlo, y por qué Tailwind
+  no pinta una clase armada en tiempo de ejecución
+  ([Módulo MP7](#módulo-mp7-una-lista-de-marcadores-agregar-con-clic-volar-borrar)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1064,29 +1069,32 @@ gota de Mapbox?
 La página,
 [`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
 monta el mapa igual que `fullscreen` (contenedor, señales, listeners, controles
-y limpieza). Lo distinto es el marcador:
+y limpieza). Lo distinto es el marcador, que se crea en `addMarker` (la lista
+de marcadores en la que termina se explica en el
+[Módulo MP7](#módulo-mp7-una-lista-de-marcadores-agregar-con-clic-volar-borrar)):
 
 ```ts
 // The whole config object goes to Marker: it reads color, draggable and element and ignores
 // the rest. Swap MK_MARKER_CONFIG for MK_MARKER_CONFIG_PIN to get the custom pin
-const marker = new mapboxgl.Marker(MK_MARKER_CONFIG)
-  .setLngLat(MK_MARKER_CONFIG.position)
-  .addTo(map)
+addMarker(position: mapboxgl.LngLatLike, color: string) {
+  const mapboxMarker = new mapboxgl.Marker({ ...MK_MARKER_CONFIG, color })
+    .setLngLat(position)
+    .addTo(this.map()!)
 
-this.mapListeners(map, marker)
+  this.markerListeners(mapboxMarker)
+  // ...
+}
 ```
 
 ```ts
-mapListeners(map: mapboxgl.Map, marker?: mapboxgl.Marker) {
-  // ... los mismos listeners y controles de fullscreen
-
+markerListeners(marker: mapboxgl.Marker) {
   // Dragging the pin does not move the map, so the map never fires 'dragend' for it:
-  // the event belongs to the marker. marker.getLngLat() gives where the pin was dropped
-  marker?.on('dragend', (event) => {
-    console.log('Marker drag ended:', event, marker.getLngLat())
+  // the event belongs to the marker. The Mapbox object already knows its new position
+  // (marker.getLngLat()), but the signal does not know anything changed: replacing the
+  // entry with a fresh object makes the template read getLngLat() again
+  marker.on('dragend', () => {
+    // ... (Módulo MP7)
   })
-
-  // ...
 }
 ```
 
@@ -1110,11 +1118,11 @@ pin.style.height = size
 
 // Two ways to draw the marker. The page uses one of them (see markers-page.component.ts)
 
-// 1. Mapbox's default pin, in black, that the user can drag
+// 1. Mapbox's default pin, in the neutral color of the theme, that the user can drag
 export const MK_MARKER_CONFIG: MarkerOptions = {
   ...MARKER_CONFIG,
   position: MK_COORDINATES,
-  color: 'black',
+  color: COLOR_LIST.neutral,
   draggable: true,
 }
 
@@ -1131,12 +1139,15 @@ export const MK_MARKER_CONFIG_PIN: MarkerOptions = {
 
 `MARKER_BG_IMG` es `'url(/cursor.svg)'` en `map.constants.ts`: la misma imagen
 que la app usa como cursor del ratón, que está en `public/` y se sirve desde la
-raíz del sitio. Los dos campos nuevos están en `mapbox.interfaces.ts`:
+raíz del sitio. `COLOR_LIST.neutral` es el hex del color *neutral* del tema
+`cyberpunk` (`shared.constants.ts`). Los dos campos nuevos están en
+`mapbox.interfaces.ts`:
 
 ```ts
 export interface MarkerOptions {
   position: Location
-  color?: string
+  // Color of the default pin (a CSS color); Mapbox ignores it when `element` is set
+  color: string
   draggable?: boolean
   // For a custom pin: the image (a CSS url(...)) and the element Mapbox places instead of its own pin
   backgroundImage?: string
@@ -1157,7 +1168,9 @@ soltarlo, el marcador dispara su propio `dragend`. Es un evento **del
 marcador**, no del mapa: arrastrar el pin no mueve el mapa, así que
 `map.on('dragend', ...)` nunca se entera. `marker.getLngLat()` devuelve dónde
 quedó, como `{ lng, lat }`. El marcador tiene también `dragstart` y `drag`
-(este último, muchas veces mientras se arrastra).
+(este último, muchas veces mientras se arrastra). Qué hace la página con esa
+posición se ve en el
+[Módulo MP7](#módulo-mp7-una-lista-de-marcadores-agregar-con-clic-volar-borrar).
 
 **Un pin propio.** Si se pasa `element`, Mapbox no dibuja su gota: coloca ese
 elemento en la posición y lo mueve con el mapa. Aquí el elemento es un `div`
@@ -1230,3 +1243,312 @@ propios, como `position` o `backgroundImage`, y la página no tiene que
 desarmarlo; la posición se aplica aparte con `setLngLat`.
 
 <!-- /study-guide:section:maps-mp6-markers -->
+
+<!-- study-guide:section:maps-mp7-markers-list -->
+
+## Módulo MP7: Una lista de marcadores: agregar con clic, volar, borrar
+
+### El problema
+
+Un pin solo no alcanza. La página `markers` ahora deja que el usuario haga
+**clic en cualquier punto** del mapa para agregar un pin ahí, y muestra todos
+en un panel flotante con sus coordenadas, un color distinto para cada uno y dos
+botones: volar hasta el pin y borrarlo. Las preguntas nuevas son: ¿dónde se
+guarda la lista?, ¿cómo se entera la plantilla de que un pin se movió?, y ¿por
+qué daisyUI no pinta un badge cuyo color se arma en tiempo de ejecución?
+
+### El código del repositorio
+
+**La forma de cada marcador.** En
+[`mapbox.interfaces.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/interfaces/mapbox.interfaces.ts):
+
+```ts
+// A marker as the markers page keeps it: the Mapbox object plus what the list needs to draw it.
+// `id` lets @for track each row and `color` is kept here so the template does not have to dig
+// into the Mapbox object (which does not expose its color through a public method)
+export interface Marker {
+  id: string
+  color: string
+  mapboxMarker: mapboxgl.Marker
+}
+```
+
+**Los colores.** En
+[`shared.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/constants/shared.constants.ts)
+y
+[`formating.utils.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/utils/formating.utils.ts):
+
+```ts
+// Colors for the markers. The keys are daisyUI color names, so the list can build a class from
+// them (badge-primary); the values are the hex of the cyberpunk theme, because Mapbox needs a
+// real CSS color to paint the pin. A new key here goes also in the @source line of tailwind.css
+export const COLOR_LIST = {
+  primary: '#ff6596',
+  secondary: '#00e8ff',
+  success: '#00a96e',
+  accent: '#ce74ff',
+  warning: '#ffc107',
+  info: '#00b6ff',
+  neutral: '#111a3b',
+}
+```
+
+```ts
+// Position of the next color. It lives on the class, so it survives between calls
+private static nextColorIndex = 0
+
+// Returns the colors of COLOR_LIST one after another and starts over at the end
+static colorFromList() {
+  const colors = Object.values(COLOR_LIST)
+  const color = colors[FormatingUtils.nextColorIndex]
+  FormatingUtils.nextColorIndex = (FormatingUtils.nextColorIndex + 1) % colors.length
+  return color
+}
+
+// Name of a color in COLOR_LIST ('primary', 'info'...) given its hex value, or null if it is not there.
+// The template uses it to build the daisyUI class (badge-primary); Tailwind only emits those
+// classes if it finds them written in full somewhere, so they are listed in tailwind.css
+static colorKeyByName(hexColor: string): keyof typeof COLOR_LIST | null {
+  const entry = Object.entries(COLOR_LIST).find(
+    ([, value]) => value.toLowerCase() === hexColor.toLowerCase(),
+  )
+  return entry ? (entry[0] as keyof typeof COLOR_LIST) : null
+}
+```
+
+**La página.** En
+[`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
+la lista es una señal y todo pasa por `addMarker`:
+
+```ts
+// Every marker on the map, newest first. The template draws the panel from this list
+markers = signal<Marker[]>([])
+```
+
+```ts
+// A click anywhere on the map adds a marker there. Mapbox gives the point as `lngLat`
+map.on('click', (event) => this.addMarker(event.lngLat, FormatingUtils.colorFromList()))
+```
+
+```ts
+// Creates the Mapbox marker, puts it on the map and adds it to the list.
+// The whole config object goes to Marker: it reads color, draggable and element and ignores
+// the rest. Swap MK_MARKER_CONFIG for MK_MARKER_CONFIG_PIN to get the custom pin
+addMarker(position: mapboxgl.LngLatLike, color: string) {
+  const mapboxMarker = new mapboxgl.Marker({ ...MK_MARKER_CONFIG, color })
+    .setLngLat(position)
+    .addTo(this.map()!)
+
+  this.markerListeners(mapboxMarker)
+  // uuid gives each marker an id that never repeats, so @for can track the rows by it
+  this.markers.update((markers) => [{ id: uuidv4(), color, mapboxMarker }, ...markers])
+}
+
+markerListeners(marker: mapboxgl.Marker) {
+  // Dragging the pin does not move the map, so the map never fires 'dragend' for it:
+  // the event belongs to the marker. The Mapbox object already knows its new position
+  // (marker.getLngLat()), but the signal does not know anything changed: replacing the
+  // entry with a fresh object makes the template read getLngLat() again
+  marker.on('dragend', () => {
+    this.markers.update((markers) =>
+      markers.map((m) => (m.mapboxMarker === marker ? { ...m } : m)),
+    )
+  })
+}
+
+// Animates the map to the marker; getLngLat() is a LngLat, which flyTo accepts as center
+flyToMarker(marker: mapboxgl.Marker) {
+  this.map()?.flyTo({ center: marker.getLngLat(), zoom: this.zoomLevel() })
+}
+
+// Two steps, two owners: remove() takes the pin off the map, filter takes it off the list
+markerRemove(marker: mapboxgl.Marker) {
+  marker.remove()
+  this.markers.update((markers) => markers.filter((m) => m.mapboxMarker !== marker))
+}
+
+markerRemoveAll() {
+  this.markers().forEach((m) => m.mapboxMarker.remove())
+  this.markers.set([])
+}
+```
+
+El primer pin, el del centro, también entra por `addMarker` desde
+`ngAfterViewInit` con la posición y el color de `MK_MARKER_CONFIG`.
+
+**El panel.** En
+[`markers-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.html),
+un `fieldset` de daisyUI (sin lógica de formulario: sólo la apariencia):
+
+```html
+<!-- Floating panel with the list of markers: a daisyUI fieldset. It only exists while there
+     are markers; "Delete all" empties the list and the panel goes away with it -->
+@if (markers().length > 0) {
+  <form class="fieldset fixed top-20 left-10 w-1/3 bg-base-100 border border-base-300 rounded-box p-4 shadow-lg">
+    <legend class="fieldset-legend text-lg">{{ MARKERS_TEXTS.TITLE }}</legend>
+
+    <label class="label mt-4">{{ MARKERS_TEXTS.COORDINATES_LABEL }}</label>
+    <ul class="list bg-base-200 rounded-box">
+      <!-- track by id: the rows keep their DOM node when the list changes -->
+      @for (marker of markers(); track marker.id) {
+        <li class="list-row items-center py-2">
+          <!-- A badge in the color of the pin. The hex becomes a daisyUI name (badge-primary);
+               those classes are listed in tailwind.css, or Tailwind would not generate them -->
+          <span class="badge badge-{{ FormatingUtils.colorKeyByName(marker.color) }} badge-sm"></span>
+          <!-- Read from the Mapbox object on every render, so a dragged pin shows where it landed -->
+          <span class="text-xs"
+            >{{ marker.mapboxMarker.getLngLat().lng | number: '1.4-4' }},
+            {{ marker.mapboxMarker.getLngLat().lat | number: '1.4-4' }}</span>
+          <!-- type="button": inside a <form>, a button without it would submit and reload the page -->
+          <button type="button" class="btn btn-ghost btn-xs"
+            [attr.aria-label]="MARKERS_TEXTS.DELETE_MARKER" (click)="markerRemove(marker.mapboxMarker)">
+            ✕
+          </button>
+          <button type="button" class="btn btn-ghost btn-xs"
+            [attr.aria-label]="MARKERS_TEXTS.FLY_TO_MARKER" (click)="flyToMarker(marker.mapboxMarker)">
+            <img src="/cursor.svg" [attr.alt]="MARKERS_TEXTS.FLY_TO_MARKER" width="16" height="16" />
+          </button>
+        </li>
+      }
+    </ul>
+
+    <button type="button" class="btn btn-error btn-sm mt-4 w-full text-amber-50" (click)="markerRemoveAll()">
+      {{ MARKERS_TEXTS.DELETE_ALL }}
+    </button>
+  </form>
+}
+```
+
+Los textos (`MARKERS_TEXTS`) viven en `markers.constants.ts`, y la clase expone
+`MARKERS_TEXTS` y `FormatingUtils` como propiedades para que la plantilla pueda
+leerlos. El `id` lo da el paquete `uuid` (`import { v4 as uuidv4 } from 'uuid'`).
+
+**La línea que hace que los badges tengan color.** En
+[`tailwind.css`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/tailwind.css):
+
+```css
+/* Classes built at runtime (badge-{{ color }} in markers-page) never appear written in full in
+   the sources, so Tailwind would skip them. This line adds them to the scan.
+   Keep it in sync with the keys of COLOR_LIST (shared.constants.ts). */
+@source inline("badge-{primary,secondary,success,accent,warning,info,neutral}");
+```
+
+### Cómo funciona por dentro
+
+**La lista vive en una señal.** `markers` es un `signal<Marker[]>`. Cada cambio
+(agregar, mover, borrar) crea **un arreglo nuevo** con `update` o `set`; nunca
+se hace `push` sobre el que ya está. Es la regla de las señales: sólo avisan
+cuando el valor cambia de identidad, y un `push` deja el mismo arreglo.
+
+**Un `id` por marcador y `track`.** `@for` necesita saber qué fila es cada
+marcador para no redibujar la lista entera. Como dos pines pueden tener el mismo
+color y hasta las mismas coordenadas, se les da un identificador único con
+`uuid` al crearlos, y `track marker.id` usa ese valor.
+
+**El color en orden.** `colorFromList` guarda la posición del próximo color en
+una propiedad **estática** de la clase (`nextColorIndex`), así sobrevive entre
+llamadas sin crear una instancia; el módulo (`%`) la hace volver a cero al
+llegar al final. `COLOR_LIST` cumple dos funciones a la vez: el valor (`#ff6596`)
+lo usa Mapbox para pintar el pin, y la clave (`primary`) la usa la plantilla
+para armar la clase del badge.
+
+**Por qué `color` se guarda en nuestro `Marker`.** El objeto de Mapbox sabe su
+color, pero no lo ofrece con un método público (lo guarda como `_color`, un
+detalle interno que puede cambiar). Guardarlo en nuestra interfaz evita depender
+de eso.
+
+**Un pin que se arrastra no avisa a la señal.** Al soltar el pin, Mapbox
+actualiza su propia posición, y `getLngLat()` ya devuelve la nueva. Pero la
+señal sigue con el mismo arreglo y los mismos objetos, así que Angular no
+vuelve a leer la plantilla. Por eso `dragend` reemplaza la entrada por una copia
+(`{ ...m }`): el arreglo es nuevo, la señal avisa, y la fila (que `track`
+reconoce por el `id`) vuelve a llamar a `getLngLat()`.
+
+**Volar al pin.** `flyTo` acepta como `center` cualquier `LngLatLike`, y
+`getLngLat()` devuelve justo eso; no hace falta desarmarlo en `[lng, lat]`. El
+zoom se mantiene en el valor actual de la señal.
+
+**Borrar tiene dos dueños.** El pin está en dos lugares: en el mapa (lo puso
+`addTo`) y en la lista. `marker.remove()` lo saca del mapa y `filter` lo saca
+de la lista. Si falta uno de los dos, el pin queda huérfano en pantalla o en el
+panel. `markerRemoveAll` hace lo mismo con todos y deja la lista vacía, y el
+`@if` del panel lo oculta.
+
+**Tailwind no genera lo que no ve.** Tailwind v4 recorre los archivos fuente
+buscando nombres de clase escritos tal cual; `badge-{{ ... }}` nunca aparece
+como `badge-success`, así que esa clase no entraría al CSS y el badge saldría
+sin color. `@source inline(...)` le dice qué clases generar aunque no las
+encuentre. Es el mismo mecanismo que en Tailwind v3 se llamaba *safelist*.
+
+**`type="button"` dentro de un `form`.** Un botón sin `type` dentro de un
+formulario es `submit`: al hacer clic enviaría el formulario y recargaría la
+página. Con `type="button"` sólo dispara su `(click)`.
+
+### Errores comunes
+
+- **Hacer `this.markers().push(nuevo)`.** El arreglo es el mismo, la señal no
+  avisa y el panel no cambia. Siempre `update` con un arreglo nuevo.
+- **`track $index`** en una lista que se reordena o se filtra: Angular reutiliza
+  las filas por posición y los datos se mezclan. Con el `id` único no pasa.
+- **Olvidar la clase en `@source inline(...)`** al agregar un color a
+  `COLOR_LIST`: el pin sale bien (Mapbox usa el hex) pero el badge del panel
+  sale sin color.
+- **Borrar sólo de la lista o sólo del mapa.** Queda un pin en pantalla sin fila
+  en el panel, o al revés.
+- **Esperar que la fila se actualice sola al arrastrar.** `getLngLat()` ya es
+  correcto, pero la plantilla no vuelve a leerlo hasta que la señal cambia.
+
+### Resumen
+
+- La lista de marcadores es un `signal<Marker[]>`; cada cambio crea un arreglo
+  nuevo.
+- `addMarker(position, color)` es el único camino: crea el pin, lo pone en el
+  mapa, le pone los listeners y lo agrega a la lista con un `id` de `uuid`.
+- `colorFromList` recorre `COLOR_LIST` en orden con un índice estático.
+- `dragend` reemplaza la entrada por una copia para que la plantilla relea
+  `getLngLat()`.
+- Borrar es `marker.remove()` más `filter`; volar es `flyTo` con `getLngLat()`.
+- Las clases armadas en tiempo de ejecución van en `@source inline(...)` de
+  `tailwind.css`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué después de arrastrar un pin la fila del panel no muestra las coordenadas nuevas, si `getLngLat()` ya devuelve la posición correcta?
+
+**Respuesta:**
+
+Porque la señal no cambió. Angular vuelve a leer la plantilla cuando una señal
+que usa recibe un valor nuevo; el objeto de Mapbox cambió por dentro, pero el
+arreglo y los objetos de la señal son los mismos. La solución es reemplazar la
+entrada por una copia dentro de `update`: el arreglo es nuevo, la señal avisa y
+la fila vuelve a llamar a `getLngLat()`.
+
+#### 2. ¿Por qué `badge-{{ color }}` no se pinta aunque la clase exista en daisyUI?
+
+**Respuesta:**
+
+Porque Tailwind v4 sólo genera las clases que encuentra escritas completas en
+los archivos fuente, y una clase armada por interpolación nunca aparece así.
+Hay que declararlas con `@source inline("badge-{primary,secondary,...}")` en el
+CSS de Tailwind (lo que en v3 era la *safelist*), o escribirlas completas en
+algún lugar que Tailwind recorra.
+
+#### 3. ¿Qué pasa si un botón dentro de un `<form>` no lleva `type="button"`?
+
+**Respuesta:**
+
+Es `submit` por defecto: al hacer clic envía el formulario y el navegador
+recarga la página, además de ejecutar el `(click)`. Con `type="button"` el
+botón sólo ejecuta su manejador. Aquí el `form` es sólo por la apariencia del
+`fieldset` de daisyUI, así que todos los botones lo llevan.
+
+#### 4. ¿Por qué cada marcador lleva un `id` propio en vez de usar `track $index`?
+
+**Respuesta:**
+
+Porque la lista cambia de forma: se agregan al principio, se borran del medio.
+Con `$index`, Angular reutiliza las filas por posición y los datos de una fila
+pueden quedar en el nodo de otra. Con un identificador que no se repite (aquí lo
+da `uuid`), cada fila sigue a su marcador aunque cambie de lugar.
+
+<!-- /study-guide:section:maps-mp7-markers-list -->
