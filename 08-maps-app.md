@@ -11,7 +11,8 @@ señales. Tiene tres rutas: `fullscreen` (un mapa a pantalla completa con un
 pin, un control de zoom, las coordenadas del centro y un botón para volver al
 inicio), `markers` (un clic en el mapa agrega un pin arrastrable; un panel
 los lista con su color y sus coordenadas, y permite volar hasta uno o
-borrarlo) y `houses`, que por ahora es sólo un marcador de posición.
+borrarlo) y `houses` (una grilla de tarjetas, cada una con su propio mini
+mapa centrado en la casa).
 
 **Proyecto:** `08-maps-app/`. **Sitio publicado:**
 [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen).
@@ -47,6 +48,10 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
   señal con un color en orden, volar hasta uno, borrarlo, y por qué Tailwind
   no pinta una clase armada en tiempo de ejecución
   ([Módulo MP7](#módulo-mp7-una-lista-de-marcadores-agregar-con-clic-volar-borrar)).
+- **Un mini mapa reutilizable.** El mapa como componente con `input.required`,
+  una vista previa sin interacción, un mapa por tarjeta y por qué en la
+  plantilla sólo van funciones puras
+  ([Módulo MP8](#módulo-mp8-casas-un-mini-mapa-reutilizable-con-input)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1276,7 +1281,7 @@ export interface Marker {
 **Los colores.** En
 [`shared.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/constants/shared.constants.ts)
 y
-[`formating.utils.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/utils/formating.utils.ts):
+[`colorization.utils.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/utils/colorization.utils.ts):
 
 ```ts
 // Colors for the markers. The keys are daisyUI color names, so the list can build a class from
@@ -1297,12 +1302,20 @@ export const COLOR_LIST = {
 // Position of the next color. It lives on the class, so it survives between calls
 private static nextColorIndex = 0
 
-// Returns the colors of COLOR_LIST one after another and starts over at the end
+// Returns the names of COLOR_LIST ('primary', 'secondary'...) one after another and starts
+// over at the end. Each call moves the index, so call it once per item when the data is
+// created (in a .ts), never from a template: a binding runs on every render and would get
+// a different color each time
+static colorKeyFromList(): ColorKey {
+  const keys = Object.keys(COLOR_LIST) as ColorKey[]
+  const key = keys[ColorizationUtils.nextColorIndex]
+  ColorizationUtils.nextColorIndex = (ColorizationUtils.nextColorIndex + 1) % keys.length
+  return key
+}
+
+// Same sequence, but the hex value (what Mapbox needs to paint a pin)
 static colorFromList() {
-  const colors = Object.values(COLOR_LIST)
-  const color = colors[FormatingUtils.nextColorIndex]
-  FormatingUtils.nextColorIndex = (FormatingUtils.nextColorIndex + 1) % colors.length
-  return color
+  return COLOR_LIST[ColorizationUtils.colorKeyFromList()]
 }
 
 // Name of a color in COLOR_LIST ('primary', 'info'...) given its hex value, or null if it is not there.
@@ -1327,7 +1340,7 @@ markers = signal<Marker[]>([])
 
 ```ts
 // A click anywhere on the map adds a marker there. Mapbox gives the point as `lngLat`
-map.on('click', (event) => this.addMarker(event.lngLat, FormatingUtils.colorFromList()))
+map.on('click', (event) => this.addMarker(event.lngLat, ColorizationUtils.colorFromList()))
 ```
 
 ```ts
@@ -1394,7 +1407,7 @@ un `fieldset` de daisyUI (sin lógica de formulario: sólo la apariencia):
         <li class="list-row items-center py-2">
           <!-- A badge in the color of the pin. The hex becomes a daisyUI name (badge-primary);
                those classes are listed in tailwind.css, or Tailwind would not generate them -->
-          <span class="badge badge-{{ FormatingUtils.colorKeyByName(marker.color) }} badge-sm"></span>
+          <span class="badge badge-{{ ColorizationUtils.colorKeyByName(marker.color) }} badge-sm"></span>
           <!-- Read from the Mapbox object on every render, so a dragged pin shows where it landed -->
           <span class="text-xs"
             >{{ marker.mapboxMarker.getLngLat().lng | number: '1.4-4' }},
@@ -1420,7 +1433,7 @@ un `fieldset` de daisyUI (sin lógica de formulario: sólo la apariencia):
 ```
 
 Los textos (`MARKERS_TEXTS`) viven en `markers.constants.ts`, y la clase expone
-`MARKERS_TEXTS` y `FormatingUtils` como propiedades para que la plantilla pueda
+`MARKERS_TEXTS` y `ColorizationUtils` como propiedades para que la plantilla pueda
 leerlos. El `id` lo da el paquete `uuid` (`import { v4 as uuidv4 } from 'uuid'`).
 
 **La línea que hace que los badges tengan color.** En
@@ -1445,10 +1458,11 @@ marcador para no redibujar la lista entera. Como dos pines pueden tener el mismo
 color y hasta las mismas coordenadas, se les da un identificador único con
 `uuid` al crearlos, y `track marker.id` usa ese valor.
 
-**El color en orden.** `colorFromList` guarda la posición del próximo color en
-una propiedad **estática** de la clase (`nextColorIndex`), así sobrevive entre
-llamadas sin crear una instancia; el módulo (`%`) la hace volver a cero al
-llegar al final. `COLOR_LIST` cumple dos funciones a la vez: el valor (`#ff6596`)
+**El color en orden.** `colorKeyFromList` guarda la posición del próximo color
+en una propiedad **estática** de la clase (`nextColorIndex`), así sobrevive
+entre llamadas sin crear una instancia; el módulo (`%`) la hace volver a cero
+al llegar al final. `colorFromList` devuelve el hex de ese mismo nombre
+(`ColorKey` es el tipo `'primary' | 'secondary' | ...`). `COLOR_LIST` cumple dos funciones a la vez: el valor (`#ff6596`)
 lo usa Mapbox para pintar el pin, y la clave (`primary`) la usa la plantilla
 para armar la clase del badge.
 
@@ -1504,7 +1518,8 @@ página. Con `type="button"` sólo dispara su `(click)`.
   nuevo.
 - `addMarker(position, color)` es el único camino: crea el pin, lo pone en el
   mapa, le pone los listeners y lo agrega a la lista con un `id` de `uuid`.
-- `colorFromList` recorre `COLOR_LIST` en orden con un índice estático.
+- `colorKeyFromList` recorre `COLOR_LIST` en orden con un índice estático;
+  `colorFromList` da el hex del mismo color.
 - `dragend` reemplaza la entrada por una copia para que la plantilla relea
   `getLngLat()`.
 - Borrar es `marker.remove()` más `filter`; volar es `flyTo` con `getLngLat()`.
@@ -1552,3 +1567,298 @@ pueden quedar en el nodo de otra. Con un identificador que no se repite (aquí l
 da `uuid`), cada fila sigue a su marcador aunque cambie de lugar.
 
 <!-- /study-guide:section:maps-mp7-markers-list -->
+
+<!-- study-guide:section:maps-mp8-houses-mini-map -->
+
+## Módulo MP8: Casas: un mini mapa reutilizable con `input`
+
+### El problema
+
+Las dos páginas anteriores tienen **un** mapa que ocupa la pantalla. La página
+`houses` muestra una grilla de tarjetas, una por casa, y cada tarjeta quiere su
+propio mapa pequeño, centrado en esa casa y con un pin, en el lugar donde iría
+la foto. Las preguntas nuevas: ¿cómo se convierte el mapa en un **componente**
+que recibe sus coordenadas desde afuera?, ¿qué sobra de las páginas anteriores
+cuando el mapa es sólo una vista previa?, y ¿cómo se le da un color a cada
+etiqueta desde la plantilla sin que cambie en cada render?
+
+### El código del repositorio
+
+**Los datos.** En
+[`houses.interfaces.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/interfaces/houses.interfaces.ts)
+y
+[`houses.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/constants/houses.constants.ts):
+
+```ts
+// One house of the listing. lngLat is where its mini map centers and puts the pin
+export interface HouseProperty {
+  id: string
+  name: string
+  description: string
+  price: number
+  lngLat: Coordinates
+  tags: string[]
+}
+```
+
+```ts
+// Fake data for the houses page, as a signal so the page can treat it like data that could
+// change later. A real app would get it from a service; here a constant keeps the lesson short.
+// uuid gives every house an id that never repeats, so @for can track the cards by it
+export const PROPERTY_LISTING = signal<HouseProperty[]>([
+  {
+    id: uuid(),
+    name: 'Serenity Villa',
+    description: 'A relaxing retreat with panoramic sea views and lush gardens.',
+    price: 500_000,
+    lngLat: { lng: -0.861526, lat: 41.65649 },
+    tags: ['Villa', 'Sea', 'Gardens'],
+  },
+  // ... three more houses
+])
+```
+
+**El mini mapa.** En
+[`mini-map.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/components/mini-map/mini-map.component.ts):
+
+```ts
+// A small, static preview of one place: the map centered on it and a pin on top.
+// Each card of the houses page has its own; nothing to zoom or drag here, so there are no
+// signals or effects, and the only listener is the one that logs errors (the fullscreen
+// page explains the rest)
+@Component({
+  selector: 'app-mini-map',
+  imports: [],
+  templateUrl: './mini-map.component.html',
+})
+export class MiniMapComponent implements AfterViewInit {
+  private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('map')
+  private readonly destroyRef = inject(DestroyRef)
+  // The place to show, as { lng, lat }. Required: a mini map without a place makes no sense
+  lngLat = input.required<Coordinates>()
+  // Optional: a card can ask for a closer or wider view
+  zoom = input(MAP_CONFIG.zoom)
+
+  ngAfterViewInit(): void {
+    mapboxgl.accessToken = environment.mapboxKey
+    const mapContainer = this.mapContainer().nativeElement
+
+    if (!mapContainer) return
+
+    const map = new mapboxgl.Map({
+      container: mapContainer,
+      style: MAP_CONFIG.style,
+      center: this.lngLat(), // Mapbox accepts { lng, lat } as well as [lng, lat]
+      zoom: this.zoom(),
+      // A preview, not a map to explore: no drag, no scroll zoom, no double-click zoom
+      interactive: false,
+    })
+
+    this.mapListeners(map)
+
+    // The pin is created with the map in hand, so there is no signal to wait for
+    new mapboxgl.Marker({ ...MARKER_CONFIG }).setLngLat(this.lngLat()).addTo(map)
+
+    this.destroyRef.onDestroy(() => map.remove())
+  }
+
+  mapListeners(map: mapboxgl.Map) {
+    map.on('error', (event) => console.error('Mapbox error:', event.error))
+  }
+}
+```
+
+Su plantilla es un solo `div`:
+
+```html
+<!-- Mapbox draws the map here. Full width of the card and a fixed height (h-64 = 16rem);
+     without a height the map would be invisible -->
+<div #map class="w-full h-64"></div>
+```
+
+**La página.** En
+[`houses-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/houses-page/houses-page.component.ts)
+y su
+[plantilla](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/houses-page/houses-page.component.html):
+
+```ts
+// A grid of cards, one per house, each with its own small map (MiniMapComponent).
+// There is no map code here: the page only passes each house's position to the mini map
+@Component({
+  selector: 'app-houses-page',
+  imports: [MiniMapComponent],
+  templateUrl: './houses-page.component.html',
+})
+export default class HousesPageComponent {
+  houses = PROPERTY_LISTING
+  // Exposed so the template can pick a badge color by position
+  readonly ColorizationUtils = ColorizationUtils
+}
+```
+
+```html
+<!-- One daisyUI card per house; the grid goes from one column to three as the screen grows -->
+<section class="w-full grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4">
+  @for (house of houses(); track house.id; let i = $index) {
+    <div class="card bg-base-100 w-96 shadow-sm">
+      <!-- One map per card, centered on the house with a pin on it, where the photo would go -->
+      <app-mini-map [lngLat]="house.lngLat" />
+      <div class="card-body">
+        <h2 class="card-title">
+          {{ house.name }}
+          <!-- Only the first house of the list is marked as new -->
+          @if (i === 0) {
+            <div class="badge badge-secondary rounded-3xl">NEW</div>
+          }
+        </h2>
+        <p>
+          {{ house.description }}
+        </p>
+        <div class="card-actions justify-end">
+          <!-- A color per tag, by position: colorKeyAt has no state, so it is safe in a binding
+               (colorKeyFromList moves an index on every call and would change on each render) -->
+          @for (tag of house.tags; track tag; let j = $index) {
+            <div class="badge badge-soft badge-{{ ColorizationUtils.colorKeyAt(j) }}">
+              {{ tag }}
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</section>
+```
+
+**Las dos formas de pedir un color.** En
+[`colorization.utils.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/utils/colorization.utils.ts):
+
+```ts
+// Returns the names of COLOR_LIST ('primary', 'secondary'...) one after another and starts
+// over at the end. Each call moves the index, so call it once per item when the data is
+// created (in a .ts), never from a template: a binding runs on every render and would get
+// a different color each time
+static colorKeyFromList(): ColorKey {
+  const keys = Object.keys(COLOR_LIST) as ColorKey[]
+  const key = keys[ColorizationUtils.nextColorIndex]
+  ColorizationUtils.nextColorIndex = (ColorizationUtils.nextColorIndex + 1) % keys.length
+  return key
+}
+
+// The name at a position, wrapping around. No state, so it is safe in a template with $index
+static colorKeyAt(index: number): ColorKey {
+  const keys = Object.keys(COLOR_LIST) as ColorKey[]
+  return keys[index % keys.length]
+}
+```
+
+### Cómo funciona por dentro
+
+**El mapa recibe su lugar con `input.required`.** El componente no sabe de
+casas: recibe unas coordenadas y las usa para centrar el mapa y poner el pin.
+`input.required` obliga a pasarlas (`<app-mini-map [lngLat]="house.lngLat" />`);
+si falta el binding, el compilador avisa. Los inputs son señales: se leen con
+`this.lngLat()`. Como el mapa se crea en `ngAfterViewInit`, el valor ya llegó
+cuando se lee.
+
+**Mapbox acepta `{ lng, lat }` tal cual.** `center` y `setLngLat` reciben un
+`LngLatLike`: sirve `[lng, lat]`, `{ lng, lat }` o un `LngLat`. Por eso el
+`Coordinates` de la casa va directo, sin convertirlo a arreglo.
+
+**`interactive: false`.** El mini mapa es una vista previa: no se arrastra, no
+hace zoom con la rueda ni con doble clic. Con esa opción Mapbox no registra
+esos manejadores. Y como nada cambia desde afuera, sobran las señales de zoom
+y coordenadas, el `effect` y los listeners de las otras páginas; queda sólo el
+de `error`.
+
+**Un mapa por tarjeta.** Cada `<app-mini-map>` es una instancia del componente
+con su propio `Map` de Mapbox. Cuatro casas, cuatro mapas, cuatro descargas de
+teselas (las imágenes del mapa). Para una grilla corta está bien; con cientos
+de tarjetas habría que mostrar una imagen estática y crear el mapa sólo al
+pasar el ratón o al entrar en pantalla. Cada instancia libera el suyo con
+`map.remove()` en `onDestroy`.
+
+**El pin sin señal de por medio.** En `markers`, `addMarker` necesita leer
+`this.map()` porque lo llaman después, desde el clic. Aquí el pin se crea en el
+mismo lugar donde se creó el mapa, con la variable `map` a mano, así que no
+hace falta guardar el mapa en una señal. La primera versión del componente
+copió el `addMarker` de `markers` con su `if (!this.map()) return`, y como
+nadie hacía `this.map.set(map)`, el pin nunca aparecía.
+
+**Un color por etiqueta, desde la plantilla.** `colorKeyFromList()` avanza un
+índice en cada llamada. Si se usara en el binding `badge-{{ ... }}`, Angular lo
+evaluaría en cada render y cada etiqueta cambiaría de color sola. `colorKeyAt(j)`
+no tiene estado: para la misma posición devuelve siempre el mismo nombre, así
+que es la que va en la plantilla, con `let j = $index` del `@for` interno. La
+regla general: en una plantilla, sólo funciones puras.
+
+**`PROPERTY_LISTING` es una señal en un archivo de constantes.** Es un atajo de
+la lección: la página la trata como si viniera de un servicio (`houses()`), y
+el día que haya servicio sólo cambia de dónde sale. `uuid()` se llama al cargar
+el módulo, una vez por casa.
+
+### Errores comunes
+
+- **Copiar `addMarker` con `this.map()` sin setear la señal.** El pin no aparece
+  y no hay error: el `return` temprano se lo traga. Si el mapa está en una
+  variable, úsala.
+- **Pasar `house.lngLat` como `[lng, lat]`** a mano: no hace falta, Mapbox
+  acepta el objeto.
+- **Una función con estado en la plantilla** (`colorKeyFromList()` en el
+  `badge-{{ ... }}`): los colores cambian en cada render.
+- **Olvidar la altura del `div`.** Igual que en el Módulo MP2: sin `h-64` (o
+  una altura cualquiera) el mapa mide cero y no se ve.
+- **Dejar `interactive` por defecto** en una vista previa: la rueda del ratón
+  hace zoom en el mapa en vez de desplazar la página.
+
+### Resumen
+
+- `input.required<Coordinates>()` convierte el mapa en un componente que recibe
+  su lugar; se lee como señal (`this.lngLat()`).
+- `center` y `setLngLat` aceptan `{ lng, lat }` directo.
+- `interactive: false` para una vista previa; sin zoom ni arrastre no hacen
+  falta señales ni `effect`.
+- Pin creado con la variable `map` a mano; una señal sólo si alguien lo necesita
+  después.
+- En la plantilla, `colorKeyAt($index)`; `colorKeyFromList()` sólo en el `.ts`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué diferencia hay entre `input()` e `input.required()` y cómo se lee el valor?
+
+**Respuesta:**
+
+Los dos declaran un input como señal. `input(valorPorDefecto)` es opcional y
+arranca con ese valor; `input.required<T>()` obliga a que el padre pase el
+binding, y el compilador avisa si falta. Se lee llamándolo, `this.lngLat()`,
+igual que cualquier señal, y se puede usar en un `computed` o un `effect`.
+
+#### 2. ¿Por qué no conviene llamar una función con estado desde un binding de la plantilla?
+
+**Respuesta:**
+
+Porque Angular evalúa los bindings en cada ciclo de detección de cambios, no
+una vez. Una función que cambia algo al llamarse (un contador, un índice)
+devuelve un valor distinto cada vez, y la vista cambia sola sin que los datos
+hayan cambiado. En la plantilla van funciones puras: el mismo argumento, el
+mismo resultado.
+
+#### 3. ¿Qué pasa con una grilla de cien tarjetas si cada una crea su mapa de Mapbox?
+
+**Respuesta:**
+
+Cien instancias de `Map`, cada una con su contexto WebGL y sus teselas: la
+página se vuelve lenta y el navegador puede quedarse sin contextos. La salida
+habitual es mostrar una imagen estática del mapa en la tarjeta y crear el mapa
+real sólo cuando la tarjeta entra en pantalla o el usuario interactúa con ella.
+
+#### 4. ¿Por qué el mini mapa no guarda el mapa en una señal, si las otras páginas sí?
+
+**Respuesta:**
+
+Porque nadie lo necesita después. En `fullscreen` y `markers` el mapa se lee
+desde un `effect` o desde manejadores que corren más tarde (el clic, el
+deslizador), y la señal es la forma de llegar a él. En el mini mapa todo pasa
+en `ngAfterViewInit`, con la variable `map` a mano; una señal sería estado que
+nadie lee.
+
+<!-- /study-guide:section:maps-mp8-houses-mini-map -->

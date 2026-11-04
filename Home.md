@@ -43,8 +43,9 @@ que es pública y de sólo lectura. También está como sitio web en
   - [Parte 8: Maps App](08-maps-app) — `08-maps-app/`, una aplicación de
     mapas con Mapbox GL JS: la clave de Mapbox, el mapa con un pin, un control
     de zoom con señales, el título de la página con `TitleStrategy`, las
-    coordenadas y los controles del mapa, marcadores arrastrables y una lista
-    de marcadores que se agregan con un clic.
+    coordenadas y los controles del mapa, marcadores arrastrables, una lista
+    de marcadores que se agregan con un clic y un mini mapa reutilizable por
+    tarjeta.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.
