@@ -52,6 +52,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
   una vista previa sin interacción, un mapa por tarjeta y por qué en la
   plantilla sólo van funciones puras
   ([Módulo MP8](#módulo-mp8-casas-un-mini-mapa-reutilizable-con-input)).
+- **Limpieza antes del refactor.** Textos en constantes, el panel con clases
+  del tema, el pin propio como fábrica y lo que sobraba
+  ([Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -318,7 +321,7 @@ ventana menos el navbar de 64 px:
 .map-container {
   width: 100%;
   // Subtract the height of the header (64px) from the viewport height
-  height: calc(99vh - #{$controls-header-height});
+  height: calc(99vh - #{$header-height});
 }
 ```
 
@@ -352,9 +355,11 @@ export default class FullscreenMapPageComponent implements AfterViewInit {
       style: FS_MAP_CONFIG.style,
       center: FS_MAP_CONFIG.center, // [lng, lat]
       zoom: this.zoomLevel(),
+      pitch: FS_MAP_CONFIG.pitch,
     })
-    // The pin: it is only visible once it is added to the map
-    const marker = new mapboxgl.Marker({
+    // The pin: it is only visible once it is added to the map. Nothing reads it afterwards,
+    // so there is no variable to keep
+    new mapboxgl.Marker({
       color: FS_MARKER_CONFIG.color,
       draggable: FS_MARKER_CONFIG.draggable,
     })
@@ -958,16 +963,23 @@ Y la parte nueva del panel en la plantilla:
 
 ```html
 <!-- Center of the map, updated by the 'moveend' listener; the number pipe keeps 4 decimals -->
-<h3 class="text-lg font-bold mt-4">Coordinates</h3>
-<span class="text-gray-500 font-normal mx-4 text-sm">
+<h3 class="text-lg font-bold mt-4">{{ FS_TEXTS.COORDINATES_LABEL }}</h3>
+<span class="text-base-content/70 font-normal mx-4 text-sm">
   Lng: <span class="font-bold">{{ coordinates()?.lng | number: '1.4-4' }}</span>
 </span>
-<span class="text-gray-500 font-normal mx-4 text-sm">
+<span class="text-base-content/70 font-normal mx-4 text-sm">
   Lat: <span class="font-bold">{{ coordinates()?.lat | number: '1.4-4' }}</span>
 </span>
 
 <!-- Flies back to the initial center and zoom; the signals follow the map, not the other way round -->
-<button class="btn btn-accent text-amber-50 mt-4 w-full" (click)="reset()">Reset</button>
+<button class="btn btn-accent mt-4 w-full" (click)="reset()">{{ FS_TEXTS.RESET }}</button>
+```
+
+Los textos (`FS_TEXTS`) viven en `fullscreen.constants.ts` y las clases del panel
+son de daisyUI (el porqué, en el
+[Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor)).
+
+```html
 ```
 
 ### Cómo funciona por dentro
@@ -1080,7 +1092,7 @@ de marcadores en la que termina se explica en el
 
 ```ts
 // The whole config object goes to Marker: it reads color, draggable and element and ignores
-// the rest. Swap MK_MARKER_CONFIG for MK_MARKER_CONFIG_PIN to get the custom pin
+// the rest. Swap MK_MARKER_CONFIG for mkMarkerConfigPin() to get the custom pin
 addMarker(position: mapboxgl.LngLatLike, color: string) {
   const mapboxMarker = new mapboxgl.Marker({ ...MK_MARKER_CONFIG, color })
     .setLngLat(position)
@@ -1111,15 +1123,7 @@ Las dos configuraciones están en
 export const MK_COORDINATES: Location = LOCATIONS['SMO']
 export const MK_MAP_CONFIG: MapOptions = { ...MAP_CONFIG, center: MK_COORDINATES }
 
-const size = '50px'
-
-// Custom pin: an empty div whose background is the image; Mapbox places it on the map.
-// It is only visible once it is added to the map
-const pin = document.createElement('div')
-pin.style.backgroundImage = MARKER_BG_IMG
-pin.style.backgroundSize = 'contain'
-pin.style.width = size
-pin.style.height = size
+const PIN_SIZE = '50px'
 
 // Two ways to draw the marker. The page uses one of them (see markers-page.component.ts)
 
@@ -1131,14 +1135,31 @@ export const MK_MARKER_CONFIG: MarkerOptions = {
   draggable: true,
 }
 
-// 2. Our own pin: `element` replaces the default drawing (color is ignored then)
-export const MK_MARKER_CONFIG_PIN: MarkerOptions = {
+// 2. Our own pin: `element` replaces the default drawing (color is ignored then).
+// A function, not an object: each call creates a new div, because one DOM element cannot
+// sit on two markers at once, and nothing touches `document` while the module loads
+export const mkMarkerConfigPin = (): MarkerOptions => ({
   ...MARKER_CONFIG,
   position: MK_COORDINATES,
   // The pin is the cursor icon from public/ (served from the site root)
   backgroundImage: MARKER_BG_IMG,
-  element: pin,
+  element: createPinElement(MARKER_BG_IMG, PIN_SIZE),
   draggable: true,
+})
+```
+
+`createPinElement` está en `maps/utils/marker.utils.ts`:
+
+```ts
+// Builds the element of a custom pin: an empty div whose background is the image.
+// Mapbox places it on the map instead of its own pin; it is only visible once it is added
+export function createPinElement(backgroundImage: string, size: string): HTMLDivElement {
+  const pin = document.createElement('div')
+  pin.style.backgroundImage = backgroundImage
+  pin.style.backgroundSize = 'contain'
+  pin.style.width = size
+  pin.style.height = size
+  return pin
 }
 ```
 
@@ -1197,10 +1218,12 @@ y cambian sólo el centro y el marcador. Así cada página elige su lugar en
   propio: con `element` el color se ignora.
 - **Olvidar `backgroundSize`.** La imagen se dibuja a su tamaño natural y queda
   cortada o diminuta dentro del `div`.
-- **Crear el `div` con `document.createElement` fuera del navegador.** Aquí vive
-  en un archivo de constantes, que se ejecuta al cargar el módulo; en una app
-  con renderizado en el servidor (SSR) no habría `document` y fallaría. En esta
-  app, que es una SPA, no pasa.
+- **Crear el `div` con `document.createElement` al cargar el módulo**, en una
+  constante. Corre aunque la página no se abra, en una app con renderizado en
+  el servidor (SSR) no habría `document`, y un solo elemento no puede estar en
+  dos marcadores. Por eso `createPinElement` es una función y
+  `mkMarkerConfigPin()` también
+  ([Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor)).
 
 ### Resumen
 
@@ -1346,7 +1369,7 @@ map.on('click', (event) => this.addMarker(event.lngLat, ColorizationUtils.colorF
 ```ts
 // Creates the Mapbox marker, puts it on the map and adds it to the list.
 // The whole config object goes to Marker: it reads color, draggable and element and ignores
-// the rest. Swap MK_MARKER_CONFIG for MK_MARKER_CONFIG_PIN to get the custom pin
+// the rest. Swap MK_MARKER_CONFIG for mkMarkerConfigPin() to get the custom pin
 addMarker(position: mapboxgl.LngLatLike, color: string) {
   const mapboxMarker = new mapboxgl.Marker({ ...MK_MARKER_CONFIG, color })
     .setLngLat(position)
@@ -1616,6 +1639,10 @@ export const PROPERTY_LISTING = signal<HouseProperty[]>([
   },
   // ... three more houses
 ])
+
+// View of every mini map: close enough to see the streets, tilted for a bit of perspective
+export const HOUSES_ZOOM = 15
+export const HOUSES_PITCH = 60
 ```
 
 **El mini mapa.** En
@@ -1638,6 +1665,8 @@ export class MiniMapComponent implements AfterViewInit {
   lngLat = input.required<Coordinates>()
   // Optional: a card can ask for a closer or wider view
   zoom = input(MAP_CONFIG.zoom)
+  // Tilt in degrees: 0 is seen from above
+  pitch = input(MAP_CONFIG.pitch)
 
   ngAfterViewInit(): void {
     mapboxgl.accessToken = environment.mapboxKey
@@ -1650,6 +1679,7 @@ export class MiniMapComponent implements AfterViewInit {
       style: MAP_CONFIG.style,
       center: this.lngLat(), // Mapbox accepts { lng, lat } as well as [lng, lat]
       zoom: this.zoom(),
+      pitch: this.pitch(),
       // A preview, not a map to explore: no drag, no scroll zoom, no double-click zoom
       interactive: false,
     })
@@ -1693,6 +1723,9 @@ export default class HousesPageComponent {
   houses = PROPERTY_LISTING
   // Exposed so the template can pick a badge color by position
   readonly ColorizationUtils = ColorizationUtils
+  // Every card uses the same zoom and tilt
+  readonly HOUSES_ZOOM = HOUSES_ZOOM
+  readonly HOUSES_PITCH = HOUSES_PITCH
 }
 ```
 
@@ -1702,7 +1735,7 @@ export default class HousesPageComponent {
   @for (house of houses(); track house.id; let i = $index) {
     <div class="card bg-base-100 w-96 shadow-sm">
       <!-- One map per card, centered on the house with a pin on it, where the photo would go -->
-      <app-mini-map [lngLat]="house.lngLat" />
+      <app-mini-map [lngLat]="house.lngLat" [zoom]="HOUSES_ZOOM" [pitch]="HOUSES_PITCH" />
       <div class="card-body">
         <h2 class="card-title">
           {{ house.name }}
@@ -1862,3 +1895,191 @@ en `ngAfterViewInit`, con la variable `map` a mano; una señal sería estado que
 nadie lee.
 
 <!-- /study-guide:section:maps-mp8-houses-mini-map -->
+
+<!-- study-guide:section:maps-mp9-cleanup -->
+
+## Módulo MP9: Limpieza antes del refactor
+
+### El problema
+
+Las tres páginas con mapa (`fullscreen`, `markers` y el mini mapa de `houses`)
+repiten el mismo código para crear el mapa, y los marcadores de `markers` se
+pierden al cambiar de ruta. Los módulos que siguen sacan eso a un componente
+`app-map` y a un servicio. Antes de mover nada conviene quitar lo que estorba:
+textos sueltos en una plantilla, un panel con su propio SCSS y colores fijos,
+un elemento del DOM creado al cargar un módulo, una variable que nadie lee, un
+`pitch` que nadie pasa y un test que buscaba la plantilla de `ng new`. Ninguno
+de estos cambios altera lo que se ve; dejan el terreno parejo.
+
+### El código del repositorio
+
+**Textos en constantes.** `markers` ya tenía `MARKERS_TEXTS`; `fullscreen`
+tenía «Zoom Level», «Coordinates» y «Reset» escritos en la plantilla. Ahora
+están en
+[`fullscreen.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/constants/fullscreen.constants.ts):
+
+```ts
+// Texts of the controls panel, in one place so the template has no loose strings
+export const FS_TEXTS = {
+  ZOOM_LABEL: 'Zoom Level',
+  COORDINATES_LABEL: 'Coordinates',
+  RESET: 'Reset',
+}
+```
+
+**El panel con clases del tema.** El `section.controls` de `fullscreen` tenía su
+estilo en `styles.scss`, con un fondo `#f8f8f8` y un borde `#e2e8f0` fijos que
+no seguían al tema `cyberpunk`. Ahora usa las mismas clases de daisyUI que el
+panel de `markers`
+([`fullscreen-map-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.html)):
+
+```html
+<!-- Floating zoom control: the slider moves the map and the map moves the slider.
+     daisyUI classes (bg-base-100, border-base-300...) follow the theme; z-10 keeps it over the map -->
+<section
+  class="fixed bottom-10 right-5 z-10 w-72 bg-base-100 border border-base-300 rounded-box p-4 shadow-lg"
+>
+  <h2 class="text-xl font-bold mb-2">
+    {{ FS_TEXTS.ZOOM_LABEL }}
+    <small class="text-base-content/70 font-normal mx-4">{{ zoomLevel() | number: '1.0-0' }}</small>
+  </h2>
+```
+
+De `styles.scss` se fueron `.controls` y sus ocho variables; queda
+`.map-container` con `$header-height`.
+
+**El pin propio como fábrica.** `markers.constants.ts` creaba el `div` del pin
+con `document.createElement` al cargar el módulo y lo guardaba en una constante.
+Ahora lo crea una función en
+[`marker.utils.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/utils/marker.utils.ts),
+y la configuración del pin propio es también una función:
+
+```ts
+// Builds the element of a custom pin: an empty div whose background is the image.
+// Mapbox places it on the map instead of its own pin; it is only visible once it is added
+export function createPinElement(backgroundImage: string, size: string): HTMLDivElement {
+  const pin = document.createElement('div')
+  pin.style.backgroundImage = backgroundImage
+  pin.style.backgroundSize = 'contain'
+  pin.style.width = size
+  pin.style.height = size
+  return pin
+}
+```
+
+```ts
+// 2. Our own pin: `element` replaces the default drawing (color is ignored then).
+// A function, not an object: each call creates a new div, because one DOM element cannot
+// sit on two markers at once, and nothing touches `document` while the module loads
+export const mkMarkerConfigPin = (): MarkerOptions => ({
+  ...MARKER_CONFIG,
+  position: MK_COORDINATES,
+  // The pin is the cursor icon from public/ (served from the site root)
+  backgroundImage: MARKER_BG_IMG,
+  element: createPinElement(MARKER_BG_IMG, PIN_SIZE),
+  draggable: true,
+})
+```
+
+**`pitch` con un valor que se usa.** `MAP_CONFIG` tenía `pitch: 45`, pero
+`fullscreen` y `markers` no lo pasaban al mapa y `houses` pasa el suyo
+(`HOUSES_PITCH = 60`). Ahora la base es `pitch: 0` (visto desde arriba), las
+dos páginas lo pasan, y el que quiere inclinar lo dice.
+
+**Lo que sobraba.** En `fullscreen`, `const marker = new mapboxgl.Marker(...)`
+guardaba un pin que nadie leía: queda la expresión sin la variable. En
+`app.ts`, la señal `title` que deja `ng new`. En `app.spec.ts`, el test que
+buscaba un `<h1>` con «Hello, maps-app» (la plantilla inicial, que ya no
+existe); el que queda comprueba que la app se crea.
+
+### Cómo funciona por dentro
+
+**Textos en un objeto.** Un texto escrito en la plantilla es fácil de escribir
+y difícil de encontrar después: para cambiarlo o traducirlo hay que buscar en
+el HTML. En un objeto de constantes están todos juntos, y la plantilla los lee
+como `FS_TEXTS.RESET`; el componente lo expone con `readonly FS_TEXTS = FS_TEXTS`
+para que la plantilla lo vea.
+
+**Clases del tema en vez de colores fijos.** `bg-base-100`, `border-base-300` y
+`text-base-content/70` son variables de daisyUI que cambian con el tema: en
+`cyberpunk` dan un fondo claro y en `dark` uno oscuro. Un `#f8f8f8` en SCSS se
+queda igual con cualquier tema y desentona. La regla: en una app con daisyUI,
+los colores salen del tema.
+
+**Una función que crea el DOM.** Un `document.createElement` en el nivel
+superior de un archivo corre cuando el archivo se importa, aunque la página no
+se abra, y crea **un solo** elemento. Mapbox pone ese elemento en el mapa; si
+dos marcadores usaran la misma constante, el segundo se lo quitaría al primero
+(un nodo no puede estar en dos lugares). Con una función, cada llamada devuelve
+un `div` nuevo, y nada toca `document` hasta que hace falta.
+
+**`pitch`.** Es la inclinación del mapa en grados: 0 es un plano visto desde
+arriba, 60 es casi una vista en perspectiva. Una opción que está en la
+configuración y no se pasa al mapa es una promesa que no se cumple; o se pasa o
+se quita.
+
+### Errores comunes
+
+- **Mezclar colores de Tailwind con los del tema** (`text-gray-500`,
+  `text-amber-50`): se ven bien en un tema y mal en otro. Con daisyUI, usar
+  `base-content`, `primary-content`, etc.
+- **Guardar un elemento del DOM en una constante** para reutilizarlo en varios
+  marcadores: sólo el último lo tiene.
+- **Dejar el test de `ng new`** que busca el `<h1>` de bienvenida: falla en
+  cuanto se cambia la plantilla y no prueba nada propio.
+- **Una variable para un valor que nadie lee.** El linter no siempre avisa
+  (`const marker` sí se «usa» al encadenar `.addTo`); conviene preguntarse
+  quién la lee después.
+
+### Resumen
+
+- `FS_TEXTS` en `fullscreen.constants.ts`, como `MARKERS_TEXTS`.
+- El panel de `fullscreen` con clases de daisyUI; `.controls` fuera de
+  `styles.scss`.
+- `createPinElement()` y `mkMarkerConfigPin()`: el `div` del pin se crea al
+  pedirlo, uno por marcador.
+- `MAP_CONFIG.pitch = 0` y las páginas lo pasan.
+- Sin `const marker` en `fullscreen`, sin `title` en `app.ts`, sin el test del
+  `<h1>`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué un elemento del DOM creado en una constante no sirve para dos marcadores?
+
+**Respuesta:**
+
+Porque un nodo del DOM sólo puede tener un padre. Cuando Mapbox coloca el
+elemento en el segundo marcador, lo saca del primero. Además, una constante se
+evalúa al importar el módulo, antes de que haga falta. Una función que devuelve
+un elemento nuevo en cada llamada resuelve las dos cosas.
+
+#### 2. ¿Qué gana una app con daisyUI al usar `bg-base-100` en vez de un color fijo?
+
+**Respuesta:**
+
+Que el color sigue al tema. `base-100`, `base-content`, `primary`... son
+variables que daisyUI redefine por tema; un hex fijo en SCSS no. Con `cyberpunk`
+y `dark` en la configuración, un panel con `#f8f8f8` quedaría claro sobre el
+tema oscuro.
+
+#### 3. ¿Por qué quitar un test que falla en vez de arreglarlo?
+
+**Respuesta:**
+
+Depende de qué prueba. El test «should render title» de `ng new` comprobaba la
+plantilla de bienvenida, que se reemplazó a propósito; arreglarlo sería escribir
+un test de un texto cualquiera de la app. Se quita porque no prueba una regla
+propia, y se deja el que sí vale («should create the app»). Un test se arregla
+cuando lo que prueba sigue importando.
+
+#### 4. ¿Dónde conviene poner los textos que ve el usuario en una app de Angular?
+
+**Respuesta:**
+
+Fuera de la plantilla, en un objeto de constantes por página o por componente
+(`FS_TEXTS`, `MARKERS_TEXTS`), expuesto a la plantilla como propiedad. Así se
+encuentran todos en un lugar, se cambian sin tocar el HTML y, si un día hay que
+traducir, ya están separados del marcado. Para traducción real se usa
+`@angular/localize` o una librería de i18n, con la misma idea de fondo.
+
+<!-- /study-guide:section:maps-mp9-cleanup -->
