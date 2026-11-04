@@ -81,6 +81,10 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
   ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)).
 - **Resumen del refactor.** Antes y después de cada cambio de MP9 a MP17, con su
   justificación, y el orden para repetirlo en otro proyecto ([al final](#resumen-del-refactor-cómo-estaba-y-cómo-quedó)).
+- **Despliegue.** Qué cambia respecto de las otras apps (token público en el
+  build, el worker sin hash, rutas perezosas), la configuración para que el mapa
+  se vea, cómo proteger la URL del token y la documentación de Mapbox
+  ([Despliegue de la app](#despliegue-de-la-app-qué-tiene-de-diferente)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -3967,3 +3971,138 @@ cierto después del refactor; sólo cambió de lugar. Por eso los módulos
 anteriores llevan una nota de «etapa anterior» en vez de reescribirse.
 
 <!-- /study-guide:section:maps-refactor-summary -->
+
+<!-- study-guide:section:maps-deployment -->
+
+## Despliegue de la app: qué tiene de diferente
+
+La receta general (Coolify, `Dockerfile` en dos etapas, Nginx con el fallback de
+SPA, DNS en Cloudflare) es la misma de las otras partes y está en el
+[Módulo A5](02-bases#módulo-a5-desplegar-en-coolify) y
+en [CI/CD y despliegue](ci-cd-y-despliegue). Esta sección junta sólo lo que
+cambia en Maps App y por qué. La app está publicada en
+[angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen).
+
+### Cuatro diferencias
+
+| Qué | En las otras apps | En Maps App | Por qué |
+|---|---|---|---|
+| La clave | Secreta; un proxy (Nginx) la agrega y nunca llega al navegador | Un token **público** (`pk.`) que viaja en el JavaScript | Mapbox GL JS corre en el navegador y pide las teselas directo; no hay cómo esconderlo. Se protege restringiéndolo, no ocultándolo ([Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)) |
+| Cuándo entra la variable | En ejecución (`nginx.conf.template` la lee al arrancar) | En el **build**: `MAPBOX_KEY` con *Available at Buildtime* en Coolify, `ARG` en el `Dockerfile`, `prebuild` genera `src/environments/` | El token queda escrito en el bundle; cambiarlo exige redesplegar, no reiniciar |
+| Un archivo sin hash | Todo lo que sirve Nginx lleva hash y cache larga | `mapbox-gl-csp-worker.js` se copia tal cual a la raíz y Nginx lo sirve con `no-cache` | El build CSP de Mapbox carga su worker por URL fija; con cache larga, un visitante podría correr un worker viejo con un Mapbox nuevo ([Módulo MP2](#módulo-mp2-el-mapa-en-pantalla)) |
+| El tamaño | Un bundle inicial chico | Las tres páginas cargan con `loadComponent` | Mapbox pesa ~1,9 MB; dentro del bundle inicial `ng build` falla por el presupuesto |
+
+Y un detalle de Coolify: *Ports Exposes* tiene que ser `80` (el puerto de
+Nginx). Con el 3000 por defecto el sitio responde 502 aunque el contenedor
+esté sano.
+
+### La configuración para que el mapa se vea
+
+Cada pieza responde a un fallo concreto que apareció al publicar.
+
+**1. El token llega al build.** En Coolify, *Environment Variables* →
+`MAPBOX_KEY`, con *Available at Buildtime* marcado. El `Dockerfile` lo recibe:
+
+```dockerfile
+# The build generates src/environments/ from this variable (see scripts/set-envs.mjs).
+ARG MAPBOX_KEY
+ENV MAPBOX_KEY=$MAPBOX_KEY
+RUN npm run build
+```
+
+`prebuild` corre `scripts/set-envs.mjs`, que escribe `src/environments/` (que
+no va en git) con el valor. Sin la variable, `npm run build` falla y Coolify
+deja publicada la versión anterior: el error se ve en el log del despliegue,
+no en el sitio.
+
+**2. Mapbox con el build CSP y su worker.** El build normal de Mapbox crea su
+*web worker* a partir del texto de sus propias funciones, y el minificador de
+producción rompe ese texto: el mapa funciona con `ng serve` y falla publicado
+con `ReferenceError: $ is not defined`. La solución tiene tres partes:
+
+```ts
+// src/app/maps/utils/mapbox.utils.ts: the only place that imports Mapbox
+import mapboxgl from 'mapbox-gl/dist/mapbox-gl-csp.js'
+
+mapboxgl.workerUrl = '/mapbox-gl-csp-worker.js'
+mapboxgl.accessToken = environment.mapboxKey
+```
+
+```json
+// angular.json: the worker file goes to the site root as it is, and the CSP build is CommonJS
+"allowedCommonJsDependencies": ["mapbox-gl/dist/mapbox-gl-csp.js"],
+"assets": [
+  { "glob": "mapbox-gl-csp-worker.js", "input": "node_modules/mapbox-gl/dist" }
+]
+```
+
+```nginx
+# nginx.conf: the worker keeps the same name in every version (no hash): always revalidate it
+location = /mapbox-gl-csp-worker.js {
+    add_header Cache-Control "no-cache";
+    try_files $uri =404;
+}
+```
+
+**3. El CSS de la librería** (`node_modules/mapbox-gl/dist/mapbox-gl.css`) en
+los `styles` de `angular.json`, antes de Tailwind. Sin él, los controles y los
+pines se ven rotos.
+
+**4. Rutas perezosas.** `loadComponent` en `app.routes.ts` y `export default
+class` en cada página. Así Mapbox sólo se descarga al entrar en una página con
+mapa y el bundle inicial pasa el presupuesto.
+
+### Cómo proteger la URL
+
+El token `pk.` es público por diseño: cualquiera que abra la consola del
+navegador lo ve. Lo que lo protege es la **restricción por URL** en la cuenta
+de Mapbox (*Tokens* → el token → *URL restrictions*): Mapbox sólo responde a
+peticiones cuyo encabezado `Referer` empiece por una de las URL de la lista;
+a las demás les devuelve `403`. Este token admite dos:
+
+- `http://localhost:4200` para desarrollo;
+- `https://angular-maps.reskyon.com` para el sitio publicado.
+
+Dos consecuencias prácticas. Si el servidor de desarrollo corre en otro
+puerto, o se abre la app desde otra IP, el mapa carga en gris y la consola
+muestra `403` en las teselas: no es un error del código, es la restricción
+haciendo su trabajo. Y si se cambia el dominio del sitio, hay que agregarlo en
+Mapbox antes del despliegue.
+
+Además de la URL conviene limitar los **permisos** (*scopes*) del token a los
+de lectura que usa la app (`styles:read`, `fonts:read`, `styles:tiles`) y
+mirar de vez en cuando el uso en el panel de Mapbox: el plan gratuito tiene un
+tope mensual de cargas de mapa, y un token filtrado se nota ahí antes que en
+cualquier otro lado.
+
+Qué **no** sirve como protección: el proxy de las otras apps (Mapbox necesita
+el token en el navegador), poner el token en una variable de entorno (termina
+igual en el bundle) ni ofuscarlo (se ve en la pestaña *Network*).
+
+### Documentación de Mapbox
+
+- [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/guides/): la guía de la
+  librería; la referencia de la API está en *API Reference*.
+- [Access tokens](https://docs.mapbox.com/help/getting-started/access-tokens/):
+  qué es un token público, cómo crearlo y qué permisos lleva.
+- [URL restrictions](https://docs.mapbox.com/accounts/guides/tokens/#url-restrictions):
+  cómo restringir un token a uno o varios dominios.
+- [CSP y el build `mapbox-gl-csp`](https://docs.mapbox.com/mapbox-gl-js/guides/browsers-and-testing/#csp-directives):
+  por qué existe el build con worker externo y cómo cargarlo.
+- [Pricing y límites del plan gratuito](https://www.mapbox.com/pricing): las
+  cargas de mapa que incluye y qué cuenta como una carga.
+
+### Errores comunes
+
+- **Marcar `MAPBOX_KEY` sin *Available at Buildtime*.** El build no la ve,
+  `set-envs` falla y queda la versión anterior publicada.
+- **Importar `mapbox-gl` directo en un componente.** Funciona en desarrollo y
+  rompe en producción (`$ is not defined`). Siempre desde `mapbox.utils.ts`.
+- **Dar cache larga al worker.** Un Mapbox nuevo con un worker viejo falla de
+  formas raras; el `location =` de Nginx lo deja en `no-cache`.
+- **Probar la app desde una URL que no está en el token** y pensar que el
+  código está roto: el `403` en las teselas es la restricción.
+- **Cambiar el token y sólo reiniciar el contenedor.** Está en el bundle:
+  hay que redesplegar.
+
+<!-- /study-guide:section:maps-deployment -->

@@ -159,6 +159,7 @@ angular-ufh/
                                 Módulo MP16: las clases de los badges con una sola fuente
                                 Módulo MP17: un pipe propio: lngLat
                                 Resumen del refactor: cómo estaba y cómo quedó (MP9–MP17)
+                                Despliegue de la app: qué tiene de diferente
 ```
 
 ## Ruta recomendada
