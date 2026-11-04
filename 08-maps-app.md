@@ -76,6 +76,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **Las clases de los badges con una sola fuente.** Un `Record<ColorKey, string>`
   con las clases escritas enteras, `[class]` en la plantilla y adiós al `@source`
   ([Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente)).
+- **Un pipe propio.** `lngLat` formatea un punto como «lng, lat» en las dos
+  páginas, con el mismo formato que `number` y puro por defecto
+  ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1015,7 +1018,8 @@ Y la parte nueva del panel en la plantilla:
 ```
 
 Los textos (`FS_TEXTS`) viven en `fullscreen.constants.ts` y las clases del panel
-son de daisyUI (el porqué, en el
+son de daisyUI; desde el [Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat) las dos líneas de `Lng` y `Lat`
+son una sola con el pipe `lngLat` (el porqué de las clases, en el
 [Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor)).
 
 ```html
@@ -2940,7 +2944,8 @@ export default class MarkersPageComponent {
 }
 ```
 
-En la plantilla, las filas leen los datos y los botones hablan con el servicio:
+En la plantilla, las filas leen los datos y los botones hablan con el servicio
+(desde el [Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat) los dos `number` son un solo `lngLat`):
 
 ```html
 <!-- Plain data from the service; after a drag the service updates it and the row follows -->
@@ -3605,3 +3610,161 @@ colores de una app, un objeto con las clases escritas es más simple y queda
 verificado por el tipo.
 
 <!-- /study-guide:section:maps-mp16-badge-class -->
+
+<!-- study-guide:section:maps-mp17-lnglat-pipe -->
+
+## Módulo MP17: Un pipe propio: `lngLat`
+
+### El problema
+
+El panel de `fullscreen` y las filas de `markers` mostraban el mismo formato
+de dos maneras: dos `number: '1.4-4'` por punto, uno para `lng` y otro para
+`lat`, con la coma y los espacios escritos a mano en cada plantilla. Es poco
+código, pero es el mismo código en dos lugares, y si un día se quieren tres
+decimales hay que acordarse de los dos. En Angular, transformar un valor para
+mostrarlo es trabajo de un **pipe**.
+
+### El código del repositorio
+
+El pipe, en
+[`lng-lat.pipe.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/pipes/lng-lat.pipe.ts):
+
+```ts
+// Formats a point as "lng, lat" with a fixed number of decimals: {{ point | lngLat }} gives
+// four, {{ point | lngLat: 2 }} gives two. It takes any object with lng and lat (our Coordinates,
+// a Mapbox LngLat...). Pure, like every pipe by default: Angular runs it again only when the
+// input changes, so it is cheap in a list
+@Pipe({ name: 'lngLat' })
+export class LngLatPipe implements PipeTransform {
+  // Same locale the number pipe uses, so the decimal separator matches the rest of the app
+  private readonly locale = inject(LOCALE_ID)
+
+  transform(value: { lng: number; lat: number } | null | undefined, decimals = 4): string {
+    if (!value) return ''
+
+    // The digits info of the number pipe: at least 1 integer digit, exactly `decimals` decimals
+    const digits = `1.${decimals}-${decimals}`
+    return `${formatNumber(value.lng, this.locale, digits)}, ${formatNumber(value.lat, this.locale, digits)}`
+  }
+}
+```
+
+En `markers`, la fila
+([`markers-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.html)):
+
+```html
+<!-- Plain data from the service; after a drag the service updates it and the row follows.
+     The lngLat pipe formats the point as "lng, lat" with four decimals -->
+<span class="text-xs">{{ marker.lngLat | lngLat }}</span>
+```
+
+En `fullscreen`, el panel
+([`fullscreen-map-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.html)):
+
+```html
+<!-- Center of the map, updated through (centerChange); the lngLat pipe formats it as
+     "lng, lat" with four decimals -->
+<h3 class="text-lg font-bold mt-4">{{ FS_TEXTS.COORDINATES_LABEL }}</h3>
+<span class="text-base-content/70 font-normal mx-4 text-sm">
+  Lng, Lat: <span class="font-bold">{{ coordinates() | lngLat }}</span>
+</span>
+```
+
+Cada página lo declara en `imports: [LngLatPipe, ...]`. `markers` ya no
+importa `DecimalPipe`; `fullscreen` lo conserva para el número del zoom.
+
+### Cómo funciona por dentro
+
+**Un pipe es una clase con `transform`.** `@Pipe({ name: 'lngLat' })` registra
+el nombre que se usa en la plantilla; `transform(valor, ...argumentos)` recibe
+lo que está a la izquierda del `|` y los argumentos que siguen a los `:`.
+`{{ punto | lngLat: 2 }}` llama a `transform(punto, 2)`. El tipo del primer
+parámetro acepta cualquier objeto con `lng` y `lat`, así sirve para nuestro
+`Coordinates` y para un `LngLat` de Mapbox sin convertir.
+
+**Reutiliza el formato de `number`.** `formatNumber` es la función que el pipe
+`number` usa por dentro, exportada por `@angular/common`. Recibe el valor, la
+configuración regional (`LOCALE_ID`, inyectada como en cualquier clase) y la
+misma cadena de dígitos (`'1.4-4'`). Así el pipe propio muestra los decimales
+exactamente igual que `number`, con el separador que corresponda al idioma.
+
+**Puro por defecto.** Un pipe puro se vuelve a ejecutar sólo cuando cambia la
+**referencia** del valor de entrada o un argumento. En la lista de `markers`,
+una fila cuyo marcador no cambió no vuelve a formatear nada en cada render;
+cuando el servicio reemplaza un marcador por una copia con otra posición
+(Módulo MP13), la referencia cambia y el pipe corre otra vez. Es la razón por
+la que los datos inmutables y los pipes puros se llevan bien.
+
+**`null` y `undefined` devuelven cadena vacía.** La plantilla puede pasar un
+valor que todavía no existe; el pipe no rompe y no muestra «null, null». Es
+la misma cortesía que tiene `number` con un valor vacío.
+
+**Pipe o función.** El mismo formato podría ser un método del componente,
+`format(punto)`, llamado desde la plantilla. La diferencia es que un método se
+ejecuta en cada ciclo de detección de cambios, y un pipe puro sólo cuando la
+entrada cambia. Para un formato en una lista, pipe.
+
+### Errores comunes
+
+- **Olvidar el pipe en `imports`.** Angular avisa: «no pipe found with name
+  'lngLat'». Cada componente standalone declara lo que usa.
+- **Formatear a mano con `toFixed(4)`.** Ignora el idioma: siempre punto
+  decimal, aunque la app esté en `es-AR`. `formatNumber` respeta `LOCALE_ID`.
+- **Marcar el pipe como `pure: false`** para que «se actualice». Corre en cada
+  render; con datos inmutables no hace falta.
+- **Dejar el formato duplicado** en una plantilla y usar el pipe en la otra.
+  Cuando cambian los decimales, una de las dos queda distinta.
+
+### Resumen
+
+- `@Pipe({ name })` + `transform(valor, ...args)`; se usa como
+  `{{ valor | nombre: arg }}`.
+- `formatNumber` de `@angular/common` da el mismo formato que `number`, con el
+  `LOCALE_ID` inyectado.
+- Puro por defecto: se reejecuta sólo cuando cambia la referencia de entrada.
+- Acepta `null`/`undefined` y devuelve `''`.
+- Un formato, un lugar: `fullscreen` y `markers` comparten `lngLat`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cuándo conviene un pipe en vez de un método del componente llamado desde la plantilla?
+
+**Respuesta:**
+
+Cuando se trata de transformar un valor para mostrarlo y el valor cambia poco.
+Un método se ejecuta en cada detección de cambios; un pipe puro, sólo cuando
+cambia la referencia de la entrada o un argumento. En una lista con muchas
+filas la diferencia se nota. Además, el pipe se reutiliza en cualquier
+plantilla con `imports`.
+
+#### 2. ¿Qué es un pipe puro y qué relación tiene con los datos inmutables?
+
+**Respuesta:**
+
+Un pipe puro (el valor por defecto) vuelve a correr sólo si cambia la
+referencia de la entrada. Si el código muta un objeto por dentro, la
+referencia es la misma y el pipe no se entera. Con datos inmutables, cada
+cambio crea un objeto nuevo, la referencia cambia y el pipe se actualiza. Por
+eso el servicio de marcadores reemplaza entradas en vez de modificarlas.
+
+#### 3. ¿Cómo haces que un pipe propio formatee números igual que el pipe `number`?
+
+**Respuesta:**
+
+Usando `formatNumber` de `@angular/common`, la misma función que `number`
+llama por dentro, con el `LOCALE_ID` inyectado y la misma cadena de dígitos
+(`'1.4-4'`: mínimo un entero, exactamente cuatro decimales). Así los separadores
+y los decimales coinciden en toda la app, y si cambia el idioma cambian en
+los dos lados.
+
+#### 4. ¿Por qué el pipe acepta `{ lng: number; lat: number }` y no `Coordinates`?
+
+**Respuesta:**
+
+Porque lo único que necesita son esos dos campos, y así sirve para cualquier
+objeto que los tenga: nuestro `Coordinates`, el `LngLat` de Mapbox (que además
+tiene métodos) o el resultado de `getCenter()`. Pedir el tipo mínimo necesario
+hace al pipe más reutilizable y evita que `shared/` dependa de las interfaces
+de `maps/`.
+
+<!-- /study-guide:section:maps-mp17-lnglat-pipe -->
