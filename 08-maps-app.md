@@ -58,6 +58,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **El mapa como componente.** `app-map` posee el mapa; inputs de una vez,
   un `model()` para el zoom y un `output` que entrega el mapa
   ([Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map)).
+- **`fullscreen` sobre `app-map`.** Enlazar una señal con un `model()` con
+  `[(zoom)]`, recibir el centro por un `output` y el mapa por `mapReady`
+  ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -294,6 +297,12 @@ preguntas: ¿cuándo existe ese elemento?, ¿cómo lo encuentro? y ¿quién limp
 mapa cuando el usuario se va?
 
 ### El código del repositorio
+
+> **Etapa anterior.** Los fragmentos de `fullscreen-map-page.component.ts` de este
+> módulo son la primera versión de la página, que creaba el mapa a mano. Desde el
+> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, con el mismo código, y la
+> página sólo enlaza `[(zoom)]`, `(centerChange)` y `(mapReady)` ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
+> Lo que se explica acá es lo que sigue pasando adentro del componente.
 
 Primero, el CSS de la librería. Sin él, los controles y los pines se ven rotos.
 Se carga en `angular.json`, antes de los estilos de la app:
@@ -559,6 +568,12 @@ mapa (zoomend) ──► zoomLevel (señal) ──► el deslizador y el número
 ```
 
 ### El código del repositorio
+
+> **Etapa anterior.** Los fragmentos de `fullscreen-map-page.component.ts` de este
+> módulo son la primera versión de la página, que creaba el mapa a mano. Desde el
+> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, con el mismo código, y la
+> página sólo enlaza `[(zoom)]`, `(centerChange)` y `(mapReady)` ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
+> Lo que se explica acá es lo que sigue pasando adentro del componente.
 
 En
 [`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts),
@@ -905,6 +920,12 @@ las mismas piezas del módulo anterior: una señal, un evento del mapa y un
 método de Mapbox.
 
 ### El código del repositorio
+
+> **Etapa anterior.** Los fragmentos de `fullscreen-map-page.component.ts` de este
+> módulo son la primera versión de la página, que creaba el mapa a mano. Desde el
+> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, con el mismo código, y la
+> página sólo enlaza `[(zoom)]`, `(centerChange)` y `(mapReady)` ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
+> Lo que se explica acá es lo que sigue pasando adentro del componente.
 
 En
 [`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts),
@@ -2336,3 +2357,200 @@ que llame a `flyTo` cuando cambie, y decidir qué hacer cuando el cambio viene
 del propio mapa.
 
 <!-- /study-guide:section:maps-mp10-map-component -->
+
+<!-- study-guide:section:maps-mp11-fullscreen-on-app-map -->
+
+## Módulo MP11: `fullscreen` sobre `app-map`: `[(zoom)]` y `mapReady`
+
+### El problema
+
+`app-map` ya existe y el mini mapa lo usa. `fullscreen` seguía creando su mapa a
+mano, con las mismas sesenta líneas que ahora viven en el componente. Al
+migrarla aparecen dos cosas que el mini mapa no necesitaba: el zoom tiene que
+ir **en las dos direcciones** (el deslizador mueve el mapa y la rueda mueve el
+deslizador), y el botón de volver necesita **el mapa** para hacer `flyTo`.
+
+### El código del repositorio
+
+La página entera, en
+[`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts):
+
+```ts
+// The map itself comes from app-map (creation, zoom sync, controls, cleanup). This page
+// keeps what is its own: the controls panel, the pin at the center and the reset button
+@Component({
+  selector: 'app-fullscreen-map-page',
+  templateUrl: './fullscreen-map-page.component.html',
+  imports: [DecimalPipe, MapComponent],
+})
+export default class FullscreenMapPageComponent {
+  // The map, once app-map hands it over (null until then); reset() needs it for flyTo
+  map = signal<mapboxgl.Map | null>(null)
+  // Single source of truth for the zoom: the slider writes it, [(zoom)] carries it to the
+  // map, and the map writes it back when the user zooms with the wheel or the +/- buttons
+  zoomLevel = signal(FS_MAP_CONFIG.zoom)
+  // Center of the map as { lng, lat }, shown in the panel; (centerChange) writes it on every move
+  coordinates = signal<Coordinates | null>({
+    lng: FS_MAP_CONFIG.center[0],
+    lat: FS_MAP_CONFIG.center[1],
+  })
+
+  // Exposed so the template can read the config and the texts
+  readonly FS_MAP_CONFIG = FS_MAP_CONFIG
+  readonly FS_TEXTS = FS_TEXTS
+
+  // Called by the slider: saves the new value (an <input> gives a string, hence Number)
+  zoomLevelHandler(value?: number) {
+    if (value !== undefined) {
+      this.zoomLevel.set(Number(value))
+    }
+    return this.zoomLevel()
+  }
+
+  // app-map emits the map once it is loaded: keep it and put the pin on it
+  onMapReady(map: mapboxgl.Map) {
+    this.map.set(map)
+    // The pin: it is only visible once it is added to the map
+    new mapboxgl.Marker({
+      color: FS_MARKER_CONFIG.color,
+      draggable: FS_MARKER_CONFIG.draggable,
+    })
+      .setLngLat(FS_MARKER_CONFIG.position)
+      .addTo(map)
+  }
+
+  // Move the map back to the initial center and zoom. The map tells app-map when the
+  // animation ends ('zoomend', 'moveend'), and app-map updates the signals through its bindings
+  reset() {
+    this.map()?.flyTo({ center: FS_MAP_CONFIG.center, zoom: FS_MAP_CONFIG.zoom })
+  }
+}
+```
+
+Y el principio de la plantilla, donde antes estaba el `<div #map>`
+([`fullscreen-map-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.html)):
+
+```html
+<!-- The shared map component. map-container gives it the height (full viewport minus the navbar).
+     [(zoom)] is two-way: the slider moves the map and the map moves the slider.
+     (centerChange) follows the map; (mapReady) hands the map over once it is loaded -->
+<app-map
+  class="map-container"
+  [center]="FS_MAP_CONFIG.center"
+  [pitch]="FS_MAP_CONFIG.pitch"
+  [(zoom)]="zoomLevel"
+  (centerChange)="coordinates.set($event)"
+  (mapReady)="onMapReady($event)"
+/>
+```
+
+El panel de abajo no cambió: el deslizador sigue llamando a `zoomLevelHandler`
+y las coordenadas siguen leyendo `coordinates()`.
+
+Desapareció todo lo demás: `viewChild`, `DestroyRef`, `ngAfterViewInit`,
+`zoomEffect`, `mapListeners` con sus cuatro listeners y sus cuatro controles.
+La página pasó de 119 líneas a 60, y ya no importa `environment`.
+
+### Cómo funciona por dentro
+
+**`[(zoom)]="zoomLevel"` enlaza una señal con un `model()`.** Es la sintaxis de
+dos vías («banana en una caja»): `[zoom]` manda el valor de la página al hijo y
+`(zoomChange)` recibe lo que el hijo escribe. Como `zoom` es un `model()` y
+`zoomLevel` es una señal de escritura, Angular las conecta directo: se escribe
+`zoomLevel`, **sin paréntesis**. Si la página hace `zoomLevel.set(10)`, el
+`effect` de `app-map` llama a `map.zoomTo(10)`; si el usuario usa la rueda,
+`app-map` hace `zoom.set(map.getZoom())` y `zoomLevel` recibe el valor nuevo.
+Una sola señal, dos dueños, sin bucle: un valor igual al actual no notifica
+(Módulo MP3).
+
+**`(centerChange)="coordinates.set($event)"`.** `app-map` emite `{ lng, lat }`
+en cada `moveend`, y la página lo guarda en su señal sin pasar por un método.
+`$event` es lo que el hijo emitió. Es un `output()` común, de una vía: el centro
+no vuelve al mapa (para moverlo está `flyTo`).
+
+**`mapReady` para el pin y el reset.** La página necesita el mapa dos veces:
+para poner el pin al arrancar y para `flyTo` cuando aprietan «Reset». Las dos
+salen del mismo objeto que `app-map` entrega en `(mapReady)`: `onMapReady` lo
+guarda en la señal `map` y pone el pin. `reset()` usa `this.map()?.flyTo(...)`;
+el `?.` cubre el caso de apretar antes de que el mapa cargue.
+
+**El viaje de un «Reset».** `flyTo` anima el mapa hasta el centro y el zoom
+iniciales. Al terminar, Mapbox dispara `zoomend` y `moveend` **dentro de
+`app-map`**; el componente hace `zoom.set(15)` y `centerChange.emit(...)`; los
+bindings `[(zoom)]` y `(centerChange)` llevan los valores a `zoomLevel` y
+`coordinates`; el deslizador y los números del panel se actualizan. La página
+no tocó ninguna señal: el mapa es el que manda, igual que en el Módulo MP5.
+
+**Lo que la página ya no sabe.** No sabe cómo se crea un mapa, cuándo se borra
+ni qué controles tiene. Si mañana cambia el estilo o se agrega un control, se
+cambia en `app-map` y las tres páginas lo reciben. Eso es lo que se gana con un
+componente: un lugar para cada decisión.
+
+### Errores comunes
+
+- **`[zoom]="zoomLevel()"` en vez de `[(zoom)]="zoomLevel"`.** El deslizador
+  mueve el mapa, pero la rueda del ratón no mueve el deslizador: el valor va en
+  una sola dirección.
+- **`[(zoom)]="zoomLevel()"` con paréntesis.** No compila: una llamada no se
+  puede asignar. La sintaxis de dos vías con señales recibe la señal, no su
+  valor.
+- **Llamar a `flyTo` antes de `mapReady`.** `this.map()` todavía es `null`; con
+  `?.` no rompe, pero tampoco hace nada. Si hace falta mover el mapa al cargar,
+  se hace dentro de `onMapReady`.
+- **Olvidar `MapComponent` en `imports`.** Angular avisa que `app-map` no es un
+  elemento conocido.
+
+### Resumen
+
+- `fullscreen` ya no crea el mapa: enlaza `app-map` con `[center]`, `[pitch]`,
+  `[(zoom)]`, `(centerChange)` y `(mapReady)`.
+- `[(zoom)]="zoomLevel"` conecta una señal de la página con el `model()` del
+  hijo, sin paréntesis.
+- `onMapReady` guarda el mapa y pone el pin; `reset()` hace `flyTo` con él.
+- Los eventos del mapa llegan a las señales de la página a través de los
+  bindings; la página no escribe señales al resetear.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué hace exactamente `[(zoom)]="zoomLevel"` cuando `zoom` es un `model()`?
+
+**Respuesta:**
+
+Es azúcar para dos bindings: `[zoom]="zoomLevel()"` (del padre al hijo) y
+`(zoomChange)="zoomLevel.set($event)"` (del hijo al padre). Con un `model()` en
+el hijo y una señal de escritura en el padre, Angular los conecta directo, y
+por eso se pasa la señal sin llamarla. Cualquiera de los dos que escriba, el
+otro se entera.
+
+#### 2. ¿Por qué la página guarda el mapa en una señal si `app-map` ya lo tiene?
+
+**Respuesta:**
+
+Porque `reset()` corre más tarde, cuando el usuario aprieta el botón, y necesita
+el objeto para `flyTo`. `app-map` no expone un método «volver al inicio» (sería
+decidir por cada página qué es el inicio); entrega el mapa una vez por
+`mapReady` y la página lo guarda donde lo pueda leer después. Es una señal por
+costumbre del proyecto; una propiedad normal también serviría, porque ningún
+`effect` la lee.
+
+#### 3. Al apretar «Reset», ¿quién actualiza el deslizador y las coordenadas?
+
+**Respuesta:**
+
+El mapa, a través de `app-map`. `flyTo` anima el mapa; al terminar, Mapbox
+dispara `zoomend` y `moveend` dentro de `app-map`, que escribe su `model()` y
+emite `centerChange`; los bindings de la plantilla llevan esos valores a las
+señales de la página. `reset()` no toca ninguna señal: si lo hiciera, el panel
+cambiaría antes de que termine la animación.
+
+#### 4. ¿Qué se ganó al sacar el mapa de la página, además de líneas?
+
+**Respuesta:**
+
+Un lugar para cada decisión. El estilo, los controles, el token, cuándo se
+crea y cuándo se borra el mapa están en un solo archivo, y las tres páginas
+reciben cualquier cambio. La página queda con lo que la distingue (el panel, el
+pin, el reset) y se lee entera en una pantalla. Y el mismo componente sirve
+para el mini mapa, que necesita un subconjunto, con dos inputs en `false`.
+
+<!-- /study-guide:section:maps-mp11-fullscreen-on-app-map -->
