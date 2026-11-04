@@ -73,6 +73,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **La última vista de cada mapa.** Zoom y centro persistidos por página, y el
   centro guardado como `[center]` inicial de `app-map`
   ([Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada)).
+- **Las clases de los badges con una sola fuente.** Un `Record<ColorKey, string>`
+  con las clases escritas enteras, `[class]` en la plantilla y adiós al `@source`
+  ([Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1335,6 +1338,13 @@ qué daisyUI no pinta un badge cuyo color se arma en tiempo de ejecución?
 > por `mapReady` ([Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape)). Lo que se explica acá sigue valiendo:
 > el marcador, sus eventos y la lista no cambiaron.
 
+> **Etapa anterior (2).** El `badge-{{ ... }}` de la plantilla y la línea
+> `@source inline(...)` de `tailwind.css` que se ven abajo fueron la primera
+> solución al color del badge. Desde el
+> [Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente) las clases están escritas enteras en `BADGE_CLASS` y la
+> plantilla usa `[class]`; el `@source` ya no existe. Lo que se explica sobre cómo
+> Tailwind busca las clases sigue siendo cierto.
+
 **La forma de cada marcador.** En
 [`mapbox.interfaces.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/interfaces/mapbox.interfaces.ts):
 
@@ -1751,6 +1761,7 @@ export default class HousesPageComponent {
   houses = PROPERTY_LISTING
   // Exposed so the template can pick a badge color by position
   readonly ColorizationUtils = ColorizationUtils
+  readonly BADGE_CLASS = BADGE_CLASS
   // Every card uses the same zoom and tilt
   readonly HOUSES_ZOOM = HOUSES_ZOOM
   readonly HOUSES_PITCH = HOUSES_PITCH
@@ -1777,9 +1788,10 @@ export default class HousesPageComponent {
         </p>
         <div class="card-actions justify-end">
           <!-- A color per tag, by position: colorKeyAt has no state, so it is safe in a binding
-               (colorKeyFromList moves an index on every call and would change on each render) -->
+               (colorKeyFromList moves an index on every call and would change on each render).
+               BADGE_CLASS turns the name into the class written in full, so Tailwind emits it -->
           @for (tag of house.tags; track tag; let j = $index) {
-            <div class="badge badge-soft badge-{{ ColorizationUtils.colorKeyAt(j) }}">
+            <div class="badge badge-soft" [class]="BADGE_CLASS[ColorizationUtils.colorKeyAt(j)]">
               {{ tag }}
             </div>
           }
@@ -1844,7 +1856,7 @@ del componente creaba el mapa a mano y copió de `markers` un `addMarker` con
 aparecía. Un `return` temprano sin error es difícil de ver.)
 
 **Un color por etiqueta, desde la plantilla.** `colorKeyFromList()` avanza un
-índice en cada llamada. Si se usara en el binding `badge-{{ ... }}`, Angular lo
+índice en cada llamada. Si se usara en el binding de la clase, Angular lo
 evaluaría en cada render y cada etiqueta cambiaría de color sola. `colorKeyAt(j)`
 no tiene estado: para la misma posición devuelve siempre el mismo nombre, así
 que es la que va en la plantilla, con `let j = $index` del `@for` interno. La
@@ -3415,3 +3427,181 @@ usa en los paneles, así que no se guardan: se persiste lo que el usuario
 cambia y espera encontrar igual.
 
 <!-- /study-guide:section:maps-mp15-persisted-view -->
+
+<!-- study-guide:section:maps-mp16-badge-class -->
+
+## Módulo MP16: Las clases de los badges con una sola fuente
+
+### El problema
+
+El Módulo MP7 resolvió el badge de color con `badge-{{ nombre }}` en la
+plantilla y una línea `@source inline(...)` en `tailwind.css` que le decía a
+Tailwind qué clases generar aunque no las viera escritas. Funcionaba, pero
+dejaba **dos listas que había que mantener a mano**: las claves de
+`COLOR_LIST` y las clases del `@source`. Al agregar `neutral` a una se olvidó
+la otra, y el badge salió sin color sin que nada avisara. ¿Se puede tener una
+sola fuente, y que el compilador avise?
+
+### El código del repositorio
+
+**Las clases escritas enteras, en un objeto tipado.** En
+[`shared.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/constants/shared.constants.ts):
+
+```ts
+// 'primary' | 'secondary' | ... : the keys of COLOR_LIST as a type
+export type ColorKey = keyof typeof COLOR_LIST
+
+// The daisyUI badge class of each color, written in full: Tailwind only generates a class it
+// finds as text in the sources, so a template cannot build 'badge-' + key at runtime.
+// Record<ColorKey, string> makes the compiler ask for a new entry when COLOR_LIST grows
+export const BADGE_CLASS: Record<ColorKey, string> = {
+  primary: 'badge-primary',
+  secondary: 'badge-secondary',
+  success: 'badge-success',
+  accent: 'badge-accent',
+  warning: 'badge-warning',
+  info: 'badge-info',
+  neutral: 'badge-neutral',
+}
+```
+
+`ColorKey` se mudó aquí desde `colorization.utils.ts` (que ahora lo importa),
+para que las constantes no dependan de los utils.
+
+**Un ayudante para el hex.** En
+[`colorization.utils.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/utils/colorization.utils.ts):
+
+```ts
+  // The badge class for a hex color of COLOR_LIST ('badge-primary'), or none if it is not there.
+  // For a template: the class names live in BADGE_CLASS, written in full, so Tailwind emits them
+  static badgeClassByName(hexColor: string): string {
+    const key = ColorizationUtils.colorKeyByName(hexColor)
+    return key ? BADGE_CLASS[key] : ''
+  }
+```
+
+**Las plantillas con `[class]`.** En `markers`
+([`markers-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.html)):
+
+```html
+<!-- A badge in the color of the pin. [class] adds the daisyUI class of that color
+     (badge-primary...) to the static ones; the names come from BADGE_CLASS -->
+<span
+  class="badge badge-sm"
+  [class]="ColorizationUtils.badgeClassByName(marker.color)"
+></span>
+```
+
+Y en `houses`
+([`houses-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/houses-page/houses-page.component.html)),
+con `BADGE_CLASS` expuesto por el componente:
+
+```html
+<!-- A color per tag, by position: colorKeyAt has no state, so it is safe in a binding
+     (colorKeyFromList moves an index on every call and would change on each render).
+     BADGE_CLASS turns the name into the class written in full, so Tailwind emits it -->
+@for (tag of house.tags; track tag; let j = $index) {
+  <div class="badge badge-soft" [class]="BADGE_CLASS[ColorizationUtils.colorKeyAt(j)]">
+    {{ tag }}
+  </div>
+}
+```
+
+**Y `tailwind.css` sin el `@source`.** Quedó sólo el `@import` y el `@plugin`
+del tema.
+
+### Cómo funciona por dentro
+
+**Tailwind lee texto, no ejecuta código.** Tailwind v4 recorre los archivos
+del proyecto (`.ts`, `.html`, `.css`) buscando cadenas que parezcan nombres de
+clase, y genera CSS sólo para las que encuentra. No importa dónde esté la
+cadena: `'badge-primary'` dentro de un objeto de TypeScript cuenta igual que en
+un `class="..."`. Lo que **no** cuenta es `'badge-' + key`: esa cadena no existe
+hasta que corre el programa. Por eso el objeto escribe cada clase completa.
+
+**`Record<ColorKey, string>` es el aviso que faltaba.** `ColorKey` es la unión
+de las claves de `COLOR_LIST`. Un `Record` con ese tipo de clave **exige** una
+entrada por cada una: si mañana se agrega `error` a `COLOR_LIST`, `BADGE_CLASS`
+deja de compilar hasta que tenga `error: 'badge-error'`. Antes, olvidar la
+clase en `@source` se notaba a ojo; ahora lo nota `ng build`.
+
+**`[class]` con una cadena se suma a `class`.** Angular combina el atributo
+`class` estático (`badge badge-sm`) con el binding `[class]` (una cadena con
+una o más clases): el elemento termina con todas. Es la forma de agregar una
+clase calculada sin perder las fijas, y sin `ngClass` (que las reglas del
+repositorio evitan). Si el binding devuelve `''`, no agrega nada.
+
+**Dos caminos, el mismo objeto.** `markers` parte de un hex (el color del pin)
+y pasa por `badgeClassByName`, que busca la clave y consulta `BADGE_CLASS`.
+`houses` parte de una posición y pasa por `colorKeyAt`, que devuelve una clave,
+y consulta `BADGE_CLASS` directo desde la plantilla. Las dos terminan en el
+mismo objeto, que es la única fuente de los nombres de clase.
+
+**Qué pasó con `@source inline`.** Sigue siendo una herramienta válida de
+Tailwind v4 para clases que de verdad no se pueden escribir en los fuentes
+(por ejemplo, nombres que llegan de una API). Aquí no hacía falta: los
+nombres se conocen de antemano, y escribirlos en un objeto tipado es más
+simple y además se verifica solo.
+
+### Errores comunes
+
+- **Volver a `badge-{{ key }}`** por comodidad: compila, se ve bien en
+  desarrollo si la clase aparece en otro lado, y falla en el primer color
+  nuevo.
+- **Escribir `BADGE_CLASS` como `Record<string, string>`.** Compila con
+  cualquier contenido; se pierde el aviso de la clave que falta.
+- **Armar la clase en el ayudante** (`'badge-' + key`) en vez de leerla del
+  objeto: Tailwind no la ve, aunque el objeto exista.
+- **Olvidar exponer `BADGE_CLASS`** en el componente de `houses`: la
+  plantilla no puede importar; lee propiedades de la clase.
+
+### Resumen
+
+- `BADGE_CLASS: Record<ColorKey, string>` tiene las clases escritas enteras;
+  Tailwind las encuentra y el compilador exige una por color.
+- `badgeClassByName(hex)` para `markers`; `BADGE_CLASS[colorKeyAt(i)]` para
+  `houses`.
+- `[class]="..."` suma la clase calculada a las estáticas.
+- `tailwind.css` sin `@source inline`: una lista menos que mantener.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué Tailwind no genera una clase construida como `'badge-' + color`?
+
+**Respuesta:**
+
+Porque Tailwind no ejecuta el código: escanea los archivos como texto y
+genera CSS para las cadenas que parecen clases. `'badge-' + color` no contiene
+`badge-primary` en ninguna parte del texto, así que esa clase no entra al CSS.
+Hay que escribirla completa en algún archivo que Tailwind lea, o declararla
+con `@source inline`.
+
+#### 2. ¿Qué aporta tipar el objeto como `Record<ColorKey, string>`?
+
+**Respuesta:**
+
+Que el compilador exija una entrada por cada clave de `COLOR_LIST`. Si la
+lista de colores crece y el objeto no, `ng build` falla con un error claro
+(«falta la propiedad X»). Convierte un olvido que sólo se veía en pantalla en
+un error en tiempo de compilación.
+
+#### 3. ¿Cómo se agrega una clase calculada sin perder las clases fijas del elemento?
+
+**Respuesta:**
+
+Con el atributo `class` para las fijas y `[class]` con una cadena para la
+calculada: Angular las combina. Si hace falta encender o apagar una clase
+concreta, `[class.nombre]="condición"`. `ngClass` hace lo mismo con un objeto,
+pero las reglas del proyecto prefieren los bindings nativos.
+
+#### 4. ¿Cuándo sí usarías `@source inline` de Tailwind v4?
+
+**Respuesta:**
+
+Cuando los nombres de clase no se pueden escribir en los fuentes porque no se
+conocen hasta que la app corre: vienen de una API, de un CMS, de una
+configuración del usuario. Para un conjunto cerrado y conocido, como los
+colores de una app, un objeto con las clases escritas es más simple y queda
+verificado por el tipo.
+
+<!-- /study-guide:section:maps-mp16-badge-class -->
