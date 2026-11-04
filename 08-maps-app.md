@@ -67,6 +67,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **Los marcadores en un servicio.** Datos planos en una señal raíz que
   sobrevive a la navegación, y un `effect` que dibuja los pines a partir de ella
   ([Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección)).
+- **Guardar en `localStorage`.** Una función que devuelve una señal que lee al
+  crearse y escribe con un `effect`; qué se persiste y qué no
+  ([Módulo MP14](#módulo-mp14-persistedsignal-guardar-en-localstorage-sin-pensar-en-ello)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -2804,6 +2807,7 @@ export interface Marker {
 @Service()
 export class MarkersService {
   // The first marker, at the center of the markers page, is there from the start
+  // (since Módulo MP14 this is persistedSignal(...), with the same shape)
   readonly markers = signal<Marker[]>([
     {
       id: uuidv4(),
@@ -3053,3 +3057,198 @@ página siguiente lo inyecta y encuentra la lista como estaba. El costo es que
 el estado queda en memoria aunque nadie lo mire; aquí son unos pocos objetos.
 
 <!-- /study-guide:section:maps-mp13-markers-service -->
+
+<!-- study-guide:section:maps-mp14-persisted-signal -->
+
+## Módulo MP14: `persistedSignal`: guardar en `localStorage` sin pensar en ello
+
+### El problema
+
+Los marcadores ya sobreviven a la navegación, pero no a una recarga: el
+servicio raíz vive en memoria, y al recargar la pestaña la memoria se vacía.
+`localStorage` es el lugar del navegador para guardar texto que dure entre
+visitas. La pregunta es cómo usarlo sin llenar el servicio de
+`getItem`/`setItem`, y qué conviene guardar y qué no.
+
+### El código del repositorio
+
+**La función.** Nueva, en
+[`persisted-signal.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/utils/persisted-signal.ts):
+
+```ts
+// A writable signal whose value is saved in localStorage and read back on the next visit.
+// Use it like signal(): set, update and read as usual; saving is automatic.
+// Call it where inject() is allowed (a field initializer of a service or a component): the
+// effect that writes needs an injection context. JSON only: no Mapbox objects, no DOM nodes
+export function persistedSignal<T>(key: string, initial: T): WritableSignal<T> {
+  const fullKey = STORAGE_KEY_PREFIX + key
+  const state = signal<T>(readStored(fullKey, initial))
+
+  // Runs on every change of the signal (and once at the start, which rewrites the same value).
+  // The browser can refuse to write (private mode, quota): log it, the app keeps working
+  effect(() => {
+    try {
+      localStorage.setItem(fullKey, JSON.stringify(state()))
+    } catch (error) {
+      console.error('Could not save', fullKey, error)
+    }
+  })
+
+  return state
+}
+
+// What is stored for that key, or the initial value if there is nothing or it is not valid JSON
+function readStored<T>(key: string, initial: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw === null ? initial : (JSON.parse(raw) as T)
+  } catch {
+    return initial
+  }
+}
+```
+
+**El prefijo.** En
+[`shared.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/constants/shared.constants.ts):
+
+```ts
+// Prefix of every localStorage key of this app. The version is part of it: when the shape
+// of a saved value changes, bump it and the old entries are simply ignored
+export const STORAGE_KEY_PREFIX = 'maps-app.v1.'
+```
+
+**El uso.** En
+[`markers.service.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/services/markers.service.ts)
+cambia una línea:
+
+```ts
+  // Saved in localStorage under 'markers'. The first visit starts with one marker at the
+  // center of the markers page; after that, whatever the user left (an empty list included)
+  readonly markers = persistedSignal<Marker[]>('markers', [
+    {
+      id: uuidv4(),
+      color: MK_MARKER_CONFIG.color,
+      lngLat: { lng: MK_MARKER_CONFIG.position[0], lat: MK_MARKER_CONFIG.position[1] },
+    },
+  ])
+```
+
+`add`, `move`, `remove` y `removeAll` no cambian: siguen haciendo `update` y
+`set` sobre la misma señal. Nadie en el servicio ni en la página sabe que hay
+un `localStorage` detrás.
+
+### Cómo funciona por dentro
+
+**Una señal normal con dos añadidos.** `persistedSignal` crea una `signal()`
+como cualquier otra y devuelve esa misma señal; por eso el servicio la usa
+igual que antes. Los añadidos son: el **valor inicial** sale de `localStorage`
+si hay algo guardado, y un **`effect`** escribe el valor cada vez que cambia.
+Leer, una vez; escribir, en cada cambio.
+
+**Por qué necesita contexto de inyección.** `effect()` registra el efecto en
+el inyector actual para poder destruirlo con él; si se llama desde cualquier
+función suelta, Angular lanza un error. Un inicializador de campo de un
+servicio o un componente corre durante la construcción, dentro del contexto, y
+por eso `readonly markers = persistedSignal(...)` funciona. La misma regla que
+`inject()`.
+
+**El primer `effect` reescribe lo mismo.** Un efecto corre una vez al crearse,
+así que la primera escritura guarda el valor que acaba de leerse. Es inofensivo
+y evita un caso especial: la primera visita guarda el marcador inicial sin que
+nadie lo pida.
+
+**`try/catch` en los dos lados.** `localStorage` puede no estar disponible
+(modo privado en algunos navegadores, cuota llena, permisos) y lo guardado
+puede no ser JSON válido (otra versión de la app, alguien lo editó). Si leer
+falla, se usa el valor inicial; si escribir falla, se registra en la consola y
+la app sigue en memoria. Un error de almacenamiento nunca debe romper la
+página.
+
+**La versión en la clave.** `maps-app.v1.markers`. Si un día `Marker` cambia
+de forma (un campo nuevo obligatorio, un nombre distinto), el JSON guardado con
+la forma vieja rompería la app al leerlo. Subir a `v2` hace que la clave vieja
+no se lea más: la app arranca con el valor inicial y la entrada vieja queda
+huérfana hasta que el navegador la limpie. Es la migración más simple posible:
+descartar.
+
+**Qué se guarda y qué no.** Se guarda lo que es **dato y es del usuario**: la
+lista de marcadores, con la posición a la que arrastró cada uno, y también la
+lista vacía si borró todo (ese fue su último estado). No se guardan los objetos
+de Mapbox (DOM, referencias circulares, `JSON.stringify` falla o devuelve
+basura), el índice de color (es una ayuda de la sesión, sin sentido después),
+ni `PROPERTY_LISTING` (es una constante, siempre igual).
+
+**Lo que se perdió al guardar la lista vacía.** Antes, cada visita arrancaba
+con un pin en el centro. Ahora, si el usuario borra todo y recarga, no hay pin:
+`[]` es un valor guardado válido. Es lo correcto (se respeta lo que hizo) y
+tiene un costo (una página sin pin parece vacía). Si molesta, la solución es
+un botón «Agregar pin aquí», no volver a sembrar el pin a escondidas.
+
+### Errores comunes
+
+- **Llamar a `persistedSignal` fuera de un contexto de inyección** (en una
+  función de utilidad, en un `setTimeout`): `effect()` lanza un error.
+  Se llama en un inicializador de campo.
+- **Guardar objetos con métodos o referencias al DOM.** `JSON.stringify` los
+  deja a medias o lanza. Primero se convierten a datos planos (Módulo MP13).
+- **Leer sin `try/catch`.** Un JSON roto en `localStorage` rompe la app en el
+  arranque, y el usuario no tiene cómo arreglarlo.
+- **Cambiar la forma de los datos sin subir la versión.** La app lee la forma
+  vieja y falla en algún punto lejano del código, difícil de rastrear.
+- **Persistir todo por costumbre.** Lo derivado, lo constante y lo que sólo
+  tiene sentido en una sesión, no.
+
+### Resumen
+
+- `persistedSignal(key, initial)` devuelve una señal normal que lee
+  `localStorage` al crearse y lo escribe con un `effect` en cada cambio.
+- Se llama en un inicializador de campo (contexto de inyección), como
+  `inject()`.
+- JSON solamente; `try/catch` al leer y al escribir; clave con prefijo y
+  versión (`maps-app.v1.`).
+- Se persisten los marcadores como datos planos, lista vacía incluida; no los
+  objetos de Mapbox, ni el índice de color, ni las constantes.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cómo persistirías una señal en `localStorage` sin tocar a quien la usa?
+
+**Respuesta:**
+
+Con una función que cree la señal con el valor leído de `localStorage` (o el
+inicial si no hay nada) y registre un `effect` que escriba el valor en cada
+cambio, y que devuelva esa misma señal. Quien la usa hace `set` y `update` como
+siempre; la escritura es automática. Hay que llamarla en un contexto de
+inyección, porque `effect()` lo exige.
+
+#### 2. ¿Por qué la clave lleva una versión?
+
+**Respuesta:**
+
+Porque lo guardado sobrevive a los despliegues. Si la app cambia la forma de
+los datos y sigue leyendo la clave vieja, arranca con datos que ya no
+entiende. Con la versión en la clave, la app nueva lee una clave nueva, no
+encuentra nada y arranca con el valor inicial; lo viejo queda sin usar. Es la
+migración más barata; una migración real leería lo viejo y lo convertiría.
+
+#### 3. ¿Qué pasa si `localStorage` no está disponible?
+
+**Respuesta:**
+
+Leer lanza o devuelve `null`, y escribir lanza. Con `try/catch` en los dos
+lados, la lectura cae al valor inicial y la escritura registra el error y
+sigue; la señal funciona en memoria y la app no se entera, salvo por la
+consola. Sin los `try/catch`, la página rompería en el arranque o en el primer
+cambio.
+
+#### 4. ¿Qué no conviene guardar en `localStorage` y por qué?
+
+**Respuesta:**
+
+Objetos con métodos o referencias al DOM (no son JSON), datos derivados (se
+recalculan), constantes (siempre iguales), estado que sólo tiene sentido en
+una sesión (un índice de color, una pestaña abierta) y, por otro motivo,
+cualquier secreto o dato sensible: `localStorage` es texto plano al alcance
+de cualquier script de la página.
+
+<!-- /study-guide:section:maps-mp14-persisted-signal -->
