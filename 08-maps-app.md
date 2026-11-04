@@ -64,6 +64,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **`markers` sobre `app-map`.** El mapa crudo por `mapReady` como vía de
   escape para lo que sólo una página necesita (el clic que agrega pines)
   ([Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape)).
+- **Los marcadores en un servicio.** Datos planos en una señal raíz que
+  sobrevive a la navegación, y un `effect` que dibuja los pines a partir de ella
+  ([Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -2584,6 +2587,10 @@ suyo** con un mapa que no creó.
 
 ### El código del repositorio
 
+> **Etapa anterior.** En este módulo la página todavía crea los pines ella misma
+> (`addMarker`). Desde el [Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección) los datos están en un servicio y
+> un `effect` dibuja los pines; `onMapReady` y el `click` siguen igual.
+
 En
 [`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
 lo que cambió:
@@ -2755,3 +2762,294 @@ le da a TypeScript un `map` sin `null` para el `addTo`. Un `!` haría lo mismo
 en el compilador, pero no en tiempo de ejecución.
 
 <!-- /study-guide:section:maps-mp12-markers-on-app-map -->
+
+<!-- study-guide:section:maps-mp13-markers-service -->
+
+## Módulo MP13: `MarkersService`: los datos en un servicio, los pines como proyección
+
+### El problema
+
+La lista de marcadores vivía en la página. Al ir a `fullscreen` y volver, la
+página se destruye y se crea de nuevo: lista vacía, pines perdidos. Y cada
+entrada guardaba el objeto `mapboxgl.Marker`, un elemento del DOM atado a un
+mapa que ya no existe. Hacen falta dos cosas: que los **datos** vivan fuera de
+la página, en algo que dure toda la sesión, y que la página sepa **dibujar
+otra vez** esos datos sobre un mapa nuevo.
+
+### El código del repositorio
+
+**El marcador como datos.** En
+[`mapbox.interfaces.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/interfaces/mapbox.interfaces.ts),
+`Marker` ya no tiene el objeto de Mapbox:
+
+```ts
+// A marker as data: what the list needs to draw it and the pin needs to be placed, nothing
+// from Mapbox. `id` lets @for track each row and the service find it; `color` is the hex the
+// pin is painted with; `lngLat` is where it is (the service updates it after a drag)
+export interface Marker {
+  id: string
+  color: string
+  lngLat: Coordinates
+}
+```
+
+**El servicio.** Nuevo, en
+[`markers.service.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/services/markers.service.ts):
+
+```ts
+// The markers as data: id, color and position, nothing from Mapbox. A root service lives for
+// the whole session, so the list survives leaving the markers page and coming back; the page
+// draws the pins from this list and asks the service for every change.
+// Every method creates a new array (update/set): a signal only notifies when its value changes
+@Service()
+export class MarkersService {
+  // The first marker, at the center of the markers page, is there from the start
+  readonly markers = signal<Marker[]>([
+    {
+      id: uuidv4(),
+      color: MK_MARKER_CONFIG.color,
+      lngLat: { lng: MK_MARKER_CONFIG.position[0], lat: MK_MARKER_CONFIG.position[1] },
+    },
+  ])
+
+  // Newest first, so the panel shows the last one on top. Only lng and lat are kept: a Mapbox
+  // LngLat has methods too, and plain data is what can be saved or compared
+  add(lngLat: Coordinates, color: string) {
+    const marker: Marker = { id: uuidv4(), color, lngLat: { lng: lngLat.lng, lat: lngLat.lat } }
+    this.markers.update((markers) => [marker, ...markers])
+  }
+
+  // Called after a drag: the pin already moved, the data follows
+  move(id: string, lngLat: Coordinates) {
+    this.markers.update((markers) =>
+      markers.map((m) =>
+        m.id === id ? { ...m, lngLat: { lng: lngLat.lng, lat: lngLat.lat } } : m,
+      ),
+    )
+  }
+
+  remove(id: string) {
+    this.markers.update((markers) => markers.filter((m) => m.id !== id))
+  }
+
+  removeAll() {
+    this.markers.set([])
+  }
+}
+```
+
+**La página como puente.** En
+[`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts):
+
+```ts
+// The map comes from app-map and the markers come from MarkersService (plain data that
+// survives navigation). This page is the bridge: it draws a Mapbox pin for every marker of
+// the service, and turns clicks, drags and buttons into calls to the service.
+// The service is the source of truth; the pins are a projection of it
+@Component({
+  selector: 'app-markers-page',
+  imports: [DecimalPipe, MapComponent],
+  templateUrl: './markers-page.component.html',
+})
+export default class MarkersPageComponent {
+  readonly markersService = inject(MarkersService)
+  // The map, once app-map hands it over (null until then)
+  map = signal<mapboxgl.Map | null>(null)
+  // The list the panel draws; same signal as the service, under a short name
+  markers = this.markersService.markers
+  // Bound to app-map with [(zoom)]; flyToMarker keeps the zoom the user has
+  zoomLevel = signal(MK_MAP_CONFIG.zoom)
+  // The Mapbox pins, by marker id. They belong to this page (and die with its map), not to
+  // the service: a pin is a DOM element, and the service keeps only data
+  private readonly pins = new Map<string, mapboxgl.Marker>()
+
+  // ... MK_MAP_CONFIG, MARKERS_TEXTS and ColorizationUtils exposed to the template
+
+  // Service -> map. Runs when the map arrives and on every change of the list: creates a pin
+  // for each marker that has none, moves the ones that exist, removes the ones that left.
+  // Comparing by id is what lets the same list be drawn again on a new map (back navigation)
+  private readonly syncPins = effect(() => {
+    const map = this.map()
+    const markers = this.markers()
+    if (!map) return
+
+    const ids = new Set(markers.map((m) => m.id))
+    for (const [id, pin] of this.pins) {
+      if (!ids.has(id)) {
+        pin.remove()
+        this.pins.delete(id)
+      }
+    }
+    for (const marker of markers) {
+      const pin = this.pins.get(marker.id)
+      if (pin) {
+        pin.setLngLat(marker.lngLat)
+      } else {
+        this.pins.set(marker.id, this.createPin(marker, map))
+      }
+    }
+  })
+
+  // app-map emits the map once it is loaded: keep it (the effect takes it from here) and listen
+  // for clicks. A click anywhere on the map adds a marker there; Mapbox gives the point as lngLat
+  onMapReady(map: mapboxgl.Map) {
+    map.on('click', (event) =>
+      this.markersService.add(event.lngLat, ColorizationUtils.colorFromList()),
+    )
+    this.map.set(map)
+  }
+
+  // The whole config object goes to Marker: it reads color, draggable and element and ignores
+  // the rest. Swap MK_MARKER_CONFIG for mkMarkerConfigPin() to get the custom pin.
+  // Dragging the pin does not move the map, so the map never fires 'dragend' for it: the event
+  // belongs to the pin. Where it landed goes to the service, and the row in the panel follows
+  private createPin(marker: Marker, map: mapboxgl.Map) {
+    const pin = new mapboxgl.Marker({ ...MK_MARKER_CONFIG, color: marker.color })
+      .setLngLat(marker.lngLat)
+      .addTo(map)
+
+    pin.on('dragend', () => this.markersService.move(marker.id, pin.getLngLat()))
+    return pin
+  }
+
+  // Animates the map to the marker, keeping the zoom the user has
+  flyToMarker(marker: Marker) {
+    this.map()?.flyTo({ center: marker.lngLat, zoom: this.zoomLevel() })
+  }
+}
+```
+
+En la plantilla, las filas leen los datos y los botones hablan con el servicio:
+
+```html
+<!-- Plain data from the service; after a drag the service updates it and the row follows -->
+<span class="text-xs"
+  >{{ marker.lngLat.lng | number: '1.4-4' }}, {{ marker.lngLat.lat | number: '1.4-4' }}</span
+>
+```
+
+```html
+(click)="markersService.remove(marker.id)"
+...
+(click)="flyToMarker(marker)"
+...
+(click)="markersService.removeAll()"
+```
+
+Se fueron `addMarker`, `markerListeners`, `markerRemove` y `markerRemoveAll` de
+la página, y con ellos el truco del `{ ...m }` en `dragend`.
+
+### Cómo funciona por dentro
+
+**Dos capas con dueños distintos.** El servicio guarda **datos**: tres campos
+planos por marcador, en una señal, con cuatro operaciones. La página guarda
+**pines**: objetos de Mapbox en un `Map<id, Marker>` que no es una señal. Los
+datos duran toda la sesión (el servicio es raíz); los pines duran lo que dura
+el mapa de esa página. La regla de una frase: el servicio es la fuente de la
+verdad, los pines son una proyección.
+
+**El `effect` que concilia.** `syncPins` lee dos señales, `map` y `markers`, y
+vuelve a correr cuando cualquiera cambia. Cada vez hace lo mismo, de principio
+a fin: quita los pines cuyo `id` ya no está en la lista, mueve los que siguen
+(`setLngLat` con la posición de los datos; si no cambió, Mapbox no hace nada) y
+crea los que faltan. No distingue «agregaron uno» de «borraron todos»: compara
+y arregla. Por eso también sirve para **volver a la página**: el mapa nuevo
+llega por `mapReady`, `map.set(map)` dispara el efecto, el `Map` de pines está
+vacío, y los pines se crean otra vez desde la lista que el servicio conservó.
+
+**El clic ya no crea pines.** `onMapReady` escucha `click` y llama a
+`markersService.add(...)`. El servicio actualiza su señal, el efecto ve un `id`
+nuevo sin pin y lo crea. La página nunca llama a `new mapboxgl.Marker` desde un
+manejador de eventos: sólo desde el efecto. Un solo camino para crear pines,
+sin importar quién pidió el marcador.
+
+**El arrastre cierra el círculo.** `dragend` es un evento del pin (Módulo
+MP6). El manejador llama a `markersService.move(id, pin.getLngLat())`; el
+servicio reemplaza esa entrada por una copia con la posición nueva; la fila del
+panel, que lee `marker.lngLat`, se actualiza sola; y el efecto, al correr, hace
+`setLngLat` con la posición que el pin ya tiene. Desapareció el `{ ...m }` del
+Módulo MP7: antes había que «tocar» la señal para que la plantilla releyera
+`getLngLat()`; ahora la señal cambia porque los datos cambiaron.
+
+**Por qué `lngLat` se copia campo por campo.** `event.lngLat` y
+`pin.getLngLat()` devuelven un `LngLat` de Mapbox, que además de `lng` y `lat`
+tiene métodos (`toArray`, `distanceTo`...). El servicio guarda
+`{ lng: lngLat.lng, lat: lngLat.lat }`: datos planos, sin referencia a la
+librería, que se pueden comparar, copiar y, en el módulo siguiente, guardar en
+`localStorage`.
+
+**`markers = this.markersService.markers`.** La página expone la señal del
+servicio con un nombre corto para la plantilla. No la copia: es la misma señal,
+y la plantilla se actualiza con cada cambio del servicio.
+
+### Errores comunes
+
+- **Guardar el `mapboxgl.Marker` en el servicio.** Es un elemento del DOM
+  atado a un mapa; al volver a la página el mapa es otro y el pin apunta a uno
+  que ya no existe. Además no se puede serializar.
+- **Crear el pin en el manejador del clic y también en el efecto.** Pines
+  duplicados. Un solo lugar crea pines: el efecto.
+- **Olvidar `pin.remove()` al sacar un marcador de la lista.** El dato se va,
+  el pin queda huérfano en el mapa. El efecto quita por `id` lo que ya no está.
+- **Conciliar por posición en el arreglo** (`pins[i]`) en vez de por `id`: la
+  lista se reordena (los nuevos van primero) y los pines se mezclan.
+- **Leer `this.pins` como si fuera una señal.** No lo es, a propósito: es un
+  detalle interno del efecto, y nadie más tiene que reaccionar a él.
+
+### Resumen
+
+- `Marker` es `{ id, color, lngLat }`: datos planos, sin Mapbox.
+- `MarkersService` (`@Service()`, raíz) guarda la lista en una señal con
+  `add`, `move`, `remove` y `removeAll`; cada cambio crea un arreglo nuevo.
+- La página guarda los pines en un `Map<id, mapboxgl.Marker>` y un `effect`
+  concilia: quita, mueve y crea por `id`.
+- Clic → `add`; `dragend` → `move`; botones → `remove` y `removeAll`. Nadie crea
+  pines fuera del efecto.
+- Los marcadores sobreviven a la navegación; el efecto los redibuja sobre el
+  mapa nuevo.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué los pines de Mapbox no se guardan en el servicio, junto con los datos?
+
+**Respuesta:**
+
+Porque un pin es un elemento del DOM atado a un mapa concreto, y el mapa se
+destruye con la página. Si el servicio guardara pines, al volver tendría
+referencias a un mapa que ya no existe. Y los datos planos se pueden
+serializar, comparar y probar sin un navegador; un objeto de Mapbox, no. La
+separación es: el servicio sabe **qué** hay, la página sabe **cómo** se
+dibuja.
+
+#### 2. ¿Qué hace el `effect` de conciliación y por qué compara por `id`?
+
+**Respuesta:**
+
+Cada vez que cambia el mapa o la lista, recorre las dos colecciones y deja los
+pines iguales a los datos: quita los que sobran, mueve los que están, crea los
+que faltan. Compara por `id` porque es lo único estable: la posición en el
+arreglo cambia al agregar o borrar, y las coordenadas cambian al arrastrar.
+Con `id`, el mismo marcador conserva su pin aunque la lista se reordene.
+
+#### 3. ¿Qué pasa al arrastrar un pin, paso a paso?
+
+**Respuesta:**
+
+Mapbox mueve el pin y, al soltarlo, dispara `dragend` en el pin. El manejador
+llama a `markersService.move(id, pin.getLngLat())`. El servicio reemplaza esa
+entrada por una copia con la posición nueva y la señal notifica. La fila del
+panel vuelve a leer `marker.lngLat` y muestra las coordenadas nuevas. El
+`effect` corre, encuentra el pin por `id` y le hace `setLngLat` con la misma
+posición que ya tiene; Mapbox no hace nada.
+
+#### 4. ¿Por qué un servicio raíz y no uno provisto en la página?
+
+**Respuesta:**
+
+Porque el objetivo es que la lista sobreviva a la página. Un servicio provisto
+en el componente (`providers: [...]`) se crea y se destruye con él, igual que
+una propiedad. Un servicio raíz se crea una vez y vive toda la sesión; la
+página siguiente lo inyecta y encuentra la lista como estaba. El costo es que
+el estado queda en memoria aunque nadie lo mire; aquí son unos pocos objetos.
+
+<!-- /study-guide:section:maps-mp13-markers-service -->
