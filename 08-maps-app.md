@@ -55,6 +55,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **Limpieza antes del refactor.** Textos en constantes, el panel con clases
   del tema, el pin propio como fábrica y lo que sobraba
   ([Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor)).
+- **El mapa como componente.** `app-map` posee el mapa; inputs de una vez,
+  un `model()` para el zoom y un `output` que entrega el mapa
+  ([Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1646,21 +1649,30 @@ export const HOUSES_PITCH = 60
 ```
 
 **El mini mapa.** En
-[`mini-map.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/components/mini-map/mini-map.component.ts):
+[`mini-map.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/components/mini-map/mini-map.component.ts).
+El mapa en sí lo pone `app-map`, el componente compartido del
+[Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map); este sólo dice dónde y agrega el pin:
 
 ```ts
 // A small, static preview of one place: the map centered on it and a pin on top.
-// Each card of the houses page has its own; nothing to zoom or drag here, so there are no
-// signals or effects, and the only listener is the one that logs errors (the fullscreen
-// page explains the rest)
+// Each card of the houses page has its own. The map itself comes from app-map (no
+// interaction, no controls); this component only adds the pin once the map is ready
 @Component({
   selector: 'app-mini-map',
-  imports: [],
-  templateUrl: './mini-map.component.html',
+  imports: [MapComponent],
+  template: `
+    <app-map
+      class="h-64"
+      [center]="lngLat()"
+      [zoom]="zoom()"
+      [pitch]="pitch()"
+      [interactive]="false"
+      [controls]="false"
+      (mapReady)="addPin($event)"
+    />
+  `,
 })
-export class MiniMapComponent implements AfterViewInit {
-  private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('map')
-  private readonly destroyRef = inject(DestroyRef)
+export class MiniMapComponent {
   // The place to show, as { lng, lat }. Required: a mini map without a place makes no sense
   lngLat = input.required<Coordinates>()
   // Optional: a card can ask for a closer or wider view
@@ -1668,43 +1680,14 @@ export class MiniMapComponent implements AfterViewInit {
   // Tilt in degrees: 0 is seen from above
   pitch = input(MAP_CONFIG.pitch)
 
-  ngAfterViewInit(): void {
-    mapboxgl.accessToken = environment.mapboxKey
-    const mapContainer = this.mapContainer().nativeElement
-
-    if (!mapContainer) return
-
-    const map = new mapboxgl.Map({
-      container: mapContainer,
-      style: MAP_CONFIG.style,
-      center: this.lngLat(), // Mapbox accepts { lng, lat } as well as [lng, lat]
-      zoom: this.zoom(),
-      pitch: this.pitch(),
-      // A preview, not a map to explore: no drag, no scroll zoom, no double-click zoom
-      interactive: false,
-    })
-
-    this.mapListeners(map)
-
-    // The pin is created with the map in hand, so there is no signal to wait for
+  // The map arrives through the output once it is loaded; the pin goes on it
+  addPin(map: mapboxgl.Map) {
     new mapboxgl.Marker({ ...MARKER_CONFIG }).setLngLat(this.lngLat()).addTo(map)
-
-    this.destroyRef.onDestroy(() => map.remove())
-  }
-
-  mapListeners(map: mapboxgl.Map) {
-    map.on('error', (event) => console.error('Mapbox error:', event.error))
   }
 }
 ```
 
-Su plantilla es un solo `div`:
-
-```html
-<!-- Mapbox draws the map here. Full width of the card and a fixed height (h-64 = 16rem);
-     without a height the map would be invisible -->
-<div #map class="w-full h-64"></div>
-```
+La plantilla va en línea: es sólo el `<app-map>` con un alto (`h-64`, 16 rem).
 
 **La página.** En
 [`houses-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/houses-page/houses-page.component.ts)
@@ -1790,32 +1773,30 @@ static colorKeyAt(index: number): ColorKey {
 casas: recibe unas coordenadas y las usa para centrar el mapa y poner el pin.
 `input.required` obliga a pasarlas (`<app-mini-map [lngLat]="house.lngLat" />`);
 si falta el binding, el compilador avisa. Los inputs son señales: se leen con
-`this.lngLat()`. Como el mapa se crea en `ngAfterViewInit`, el valor ya llegó
-cuando se lee.
+`this.lngLat()`, y la plantilla lo pasa tal cual a `app-map` con `[center]`.
 
 **Mapbox acepta `{ lng, lat }` tal cual.** `center` y `setLngLat` reciben un
 `LngLatLike`: sirve `[lng, lat]`, `{ lng, lat }` o un `LngLat`. Por eso el
 `Coordinates` de la casa va directo, sin convertirlo a arreglo.
 
-**`interactive: false`.** El mini mapa es una vista previa: no se arrastra, no
-hace zoom con la rueda ni con doble clic. Con esa opción Mapbox no registra
-esos manejadores. Y como nada cambia desde afuera, sobran las señales de zoom
-y coordenadas, el `effect` y los listeners de las otras páginas; queda sólo el
-de `error`.
+**`[interactive]="false"` y `[controls]="false"`.** El mini mapa es una vista
+previa: no se arrastra, no hace zoom con la rueda ni con doble clic, y no
+muestra los botones de Mapbox. Los dos son inputs de `app-map`; con
+`interactive: false` Mapbox no registra esos manejadores.
 
 **Un mapa por tarjeta.** Cada `<app-mini-map>` es una instancia del componente
 con su propio `Map` de Mapbox. Cuatro casas, cuatro mapas, cuatro descargas de
 teselas (las imágenes del mapa). Para una grilla corta está bien; con cientos
 de tarjetas habría que mostrar una imagen estática y crear el mapa sólo al
-pasar el ratón o al entrar en pantalla. Cada instancia libera el suyo con
+pasar el ratón o al entrar en pantalla. Cada `app-map` libera el suyo con
 `map.remove()` en `onDestroy`.
 
-**El pin sin señal de por medio.** En `markers`, `addMarker` necesita leer
-`this.map()` porque lo llaman después, desde el clic. Aquí el pin se crea en el
-mismo lugar donde se creó el mapa, con la variable `map` a mano, así que no
-hace falta guardar el mapa en una señal. La primera versión del componente
-copió el `addMarker` de `markers` con su `if (!this.map()) return`, y como
-nadie hacía `this.map.set(map)`, el pin nunca aparecía.
+**El pin llega por `mapReady`.** `app-map` emite el mapa cuando terminó de
+cargar, y `addPin` lo recibe como `$event` y le pone el pin. El mini mapa no
+guarda el mapa en ninguna señal: lo usa una vez y listo. (La primera versión
+del componente creaba el mapa a mano y copió de `markers` un `addMarker` con
+`if (!this.map()) return`; como nadie hacía `this.map.set(map)`, el pin nunca
+aparecía. Un `return` temprano sin error es difícil de ver.)
 
 **Un color por etiqueta, desde la plantilla.** `colorKeyFromList()` avanza un
 índice en cada llamada. Si se usara en el binding `badge-{{ ... }}`, Angular lo
@@ -1831,27 +1812,26 @@ el módulo, una vez por casa.
 
 ### Errores comunes
 
-- **Copiar `addMarker` con `this.map()` sin setear la señal.** El pin no aparece
-  y no hay error: el `return` temprano se lo traga. Si el mapa está en una
-  variable, úsala.
+- **Guardar el mapa en una señal que nadie setea.** Un `if (!this.map()) return`
+  se traga el pin sin error. Con `app-map`, el mapa llega por `mapReady`; si
+  hace falta después, se guarda ahí
 - **Pasar `house.lngLat` como `[lng, lat]`** a mano: no hace falta, Mapbox
   acepta el objeto.
 - **Una función con estado en la plantilla** (`colorKeyFromList()` en el
   `badge-{{ ... }}`): los colores cambian en cada render.
 - **Olvidar la altura del `div`.** Igual que en el Módulo MP2: sin `h-64` (o
   una altura cualquiera) el mapa mide cero y no se ve.
-- **Dejar `interactive` por defecto** en una vista previa: la rueda del ratón
-  hace zoom en el mapa en vez de desplazar la página.
+- **Dejar `interactive` y `controls` por defecto** en una vista previa: la
+  rueda del ratón hace zoom en el mapa en vez de desplazar la página y cada
+  tarjeta muestra cuatro botones.
 
 ### Resumen
 
 - `input.required<Coordinates>()` convierte el mapa en un componente que recibe
   su lugar; se lee como señal (`this.lngLat()`).
 - `center` y `setLngLat` aceptan `{ lng, lat }` directo.
-- `interactive: false` para una vista previa; sin zoom ni arrastre no hacen
-  falta señales ni `effect`.
-- Pin creado con la variable `map` a mano; una señal sólo si alguien lo necesita
-  después.
+- `[interactive]="false"` y `[controls]="false"` para una vista previa.
+- El pin se agrega en `(mapReady)`, con el mapa que entrega `app-map`.
 - En la plantilla, `colorKeyAt($index)`; `colorKeyFromList()` sólo en el `.ts`.
 
 ### Preguntas de entrevista
@@ -1884,15 +1864,14 @@ página se vuelve lenta y el navegador puede quedarse sin contextos. La salida
 habitual es mostrar una imagen estática del mapa en la tarjeta y crear el mapa
 real sólo cuando la tarjeta entra en pantalla o el usuario interactúa con ella.
 
-#### 4. ¿Por qué el mini mapa no guarda el mapa en una señal, si las otras páginas sí?
+#### 4. ¿Por qué el mini mapa no guarda el mapa en una señal, si `app-map` sí?
 
 **Respuesta:**
 
-Porque nadie lo necesita después. En `fullscreen` y `markers` el mapa se lee
-desde un `effect` o desde manejadores que corren más tarde (el clic, el
-deslizador), y la señal es la forma de llegar a él. En el mini mapa todo pasa
-en `ngAfterViewInit`, con la variable `map` a mano; una señal sería estado que
-nadie lee.
+Porque nadie lo necesita después. `app-map` lo guarda porque su `effect` del
+zoom corre antes de que el mapa exista y necesita enterarse cuando aparece. El
+mini mapa lo usa una sola vez, en `addPin`, con el objeto que le llega por
+`mapReady`; una señal sería estado que nadie lee.
 
 <!-- /study-guide:section:maps-mp8-houses-mini-map -->
 
@@ -2083,3 +2062,277 @@ traducir, ya están separados del marcado. Para traducción real se usa
 `@angular/localize` o una librería de i18n, con la misma idea de fondo.
 
 <!-- /study-guide:section:maps-mp9-cleanup -->
+
+<!-- study-guide:section:maps-mp10-map-component -->
+
+## Módulo MP10: El mapa como componente: `app-map`
+
+### El problema
+
+`fullscreen`, `markers` y el mini mapa de `houses` repetían lo mismo: poner el
+token, buscar el `div` con `viewChild`, crear el `Map` de Mapbox, guardarlo en
+una señal, el `effect` del zoom, los listeners `zoomend`, `error` y `moveend`,
+los cuatro controles y `map.remove()` al salir. Tres copias de unas sesenta
+líneas. ¿Cómo se saca eso a un solo lugar sin perder lo que cada página hace
+distinto (el pin fijo, los pines por clic, la vista previa sin interacción)?
+
+Hay tres caminos: un componente que posea el mapa, un servicio que lo cree, o
+una función o clase base que cada página llame. Se eligió el **componente**: el
+mapa está atado a un elemento del DOM y a un ciclo de vida (crear cuando el
+`div` existe, borrar al destruir), y eso es exactamente lo que un componente
+posee. Un servicio raíz viviría más que la página y se quedaría con un mapa de
+un `div` que ya no está; una clase base esconde el ciclo de vida y es más
+difícil de explicar. Este módulo crea `app-map` y migra el mini mapa, que es el
+caso más simple; los dos siguientes migran `fullscreen` y `markers`.
+
+### El código del repositorio
+
+El componente, en
+[`map.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/components/map/map.component.ts):
+
+```ts
+// One Mapbox map, owned by this component: it creates the map when its <div> exists, keeps
+// the zoom in sync in both directions, adds the native controls and removes the map when the
+// component dies. A page says where and how through the inputs, and gets the raw map back
+// through mapReady for what is specific to that page (pins, its own listeners)
+@Component({
+  selector: 'app-map',
+  // The host element gets `block` so the page can size it with a class (map-container, h-64...)
+  // and the div fills it. Without a height the map is invisible
+  template: `<div #map class="h-full w-full"></div>`,
+  host: { class: 'block' },
+})
+export class MapComponent implements AfterViewInit {
+  private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('map')
+  private readonly destroyRef = inject(DestroyRef)
+
+  // Read once, when the map is created: changing them afterwards does nothing, on purpose.
+  // center accepts both shapes Mapbox understands: [lng, lat] and { lng, lat }
+  center = input.required<Location | Coordinates>()
+  style = input(MAP_CONFIG.style)
+  pitch = input(MAP_CONFIG.pitch)
+  // false for a preview: no drag, no scroll zoom, no double-click zoom
+  interactive = input(true)
+  // The four native widgets: zoom and compass, fullscreen, scale bar and "find me"
+  controls = input(true)
+  // The only live input, and two-way: the page moves the map with [(zoom)] and the map
+  // writes back what the user did with the wheel or the +/- buttons
+  zoom = model(MAP_CONFIG.zoom)
+
+  // Emits the map once its style and first tiles are ready (Mapbox 'load')
+  mapReady = output<mapboxgl.Map>()
+  // Emits the new center every time the user stops moving the map (Mapbox 'moveend')
+  centerChange = output<Coordinates>()
+
+  // The map lives in a signal so the effect below can react once it exists (null until then)
+  private readonly map = signal<mapboxgl.Map | null>(null)
+
+  // Page -> map: every time zoom changes, move the map to that zoom. When the value comes
+  // from the map itself (zoomend below) zoomTo gets the zoom the map already has
+  private readonly zoomEffect = effect(() => {
+    const map = this.map()
+    if (!map) return
+
+    map.zoomTo(this.zoom())
+  })
+
+  // The view is ready here, so the <div> already exists
+  ngAfterViewInit(): void {
+    const map = new mapboxgl.Map({
+      container: this.mapContainer().nativeElement,
+      style: this.style(),
+      center: this.center(),
+      zoom: this.zoom(),
+      pitch: this.pitch(),
+      interactive: this.interactive(),
+    })
+
+    // Shows the real reason in the console when the map does not load
+    // (invalid token, blocked request, style not found...)
+    map.on('error', (event) => console.error('Mapbox error:', event.error))
+
+    // Map -> page: a value equal to the current one does not notify, so there is no loop
+    map.on('zoomend', () => this.zoom.set(map.getZoom()))
+
+    map.on('moveend', () => {
+      const center = map.getCenter()
+      this.centerChange.emit({ lng: center.lng, lat: center.lat })
+    })
+
+    // 'load' fires once; from here on the page can add pins, sources or layers
+    map.on('load', () => this.mapReady.emit(map))
+
+    if (this.controls()) {
+      map.addControl(new mapboxgl.NavigationControl())
+      map.addControl(new mapboxgl.FullscreenControl())
+      map.addControl(new mapboxgl.ScaleControl({ unit: 'metric' }))
+      map.addControl(new mapboxgl.GeolocateControl())
+    }
+
+    // Publish the map so the zoom effect can start using it
+    this.map.set(map)
+    // Free the map (and its WebGL context) when the component is destroyed
+    this.destroyRef.onDestroy(() => map.remove())
+  }
+}
+```
+
+El token sale de los componentes y se pone una sola vez en
+[`mapbox.utils.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/utils/mapbox.utils.ts),
+junto al `workerUrl`:
+
+```ts
+mapboxgl.workerUrl = '/mapbox-gl-csp-worker.js'
+// The public token (pk.) generated by scripts/set-envs.mjs from MAPBOX_KEY. Set once here,
+// when the wrapper is imported, so no component has to remember it
+mapboxgl.accessToken = environment.mapboxKey
+```
+
+Y el mini mapa queda en veinte líneas
+([`mini-map.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/components/mini-map/mini-map.component.ts)):
+
+```ts
+// A small, static preview of one place: the map centered on it and a pin on top.
+// Each card of the houses page has its own. The map itself comes from app-map (no
+// interaction, no controls); this component only adds the pin once the map is ready
+@Component({
+  selector: 'app-mini-map',
+  imports: [MapComponent],
+  template: `
+    <app-map
+      class="h-64"
+      [center]="lngLat()"
+      [zoom]="zoom()"
+      [pitch]="pitch()"
+      [interactive]="false"
+      [controls]="false"
+      (mapReady)="addPin($event)"
+    />
+  `,
+})
+export class MiniMapComponent {
+  // The place to show, as { lng, lat }. Required: a mini map without a place makes no sense
+  lngLat = input.required<Coordinates>()
+  // Optional: a card can ask for a closer or wider view
+  zoom = input(MAP_CONFIG.zoom)
+  // Tilt in degrees: 0 is seen from above
+  pitch = input(MAP_CONFIG.pitch)
+
+  // The map arrives through the output once it is loaded; the pin goes on it
+  addPin(map: mapboxgl.Map) {
+    new mapboxgl.Marker({ ...MARKER_CONFIG }).setLngLat(this.lngLat()).addTo(map)
+  }
+}
+```
+
+Su `mini-map.component.html` desapareció: la plantilla es tan corta que va en
+línea, como dicen las reglas del repositorio.
+
+### Cómo funciona por dentro
+
+**Inputs que se leen una vez.** `center`, `style`, `pitch`, `interactive` y
+`controls` se leen dentro de `ngAfterViewInit`, cuando se crea el mapa, y nunca
+más. Si la página cambiara `[center]` después, el mapa no se movería. Es una
+decisión, no un descuido: mover el mapa es `flyTo`, y para eso está `mapReady`.
+Documentarlo en el comentario evita que alguien espere lo contrario.
+
+**`model()` para el zoom.** Un `input()` va en una sola dirección: del padre al
+hijo. El zoom tiene que ir en las dos: el deslizador de `fullscreen` mueve el
+mapa, y la rueda del ratón mueve el deslizador. `model()` es una señal de
+escritura que el padre puede enlazar con `[(zoom)]`: cuando el hijo hace
+`this.zoom.set(...)`, el padre recibe el valor nuevo. El par `effect` +
+`zoomend` del Módulo MP3 vive ahora dentro del componente, y la regla contra
+el bucle es la misma: una señal con el mismo valor no notifica.
+
+**`output()` para devolver el mapa.** El componente posee el mapa, pero cada
+página necesita hacer algo propio con él: un pin, un listener de clic, un
+`flyTo`. En vez de exponer métodos para cada caso, `mapReady` entrega el objeto
+crudo una vez, dentro de `map.on('load')`, cuando el estilo y las primeras
+teselas ya cargaron. Es una vía de escape a propósito: la página hace lo suyo y
+el componente no tiene que saber de pines ni de marcadores.
+
+**Por qué el mapa sigue en una señal.** El `effect` del zoom se declara al crear
+la clase (un `effect` necesita contexto de inyección, así que no puede esperar
+a `ngAfterViewInit`), pero el mapa aparece más tarde. La señal `map` es el
+puente: el efecto corre, ve `null`, no hace nada; cuando `ngAfterViewInit` hace
+`map.set(map)`, el efecto vuelve a correr con el mapa en mano.
+
+**`host: { class: 'block' }`.** Un elemento personalizado (`<app-map>`) es
+`display: inline` por defecto, y un `inline` no tiene alto. Con `block` en el
+host, la página le da tamaño con una clase (`map-container`, `h-64`) y el `div`
+de adentro lo llena con `h-full w-full`. Es el objeto `host` del decorador, no
+`@HostBinding`, como piden las reglas del repositorio.
+
+**El token en el envoltorio.** `mapboxgl.accessToken` es una propiedad global
+de la librería; ponerla en cada componente era repetirse. Ahora está en
+`mapbox.utils.ts`, que ya era el único lugar desde donde se importa Mapbox
+(Módulo MP2): quien importa el mapa, importa el token.
+
+### Errores comunes
+
+- **Leer `input.required` antes de tiempo.** En el constructor o en un
+  inicializador de campo el input todavía no tiene valor y Angular lanza un
+  error. Dentro de `ngAfterViewInit` (o un `effect`) ya está.
+- **Esperar que `[center]` mueva el mapa** después de creado. No lo hace; se usa
+  `flyTo` sobre el mapa de `mapReady`.
+- **Usar el mapa antes de `mapReady`.** Un pin agregado antes de `load` puede
+  funcionar, pero una capa o una fuente no; la salida ordena las cosas.
+- **Olvidar `host: { class: 'block' }`** y poner `h-64` en `<app-map>`: la clase
+  está, pero un elemento `inline` la ignora y el mapa mide cero.
+- **Un `input()` donde hace falta `model()`.** El hijo puede escribir la señal,
+  pero el padre no se entera; el deslizador quedaría desincronizado.
+
+### Resumen
+
+- `app-map` posee el mapa: lo crea en `ngAfterViewInit`, lo borra en
+  `onDestroy`, y lleva el `effect` del zoom, los listeners y los controles.
+- Inputs de una vez (`center`, `style`, `pitch`, `interactive`, `controls`) y
+  un `model()` vivo (`zoom`).
+- Salidas: `mapReady` (el mapa crudo, en `load`) y `centerChange` (en
+  `moveend`).
+- `host: { class: 'block' }` para que la página pueda darle alto.
+- El token en `mapbox.utils.ts`; el mini mapa en veinte líneas.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué un componente y no un servicio para envolver una librería que dibuja en el DOM?
+
+**Respuesta:**
+
+Porque lo que dibuja está atado a un elemento y a un ciclo de vida: hay que
+crearlo cuando el elemento existe y destruirlo cuando desaparece. Un componente
+tiene exactamente esos dos momentos (`ngAfterViewInit` y `onDestroy`). Un
+servicio raíz vive toda la sesión y no sabe cuándo se fue el elemento; un
+servicio por componente agrega una capa sin reutilizar nada.
+
+#### 2. ¿Cuál es la diferencia entre `input()` y `model()`?
+
+**Respuesta:**
+
+`input()` es de solo lectura para el hijo: el padre manda el valor y el hijo lo
+lee como señal. `model()` es una señal de escritura enlazable en dos
+direcciones: el padre la pasa con `[(prop)]` y, cuando el hijo hace
+`prop.set(...)`, el padre recibe el cambio. Se usa cuando el hijo también es
+fuente del valor, como el zoom que cambia con la rueda del ratón.
+
+#### 3. ¿Por qué `app-map` entrega el mapa crudo por un `output` en vez de exponer métodos?
+
+**Respuesta:**
+
+Porque cada página hace algo distinto con el mapa (un pin, un listener de clic,
+`flyTo`) y envolver cada caso en un método haría crecer el componente sin fin.
+Entregar el objeto una vez, cuando está listo, mantiene al componente pequeño y
+deja a la página hacer lo suyo. El costo es que la página conoce la API de
+Mapbox; en una app de estudio sobre Mapbox, eso es lo que se quiere.
+
+#### 4. ¿Qué pasa si una página cambia `[center]` después de que el mapa se creó?
+
+**Respuesta:**
+
+Nada: el componente lo lee una sola vez, al crear el mapa. Está documentado en
+el input. Para mover el mapa se usa `flyTo` (o `jumpTo`) sobre el mapa recibido
+por `mapReady`. Si se quisiera un `center` vivo, habría que agregar un `effect`
+que llame a `flyTo` cuando cambie, y decidir qué hacer cuando el cambio viene
+del propio mapa.
+
+<!-- /study-guide:section:maps-mp10-map-component -->
