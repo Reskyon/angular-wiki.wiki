@@ -61,6 +61,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **`fullscreen` sobre `app-map`.** Enlazar una señal con un `model()` con
   `[(zoom)]`, recibir el centro por un `output` y el mapa por `mapReady`
   ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
+- **`markers` sobre `app-map`.** El mapa crudo por `mapReady` como vía de
+  escape para lo que sólo una página necesita (el clic que agrega pines)
+  ([Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1107,6 +1110,12 @@ gota de Mapbox?
 
 ### El código del repositorio
 
+> **Etapa anterior.** Los fragmentos de `markers-page.component.ts` de este módulo
+> son la versión de la página que creaba el mapa a mano. Desde el
+> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, y la página recibe el mapa
+> por `mapReady` ([Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape)). Lo que se explica acá sigue valiendo:
+> el marcador, sus eventos y la lista no cambiaron.
+
 La página,
 [`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
 monta el mapa igual que `fullscreen` (contenedor, señales, listeners, controles
@@ -1310,6 +1319,12 @@ guarda la lista?, ¿cómo se entera la plantilla de que un pin se movió?, y ¿p
 qué daisyUI no pinta un badge cuyo color se arma en tiempo de ejecución?
 
 ### El código del repositorio
+
+> **Etapa anterior.** Los fragmentos de `markers-page.component.ts` de este módulo
+> son la versión de la página que creaba el mapa a mano. Desde el
+> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, y la página recibe el mapa
+> por `mapReady` ([Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape)). Lo que se explica acá sigue valiendo:
+> el marcador, sus eventos y la lista no cambiaron.
 
 **La forma de cada marcador.** En
 [`mapbox.interfaces.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/interfaces/mapbox.interfaces.ts):
@@ -2554,3 +2569,189 @@ pin, el reset) y se lee entera en una pantalla. Y el mismo componente sirve
 para el mini mapa, que necesita un subconjunto, con dos inputs en `false`.
 
 <!-- /study-guide:section:maps-mp11-fullscreen-on-app-map -->
+
+<!-- study-guide:section:maps-mp12-markers-on-app-map -->
+
+## Módulo MP12: `markers` sobre `app-map`: `mapReady` como vía de escape
+
+### El problema
+
+Quedaba `markers`, la página con más código propio: el clic que agrega pines,
+los pines arrastrables y el panel. `app-map` no sabe nada de marcadores, y no
+debería: si cada página le pidiera un input o un método nuevo, el componente
+crecería sin fin. La pregunta de este módulo es cómo una página hace **lo
+suyo** con un mapa que no creó.
+
+### El código del repositorio
+
+En
+[`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
+lo que cambió:
+
+```ts
+// The map comes from app-map (creation, zoom sync, controls, cleanup). This page keeps the
+// markers: a list in a signal, a click on the map that adds one (with the next color of the
+// list), a floating panel that shows them, and buttons to fly to a marker, remove it or
+// remove them all
+@Component({
+  selector: 'app-markers-page',
+  imports: [DecimalPipe, MapComponent],
+  templateUrl: './markers-page.component.html',
+})
+export default class MarkersPageComponent {
+  // The map, once app-map hands it over (null until then); addMarker and flyToMarker need it
+  map = signal<mapboxgl.Map | null>(null)
+  // Every marker on the map, newest first. The template draws the panel from this list
+  markers = signal<Marker[]>([])
+  // Bound to app-map with [(zoom)]; flyToMarker keeps the zoom the user has
+  zoomLevel = signal(MK_MAP_CONFIG.zoom)
+
+  // Exposed as properties so the template can read the config, the texts and the color helper
+  readonly MK_MAP_CONFIG = MK_MAP_CONFIG
+  readonly MARKERS_TEXTS = MARKERS_TEXTS
+  readonly ColorizationUtils = ColorizationUtils
+
+  // app-map emits the map once it is loaded: keep it, listen for clicks and add the first marker
+  onMapReady(map: mapboxgl.Map) {
+    this.map.set(map)
+    // A click anywhere on the map adds a marker there. Mapbox gives the point as `lngLat`.
+    // This listener is specific to this page, so it lives here and not in app-map
+    map.on('click', (event) => this.addMarker(event.lngLat, ColorizationUtils.colorFromList()))
+    // The first marker, at the center, goes through the same path as the ones added by click
+    this.addMarker(MK_MARKER_CONFIG.position, MK_MARKER_CONFIG.color)
+  }
+
+  // Creates the Mapbox marker, puts it on the map and adds it to the list.
+  // The whole config object goes to Marker: it reads color, draggable and element and ignores
+  // the rest. Swap MK_MARKER_CONFIG for mkMarkerConfigPin() to get the custom pin
+  addMarker(position: mapboxgl.LngLatLike, color: string) {
+    const map = this.map()
+    if (!map) return
+
+    const mapboxMarker = new mapboxgl.Marker({ ...MK_MARKER_CONFIG, color })
+      .setLngLat(position)
+      .addTo(map)
+
+    this.markerListeners(mapboxMarker)
+    // uuid gives each marker an id that never repeats, so @for can track the rows by it
+    this.markers.update((markers) => [{ id: uuidv4(), color, mapboxMarker }, ...markers])
+  }
+
+  // ... markerListeners, flyToMarker, markerRemove and markerRemoveAll as in Módulo MP7
+}
+```
+
+Y el principio de la plantilla
+([`markers-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.html)):
+
+```html
+<!-- The shared map component, sized like in fullscreen. [(zoom)] keeps the zoom the user has
+     for flyToMarker; (mapReady) hands the map over so the page can listen for clicks and add pins -->
+<app-map
+  class="map-container"
+  [center]="MK_MAP_CONFIG.center"
+  [pitch]="MK_MAP_CONFIG.pitch"
+  [(zoom)]="zoomLevel"
+  (mapReady)="onMapReady($event)"
+/>
+```
+
+Se fueron `viewChild`, `DestroyRef`, `ngAfterViewInit`, el `effect` del zoom,
+`mapListeners` con sus controles y la señal `coordinates`, que la plantilla
+nunca leía. Quedó lo que es de la página: 83 líneas en vez de 133.
+
+### Cómo funciona por dentro
+
+**El listener de clic va en la página.** `app-map` escucha `zoomend`,
+`moveend` y `error` porque todas las páginas los quieren. El `click` que agrega
+un pin lo quiere sólo `markers`. Por eso no es un input ni una salida del
+componente: la página recibe el mapa por `mapReady` y le cuelga el listener ella
+misma, con `map.on('click', ...)`. Es la **vía de escape**: cuando una página
+necesita algo de Mapbox que el componente no envuelve, usa el objeto crudo.
+
+**El primer pin espera al mapa.** Antes, `ngAfterViewInit` creaba el mapa y en
+la línea siguiente agregaba el pin. Ahora el pin se agrega en `onMapReady`,
+cuando el mapa ya cargó. `addMarker` lee `this.map()` y, si todavía es `null`,
+no hace nada: un clic no puede llegar antes que el mapa, pero el `return`
+protege a quien llame a `addMarker` desde otro lugar.
+
+**`[(zoom)]` sin deslizador.** `markers` no tiene deslizador, pero enlaza
+`zoomLevel` igual, en las dos direcciones, para que `flyToMarker` vuele al pin
+**con el zoom que el usuario dejó** (si hizo zoom con la rueda, `app-map` ya
+escribió el valor nuevo en la señal). Un `[zoom]` de una vía dejaría la señal
+en 15 para siempre.
+
+**Lo que no se enlaza, no existe.** `markers` no pasa `(centerChange)`: el panel
+no muestra el centro. El `output` se emite igual dentro de `app-map`, pero sin
+nadie suscrito no cuesta nada. Cada página toma del componente lo que usa.
+
+**Los pines no son de `app-map`.** El componente no sabe que hay marcadores:
+cuando `markers` se destruye, `app-map` hace `map.remove()`, que se lleva el
+mapa y, con él, los pines que colgaban de ese mapa. La lista en la señal muere
+con la página. Guardarla en otro lado es el tema del módulo siguiente.
+
+### Errores comunes
+
+- **Pedirle a `app-map` un input `clickable` o un output `mapClick`** para cada
+  cosa que una página necesite. El componente termina envolviendo toda la API
+  de Mapbox. `mapReady` existe para eso.
+- **Agregar el primer pin en el constructor o en `ngOnInit`.** El mapa todavía
+  no existe; `addMarker` sale por el `return` y el pin no aparece.
+- **Enlazar `[zoom]="zoomLevel()"`** y volar siempre al zoom inicial: la señal
+  no se entera de la rueda del ratón.
+- **Dejar `coordinates` y su listener** porque «estaban»: la señal que nadie lee
+  es código que hay que mantener sin motivo.
+
+### Resumen
+
+- `markers` recibe el mapa por `(mapReady)` y le cuelga su propio `click`.
+- El primer pin se agrega en `onMapReady`; `addMarker` protege con `if (!map)`.
+- `[(zoom)]` aunque no haya deslizador: `flyToMarker` respeta el zoom del
+  usuario.
+- Sin `coordinates`: lo que la plantilla no lee, no se guarda.
+- Los pines viven con el mapa y mueren con la página.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cuándo conviene que un componente envoltorio exponga el objeto de la librería en vez de envolver cada función?
+
+**Respuesta:**
+
+Cuando las necesidades de los consumidores son distintas entre sí y van a
+crecer: un pin aquí, un listener allá, una capa después. Envolver cada caso
+agranda el componente y lo acopla a cada página. Exponer el objeto una vez, en
+el momento en que está listo, mantiene el componente chico y deja a cada página
+hacer lo suyo. El costo es que la página conoce la librería; se acepta cuando
+esa librería es parte del dominio de la app.
+
+#### 2. ¿Por qué `markers` enlaza `[(zoom)]` si no tiene deslizador?
+
+**Respuesta:**
+
+Porque necesita **leer** el zoom actual para `flyToMarker`, y el zoom lo cambia
+el usuario con la rueda o los botones. Con el enlace de dos vías, `app-map`
+escribe cada cambio en la señal de la página; con `[zoom]` de una vía la señal
+se quedaría en el valor inicial. No importa que la página nunca escriba el
+zoom: lo que importa es que lo recibe.
+
+#### 3. ¿Qué pasa con los pines cuando el usuario cambia de ruta?
+
+**Respuesta:**
+
+Se van con el mapa. `app-map` hace `map.remove()` al destruirse, y Mapbox quita
+el mapa y todo lo que colgaba de él, pines incluidos. La señal `markers` también
+muere con la página. Para que los pines sobrevivan a la navegación, la lista
+tiene que vivir fuera de la página, en un servicio, y la página volver a
+dibujarlos al entrar: es el Módulo MP13.
+
+#### 4. ¿Por qué `addMarker` chequea `this.map()` si el clic no puede llegar antes que el mapa?
+
+**Respuesta:**
+
+Porque `addMarker` es un método público que cualquiera puede llamar desde otro
+lugar (otro listener, un botón, un test), y el tipo de la señal es
+`Map | null`. El `if (!map) return` deja el método seguro en cualquier momento y
+le da a TypeScript un `map` sin `null` para el `addTo`. Un `!` haría lo mismo
+en el compilador, pero no en tiempo de ejecución.
+
+<!-- /study-guide:section:maps-mp12-markers-on-app-map -->
