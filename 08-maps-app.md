@@ -70,6 +70,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
 - **Guardar en `localStorage`.** Una función que devuelve una señal que lee al
   crearse y escribe con un `effect`; qué se persiste y qué no
   ([Módulo MP14](#módulo-mp14-persistedsignal-guardar-en-localstorage-sin-pensar-en-ello)).
+- **La última vista de cada mapa.** Zoom y centro persistidos por página, y el
+  centro guardado como `[center]` inicial de `app-map`
+  ([Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -2466,7 +2469,9 @@ Y el principio de la plantilla, donde antes estaba el `<div #map>`
 ```
 
 El panel de abajo no cambió: el deslizador sigue llamando a `zoomLevelHandler`
-y las coordenadas siguen leyendo `coordinates()`.
+y las coordenadas siguen leyendo `coordinates()`. (Desde el
+[Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada) `zoomLevel` y `coordinates` son señales persistidas y
+`[center]` recibe `coordinates()`; el resto es igual.)
 
 Desapareció todo lo demás: `viewChild`, `DestroyRef`, `ngAfterViewInit`,
 `zoomEffect`, `mapListeners` con sus cuatro listeners y sus cuatro controles.
@@ -3252,3 +3257,161 @@ cualquier secreto o dato sensible: `localStorage` es texto plano al alcance
 de cualquier script de la página.
 
 <!-- /study-guide:section:maps-mp14-persisted-signal -->
+
+<!-- study-guide:section:maps-mp15-persisted-view -->
+
+## Módulo MP15: La última vista de cada mapa, guardada
+
+### El problema
+
+Los marcadores vuelven después de recargar, pero el mapa vuelve al centro y al
+zoom de la configuración: el usuario había hecho zoom sobre una esquina de
+Buenos Aires y la recarga lo devuelve a la vista inicial. Con `persistedSignal`
+ya hecho, guardar la vista es cuestión de decidir **qué señales** y **cómo
+entra el valor guardado al mapa**, porque `app-map` lee `center` una sola vez.
+
+### El código del repositorio
+
+En
+[`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts),
+las dos señales pasan a ser persistidas:
+
+```ts
+  // Single source of truth for the zoom: the slider writes it, [(zoom)] carries it to the
+  // map, and the map writes it back when the user zooms with the wheel or the +/- buttons.
+  // Persisted: the next visit opens the map at the zoom the user left
+  zoomLevel = persistedSignal('fullscreen.zoom', FS_MAP_CONFIG.zoom)
+  // Center of the map as { lng, lat }, shown in the panel; (centerChange) writes it on every
+  // move. Persisted too, and passed to app-map as the initial [center]: the map starts where
+  // the user left it (app-map reads center once, so the signal never moves the map afterwards)
+  coordinates = persistedSignal<Coordinates>('fullscreen.center', {
+    lng: FS_MAP_CONFIG.center[0],
+    lat: FS_MAP_CONFIG.center[1],
+  })
+```
+
+Y en la plantilla, el centro guardado es el centro inicial del mapa:
+
+```html
+<app-map
+  class="map-container"
+  [center]="coordinates()"
+  [pitch]="FS_MAP_CONFIG.pitch"
+  [(zoom)]="zoomLevel"
+  (centerChange)="coordinates.set($event)"
+  (mapReady)="onMapReady($event)"
+/>
+```
+
+`markers` hace lo mismo con las claves `markers.zoom` y `markers.center`
+([`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts)):
+
+```ts
+  // Bound to app-map with [(zoom)]; flyToMarker keeps the zoom the user has. Persisted, like
+  // the center below: the next visit opens the map where the user left it
+  zoomLevel = persistedSignal('markers.zoom', MK_MAP_CONFIG.zoom)
+  // Initial [center] of app-map (read once) and updated by (centerChange) on every move
+  coordinates = persistedSignal<Coordinates>('markers.center', {
+    lng: MK_MAP_CONFIG.center[0],
+    lat: MK_MAP_CONFIG.center[1],
+  })
+```
+
+`markers` no mostraba el centro y había perdido la señal `coordinates` en el
+Módulo MP12; vuelve, pero ahora con un motivo: alimentar `[center]`.
+
+### Cómo funciona por dentro
+
+**Un ciclo que se cierra solo.** Al cargar, `persistedSignal` lee
+`maps-app.v1.fullscreen.center`; la plantilla pasa ese valor a `[center]`;
+`app-map` crea el mapa ahí. Cuando el usuario arrastra, `app-map` emite
+`centerChange`, la página hace `coordinates.set(...)`, y el `effect` de
+`persistedSignal` lo escribe en `localStorage`. En la próxima visita el ciclo
+empieza desde ese valor. Lo mismo con `zoomLevel`, con `[(zoom)]` en vez de un
+`output`.
+
+**Por qué funciona aunque `app-map` lea `center` una sola vez.** La señal
+`coordinates` cambia en cada `moveend`, pero `app-map` no la vuelve a mirar: el
+mapa ya se movió solo, y `[center]` no tiene que empujarlo. El valor guardado
+importa **al crear** el mapa, y en ese momento `coordinates()` es lo que se
+leyó de `localStorage`. Una señal que sólo se lee al principio sirve igual como
+valor inicial.
+
+**Claves por página.** `fullscreen.zoom` y `markers.zoom` son dos entradas
+distintas: cada mapa recuerda su propia vista. Si compartieran clave, volver
+de `markers` a `fullscreen` abriría Barquisimeto con el zoom de Buenos Aires.
+El prefijo `maps-app.v1.` sigue siendo común.
+
+**El `effect` muere con la página.** `persistedSignal` llama a `effect()` en
+el contexto de inyección del componente, así que el efecto se destruye con él.
+Cada visita crea una señal y un efecto nuevos, que leen lo que la visita
+anterior dejó. En el servicio de marcadores (Módulo MP14) el efecto vive toda
+la sesión, porque el servicio es raíz. Misma función, dos ciclos de vida: el
+del lugar donde se llama.
+
+**«Reset» también se guarda.** Volar al inicio dispara `moveend` y `zoomend`,
+que actualizan las señales, que se escriben. Después de un reset y una
+recarga, el mapa abre en el inicio: lo guardado siempre es la última vista,
+cualquiera sea.
+
+### Errores comunes
+
+- **Esperar que `[center]="coordinates()"` mueva el mapa** al cambiar la señal.
+  No lo hace; es sólo el valor inicial. Para mover el mapa, `flyTo`.
+- **Una clave para las dos páginas.** Cada mapa pisa la vista del otro.
+- **Persistir `coordinates` pero seguir pasando `FS_MAP_CONFIG.center` a
+  `[center]`.** Se guarda y nunca se usa: el mapa abre siempre en el inicio.
+- **Guardar el `LngLat` de Mapbox** en vez de `{ lng, lat }`. `app-map` ya emite
+  el objeto plano en `centerChange`; si se tomara `map.getCenter()` directo
+  habría que convertirlo.
+
+### Resumen
+
+- `zoomLevel` y `coordinates` de cada página son `persistedSignal`, con clave
+  propia (`fullscreen.*`, `markers.*`).
+- El centro guardado entra como `[center]` inicial de `app-map`;
+  `(centerChange)` lo mantiene al día; `[(zoom)]` hace lo mismo con el zoom.
+- `app-map` no cambió: leer `center` una vez alcanza para un valor inicial.
+- El efecto de cada señal vive lo que vive la página.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cómo se consigue que el mapa abra donde el usuario lo dejó, si `app-map` sólo lee `center` al crearse?
+
+**Respuesta:**
+
+Guardando el centro en una señal persistida y pasándola a `[center]`. Al
+crear el mapa, la señal ya tiene el valor leído de `localStorage`, y eso es lo
+único que `app-map` necesita. Que la señal siga cambiando después no importa:
+el mapa se mueve solo con el usuario, y la señal sólo lo sigue para guardarlo.
+
+#### 2. ¿Por qué cada página tiene sus propias claves de `localStorage`?
+
+**Respuesta:**
+
+Porque son vistas de lugares distintos. `fullscreen` arranca en Barquisimeto y
+`markers` en Buenos Aires; con una clave compartida, la última página visitada
+pisaría la vista de la otra. Una clave por página (`fullscreen.center`,
+`markers.center`) deja que cada mapa recuerde lo suyo, bajo el mismo prefijo de
+la app.
+
+#### 3. ¿Qué diferencia hay entre llamar a `persistedSignal` en un servicio raíz y en un componente?
+
+**Respuesta:**
+
+El ciclo de vida del `effect` que escribe. En un servicio raíz vive toda la
+sesión; en un componente se destruye con él y se vuelve a crear en la próxima
+visita, leyendo lo que quedó guardado. La función es la misma; el contexto de
+inyección desde donde se llama decide cuánto dura.
+
+#### 4. ¿Conviene guardar también el `pitch` y el `bearing` (rotación) del mapa?
+
+**Respuesta:**
+
+Si el usuario puede cambiarlos, sí, con el mismo mecanismo: una señal
+persistida por valor, un `output` de `app-map` que los emita (hoy no existe) y
+un input inicial. En esta app `pitch` es fijo por página y la rotación no se
+usa en los paneles, así que no se guardan: se persiste lo que el usuario
+cambia y espera encontrar igual.
+
+<!-- /study-guide:section:maps-mp15-persisted-view -->
