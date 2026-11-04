@@ -42,7 +42,8 @@ que es pública y de sólo lectura. También está como sitio web en
     input que cambia y la diferencia entre una propiedad normal y una señal.
   - [Parte 8: Maps App](08-maps-app) — `08-maps-app/`, una aplicación de
     mapas con Mapbox GL JS: la clave de Mapbox, el mapa con un pin, un control
-    de zoom con señales y el título de la página con `TitleStrategy`.
+    de zoom con señales, el título de la página con `TitleStrategy`, las
+    coordenadas y los controles del mapa, y marcadores arrastrables.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
   esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
   para contarlo en una entrevista.
@@ -68,7 +69,7 @@ compila y las pone en un dominio (se explica en
 | Parte 5: Pipes App | `05-pipes-app/` | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic) |
 | Parte 6: Reactive Forms App | `06-reactive-forms-app/` | [angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic) |
 | Parte 7: Lifecycle Hooks | `07-lifecycle-hooks/` | [angular-lifecycle.reskyon.com](https://angular-lifecycle.reskyon.com/) |
-| Parte 8: Maps App | `08-maps-app/` | Pendiente: todavía no está desplegada |
+| Parte 8: Maps App | `08-maps-app/` | [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen) |
 
 La Parte 1 (`01-typescript-intro/`) no se publica: sus resultados se ven en la
 consola del navegador al ejecutarla en local.

@@ -981,7 +981,9 @@ ng new bases
 componente: `app.css` con CSS, `app.scss` con Sass. CSS es lo más simple y no
 necesita herramientas extra. Sass y Less agregan variables y anidación;
 Tailwind es otra forma de trabajar, con clases ya hechas. Se puede cambiar
-después, pero a mano.
+después, pero a mano. En este repositorio se hizo: el archivo global pasó
+después a `src/styles.scss` (y se cambió en `angular.json`); los estilos de
+cada componente siguen en `.css`.
 
 **SSR/SSG.** Contestar **no** deja una SPA, la forma por defecto (ver Módulo
 A1). Contestar **sí** agrega cuatro archivos (`main.server.ts`, `server.ts`,
@@ -1089,8 +1091,10 @@ Navegador pide la página
   sola pantalla.
 - `app.html` viene con una página de bienvenida larga (unas 340 líneas de
   estilos y dibujos). Su propio comentario dice que se puede borrar completa.
-  Ojo: `app.spec.ts` busca el texto `Hello, bases` en esa plantilla. Si la
-  reemplazas, actualiza también la prueba.
+  Ojo: el `app.spec.ts` que genera `ng new` busca el texto `Hello, bases` en
+  esa plantilla. Si la reemplazas, actualiza también la prueba (en el
+  repositorio ya se cambió: ahora comprueba que existen `app-navbar` y
+  `router-outlet`).
 
 **Los comandos** (a diferencia del proyecto 01, que usa Vite, aquí todo pasa
 por el CLI de Angular):
@@ -1240,7 +1244,7 @@ que hace el trabajo. `angular.json` sólo le pasa las opciones.
 | `browser`  | `src/main.ts`       | Por dónde empieza: el punto de entrada                      |
 | `tsConfig` | `tsconfig.app.json` | Qué reglas de TypeScript usar                               |
 | `assets`   | carpeta `public`    | Copia todo lo que hay en `public/` a la salida, sin tocarlo |
-| `styles`   | `src/styles.css`    | Los estilos globales que se cargan en toda la aplicación    |
+| `styles`   | `src/styles.scss`   | Los estilos globales que se cargan en toda la aplicación    |
 
 **Configuraciones: producción y desarrollo.** Las opciones de arriba sirven
 para las dos; cada configuración agrega o cambia algunas.
@@ -1358,7 +1362,8 @@ TypeScript 6.0 lo activa por defecto.
   los demás se actualizaron.
 - Ejecutar `npx tsc` en la raíz y creer que se revisó todo: no revisa nada.
   Usa `ng build`.
-- Borrar `app.html` y olvidar que `app.spec.ts` busca `Hello, bases`.
+- Borrar `app.html` y olvidar actualizar `app.spec.ts`, que comprueba la
+  plantilla.
 - Ignorar una advertencia de presupuesto hasta que se vuelve un error y
   rompe el build.
 
@@ -1468,7 +1473,7 @@ cada una. Los archivos de la raíz (`angular.json`, `package.json`,
 | ----------------------------- | ------------------------------------- | ------------------------------------ | ------------- |
 | Lo que escribes tú            | `src/`, `public/`                     | Tú (el CLI deja un punto de partida) | Sí            |
 | Lo que genera una herramienta | `.angular/`, `dist/`, `node_modules/` | El CLI y npm, al ejecutar comandos   | No            |
-| La configuración del entorno  | `.vscode/`, `.github/`, `.claude/`    | El CLI, una sola vez                 | Sí (ver nota) |
+| La configuración del entorno  | `.vscode/`                            | El CLI, una sola vez                 | Sí (ver nota) |
 
 En VS Code, las carpetas que git ignora se ven **atenuadas** en el explorador.
 En la captura del curso, `dist` y `node_modules` se ven más grises: es esa
@@ -1520,7 +1525,7 @@ dist/bases/
     ├── main-XXXXXXXX.js        tu código (el nombre lleva una huella)
     ├── chunk-XXXXXXXX.js       código compartido que Angular separó
     ├── styles-XXXXXXXX.css     los estilos globales
-    └── favicon.ico             lo que venía de public/
+    └── favicon.ico             lo que venía de public/ (y los SVG de cursores)
 ```
 
 Fíjate en lo que **no** hay: ningún `.html` de componente. Las plantillas se
@@ -1546,8 +1551,9 @@ Nota para este repositorio: el `.gitignore` de la raíz ignora `.vscode/`, así
 que estos archivos no se suben a git aunque el `.gitignore` del propio proyecto
 los dejaría pasar.
 
-**`.github/` y `.claude/`** guardan las instrucciones para GitHub Copilot y
-para Claude (Módulo A2).
+**`.github/` y `.claude/`** son las que crea `ng new` con las instrucciones
+para GitHub Copilot y para Claude (Módulo A2). En este repositorio no se
+conservan: el contexto de los agentes vive sólo en el `AGENTS.md` de la raíz.
 
 ### La carpeta `public/`
 
@@ -1573,7 +1579,7 @@ src/
 │   └── app.routes.ts     las rutas
 ├── index.html            la página
 ├── main.ts               el punto de entrada
-└── styles.css            los estilos globales
+└── styles.scss           los estilos globales
 ```
 
 Dentro de `src/app/` va **todo tu código**: componentes, servicios, pipes. Los
@@ -1742,12 +1748,12 @@ Hay dos lugares para escribir CSS, y se comportan distinto.
 
 | Tema            | Globales                                   | De componente                                      |
 | --------------- | ------------------------------------------ | -------------------------------------------------- |
-| Archivo         | `src/styles.css`                           | `app.css` (uno por componente)                     |
+| Archivo         | `src/styles.scss`                          | `app.css` (uno por componente)                     |
 | Cómo se conecta | `angular.json`, en `styles`                | `styleUrl: './app.css'` o `styles` en `@Component` |
 | A quién afectan | **A toda la aplicación**                   | **Sólo a la plantilla de ese componente**          |
 | Para qué se usa | Base común: tipografía, colores, variables | Cómo se ve cada pieza                              |
 
-**Estilos globales.** Lo que escribas en `styles.css` vale en todas las
+**Estilos globales.** Lo que escribas en `styles.scss` vale en todas las
 pantallas y en todos los componentes. Es el lugar para:
 
 - Variables CSS compartidas: `:root { --color-principal: #6b21a8 }`. Cualquier
@@ -1822,7 +1828,7 @@ y 8 kB de error) del Módulo A2 mide justamente el CSS de **un componente**.
 - Lo que sólo importa a una pieza (el borde de una tarjeta, el espaciado de
   una lista): **de componente**. Es el valor por defecto: empieza por aquí.
 - Si te encuentras copiando el mismo estilo en cinco componentes, sube la parte
-  común a una variable en `styles.css`.
+  común a una variable en `styles.scss`.
 
 ### Plantilla en el componente o en un archivo aparte
 
@@ -2031,10 +2037,12 @@ vacíos.
 | `btn btn-primary`   | Botón azul. `btn-outline-secondary` es uno con sólo borde             |
 | `d-flex gap-2`      | Pone los hijos en fila, con espacio entre ellos                       |
 
-Sólo hace falta una regla propia, y va en `styles.css` porque la usan varias
-páginas: `.page-card { max-width: 360px; }`, ya que una tarjeta de Bootstrap
-ocupa todo el ancho. La tipografía también está ahí. Lo que sirve a **un solo**
-componente va en su CSS; lo que sirve a varios, en el global.
+Sólo hacen falta dos reglas propias, y van en `styles.scss` porque las usan
+varias páginas: `.page-card { max-width: 360px; }`, ya que una tarjeta de
+Bootstrap ocupa todo el ancho, y `.card { background-color: transparent;
+border: none; }`, que quita el fondo y el borde de las tarjetas. La tipografía
+también está ahí. Lo que sirve a **un solo** componente va en su CSS; lo que
+sirve a varios, en el global.
 
 ### Otro ejemplo: el héroe
 
@@ -2342,7 +2350,7 @@ tiempo (no sólo con un clic), guárdalo en un signal.
   sobrescribe en el próximo `ng build`.
 - Poner en `src/` un archivo que no se compila (una imagen) y no encontrarlo
   después: va en `public/`.
-- Escribir estilos globales de una pieza en `styles.css`: afectan a toda la
+- Escribir estilos globales de una pieza en `styles.scss`: afectan a toda la
   aplicación. Van en el CSS del componente.
 - Esperar que el CSS de un componente padre cambie lo de adentro de un hijo.
 - Usar `ViewEncapsulation.None` "para que funcione" y que los estilos se
@@ -2355,11 +2363,11 @@ tiempo (no sólo con un clic), guárdalo en un signal.
 
 La carpeta del proyecto tiene tres grupos: lo que escribes (`src/`, `public/`),
 lo que generan las herramientas (`.angular/`, `dist/`, `node_modules/`; git los
-ignora y se pueden borrar) y la configuración del entorno (`.vscode/`,
-`.github/`, `.claude/`). `index.html` tiene la etiqueta `<app-root>` vacía;
+ignora y se pueden borrar) y la configuración del entorno (`.vscode/`).
+`index.html` tiene la etiqueta `<app-root>` vacía;
 `main.ts` arranca el componente `App` dentro de ella con
 `bootstrapApplication`. `public/` se copia tal cual a la salida. Los estilos
-globales (`styles.css`) afectan a toda la aplicación; los de componente
+globales (`styles.scss`) afectan a toda la aplicación; los de componente
 (`app.css`) sólo a su plantilla, porque Angular marca sus elementos y reescribe
 el CSS. La plantilla va dentro del componente si es corta y en un archivo si
 es larga; el rendimiento es el mismo.
@@ -2394,11 +2402,11 @@ por ser más específica, y los estilos de un padre no llegan al interior de un
 hijo. `ViewEncapsulation.None` desactiva todo esto y `ShadowDom` lo reemplaza
 por el aislamiento del propio navegador.
 
-#### 3. ¿Qué va en `styles.css` y qué en el CSS de un componente?
+#### 3. ¿Qué va en `styles.scss` y qué en el CSS de un componente?
 
 **Respuesta:**
 
-En `styles.css`, lo que define la identidad común de la aplicación: variables
+En `styles.scss`, lo que define la identidad común de la aplicación: variables
 CSS (colores, espaciados, tipografías), un reinicio básico y los estilos de
 las librerías externas. En el CSS del componente, lo que sólo importa a esa
 pieza: así se puede cambiar o borrar el componente sin efectos secundarios en

@@ -354,7 +354,12 @@ export class TitleComponent {
 }
 ```
 
-(Aquí se omiten los comentarios y las líneas de separación de la consola.)
+(Aquí se omiten los comentarios, las líneas de separación de la consola y un
+campo más: `titleFromRoute = inject(ActivatedRoute).snapshot.title`. Cuando un
+`<app-title>` no recibe `title`, la plantilla muestra ese valor en mayúsculas;
+es lo que pasa con el primer título de Home, que sale del `title: 'Home'` de
+`app.routes.ts`. Es el mismo truco del
+[Módulo PP1](05-pipes-app#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta).)
 
 El padre, `HomePageComponent`, tiene una señal con un contador y un `computed`
 que arma el texto del subtítulo. Un botón sube el contador:
@@ -378,7 +383,9 @@ En la plantilla, el subtítulo del bloque «OnChanges» es el input que cambia:
 ### Qué se ve en la consola
 
 Al abrir la página, cada título (hay uno por bloque) escribe un
-`ngOnChanges` con **todos** sus inputs, porque todos son nuevos:
+`ngOnChanges` con los inputs que **su** plantilla le pasa (el primero recibe
+`subTitle` y `link`; el de «Data Binding Example», `title` y `link`), porque
+todos son nuevos:
 
 ```text
 Previous value for subTitle ==> changed: undefined

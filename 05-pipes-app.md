@@ -917,6 +917,7 @@ botón de hamburguesa; desde pantallas medianas, vuelven a verse en la barra:
           <a routerLinkActive="menu-active" [routerLink]="route.path" (click)="closeMenu()">{{ route.title }}</a>
         </li>
       }
+      <!-- ...y el enlace a la wiki, en una <li> fija al final -->
     </ul>
   </div>
   <a class="btn btn-ghost text-xl md:text-3xl" routerLink="/">{{ title() }}</a>

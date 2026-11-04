@@ -7,12 +7,14 @@ una aplicación Angular 22 creada con `ng new`, con Tailwind CSS y daisyUI (tema
 [Parte 7: Lifecycle Hooks](07-lifecycle-hooks). Es la primera que usa una
 librería de afuera que no es de Angular: no hay un componente listo, así que
 hay que **conectarla a mano** con el ciclo de vida del componente y con las
-señales. Tiene tres rutas (`fullscreen`, `markers` y `houses`); por ahora sólo
-está hecha `fullscreen`: un mapa a pantalla completa con un pin y un control de
-zoom.
+señales. Tiene tres rutas: `fullscreen` (un mapa a pantalla completa con un
+pin, un control de zoom, las coordenadas del centro y un botón para volver al
+inicio), `markers` (un pin que se puede arrastrar, con una variante de pin
+propio) y `houses`, que por ahora es sólo un marcador de posición.
 
-**Proyecto:** `08-maps-app/`. **Sitio publicado:** pendiente, la app todavía no
-está desplegada (falta crearla en Coolify). Mientras tanto se corre en local con
+**Proyecto:** `08-maps-app/`. **Sitio publicado:**
+[angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen).
+Ábrelo con la consola del navegador a la vista. Para correrlo en local usa
 `npm start` dentro de la carpeta (`http://localhost:4200/`), después de crear el
 `.env` con la clave de Mapbox (se explica en el
 [Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)).
@@ -25,14 +27,21 @@ Esta página va creciendo: cada módulo nuevo se agrega al final.
   anteriores, qué token usar y cómo llega al navegador sin subirlo a git
   ([Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)).
 - **El mapa en pantalla.** Cargar el CSS de la librería, crear el mapa cuando el
-  `div` ya existe, poner un pin y liberar el mapa al salir
+  `div` ya existe, poner un pin, liberar el mapa al salir y los dos tropiezos del
+  build de producción
   ([Módulo MP2](#módulo-mp2-el-mapa-en-pantalla)).
-- **El zoom.** Una sola señal que mantiene de acuerdo al deslizador y al mapa,
-  con un `effect` y un evento de Mapbox
-  ([Módulo MP3](#módulo-mp3-el-zoom-una-señal-un-effect-y-los-eventos-del-mapa)).
+- **El zoom, las coordenadas y los controles.** Una sola señal que mantiene de
+  acuerdo al deslizador y al mapa
+  ([Módulo MP3](#módulo-mp3-el-zoom-una-señal-un-effect-y-los-eventos-del-mapa)),
+  el centro del mapa en pantalla, los controles que trae Mapbox y un botón para
+  volver al inicio
+  ([Módulo MP5](#módulo-mp5-coordenadas-controles-nativos-y-volver-al-inicio)).
 - **El título de la página.** Mostrar el título de la ruta en un navbar que
   vive fuera del `router-outlet`, con `TitleStrategy`
   ([Módulo MP4](#módulo-mp4-el-título-de-la-página-con-titlestrategy)).
+- **Marcadores.** Un pin que el usuario arrastra, el evento que avisa dónde lo
+  soltó y un pin con imagen propia
+  ([Módulo MP6](#módulo-mp6-marcadores-arrastrar-el-pin-y-un-pin-propio)).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -288,14 +297,15 @@ tiene un `div` vacío (el control de zoom se explica en el
 
 ```html
 <!-- Mapbox draws the map inside this div; it needs a height, or the map is invisible -->
-<div #map class="h-screen w-full"></div>
+<div #map class="map-container"></div>
 ```
 
-El `.scss` del componente le da el tamaño: todo el ancho y el alto de la ventana
-menos el navbar de 64 px:
+La clase `map-container` está en `src/styles.scss` (es global porque la usan
+las dos páginas con mapa) y le da el tamaño: todo el ancho y el alto de la
+ventana menos el navbar de 64 px:
 
 ```scss
-div {
+.map-container {
   width: 100%;
   // Subtract the height of the header (64px) from the viewport height
   height: calc(99vh - #{$controls-header-height});
@@ -304,14 +314,20 @@ div {
 
 Y el componente,
 [`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts)
-(aquí se omite el zoom, que es del módulo siguiente):
+(aquí se omiten el zoom, las coordenadas y los controles, que son de los módulos
+siguientes). Fíjate en el `import`: Mapbox no se importa de `mapbox-gl` sino de
+un archivo propio, `mapbox.utils.ts`; el motivo está en «Errores comunes»:
 
 ```ts
-export class FullscreenMapPageComponent implements AfterViewInit {
+import mapboxgl from '../../utils/mapbox.utils'
+import { environment } from '@environments/environment'
+import { FS_MAP_CONFIG, FS_MARKER_CONFIG } from '../../constants/fullscreen.constants'
+
+export default class FullscreenMapPageComponent implements AfterViewInit {
   // The <div #map> where Mapbox draws the map. It must exist in the DOM before the map is created
   private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('map')
   private readonly destroyRef = inject(DestroyRef)
-  // ... las señales del zoom
+  // ... las señales del zoom y de las coordenadas
 
   // The view is ready here, so the map container already exists
   ngAfterViewInit(): void {
@@ -323,16 +339,16 @@ export class FullscreenMapPageComponent implements AfterViewInit {
 
     const map = new mapboxgl.Map({
       container: mapContainer,
-      style: MAP_CONFIG.style,
-      center: MAP_CONFIG.center, // [lng, lat]
+      style: FS_MAP_CONFIG.style,
+      center: FS_MAP_CONFIG.center, // [lng, lat]
       zoom: this.zoomLevel(),
     })
     // The pin: it is only visible once it is added to the map
     const marker = new mapboxgl.Marker({
-      color: MARKER_CONFIG.color,
-      draggable: MARKER_CONFIG.draggable,
+      color: FS_MARKER_CONFIG.color,
+      draggable: FS_MARKER_CONFIG.draggable,
     })
-      .setLngLat(MARKER_CONFIG.position)
+      .setLngLat(FS_MARKER_CONFIG.position)
       .addTo(map)
 
     this.mapListeners(map)
@@ -342,28 +358,46 @@ export class FullscreenMapPageComponent implements AfterViewInit {
 }
 ```
 
-Los valores iniciales no están en el componente, sino en
+Los valores iniciales no están en el componente. La base compartida está en
 [`map.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/constants/map.constants.ts),
 con sus tipos en
-[`mapboxCustomOptions.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/interfaces/mapboxCustomOptions.ts):
+[`mapbox.interfaces.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/interfaces/mapbox.interfaces.ts):
 
 ```ts
 // A point on the map: [longitude, latitude]
-export type Coordinates = [number, number]
+export type Location = [number, number]
 
-// Initial map: Mapbox streets style, centered on COORDINATES; zoom goes from 0 (the world) to 22 (a building)
+// Base map shared by the pages: Mapbox streets style, centered on COORDINATES;
+// zoom goes from 0 (the world) to 22 (a building)
 export const MAP_CONFIG: MapOptions = {
   style: 'mapbox://styles/mapbox/streets-v12',
   center: COORDINATES,
   zoom: 15,
 }
 
+// Base marker: the default Mapbox pin, red and fixed
 export const MARKER_CONFIG: MarkerOptions = {
   color: 'red',
   position: COORDINATES,
   draggable: false,
 }
 ```
+
+Y cada página tiene su propio archivo que parte de esa base y cambia sólo el
+centro. El de esta página es
+[`fullscreen.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/constants/fullscreen.constants.ts):
+
+```ts
+// Fullscreen page: the shared config, centered on Barquisimeto, with the default red pin
+export const FS_COORDINATES: Location = LOCATIONS['BTO']
+export const FS_MAP_CONFIG: MapOptions = { ...MAP_CONFIG, center: FS_COORDINATES }
+
+export const FS_MARKER_CONFIG: MarkerOptions = { ...MARKER_CONFIG, position: FS_COORDINATES }
+```
+
+`LOCATIONS` es un diccionario de lugares (`FKH`, `BTO`, `HTX`, `SMO`) que vive
+en `map.constants.ts`; los tres puntos (`...MAP_CONFIG`) copian la base y lo
+que viene después la pisa.
 
 ### Cómo funciona por dentro
 
@@ -393,7 +427,7 @@ Maps. La longitud va primero.
 - **No cargar el CSS de Mapbox.** El mapa se dibuja, pero con los controles
   desordenados.
 - **Un contenedor sin alto.** El mapa existe pero mide cero y no se ve. Por eso la
-  plantilla tiene `h-screen` y el `.scss` fija el alto.
+  clase `map-container` de `styles.scss` fija el alto.
 - **Poner la latitud primero.** Un pin en Los Ángeles aparece en medio del
   océano: Mapbox espera `[lng, lat]`.
 - **No llamar a `map.remove()`.** El navegador limita cuántos contextos gráficos
@@ -408,6 +442,28 @@ Maps. La longitud va primero.
 - **Cada recarga cuenta como una carga de mapa.** Mapbox cobra por cada mapa que
   se crea y el plan gratuito tiene un tope mensual (el número vigente está en tu
   cuenta). Para desarrollar sobra, pero conviene poner una alerta de uso.
+- **Que el build de producción falle por el tamaño.** Mapbox pesa unos 1,7 MB y
+  Angular corta el build si lo que se descarga al inicio pasa el tope de 1 MB
+  (el aviso salta a los 500 kB). Se arregla cargando las páginas de forma
+  perezosa en `app.routes.ts`, con `loadComponent: () => import(...)`: así Mapbox
+  no está en el paquete inicial y sólo se baja al entrar a una página con mapa.
+  Para eso cada página lleva `export default class` (es la forma que pide
+  `loadComponent` con un `import` sin llaves). Con las rutas perezosas el inicio
+  de esta app pesa unos 350 kB y Mapbox queda en un paquete aparte.
+- **Que el mapa funcione con `ng serve` y falle en el sitio publicado.** En la
+  consola del navegador aparecen errores como `$ is not defined` o
+  `B is not defined`, y el mapa se ve a medias. Mapbox hace su trabajo pesado en un
+  proceso aparte del navegador (un *web worker*) y lo arma con el texto de sus
+  propias funciones. El build de producción reescribe y acorta ese texto, y el
+  worker queda con piezas que ya no existen. El build de desarrollo no lo toca, por
+  eso allí todo anda. La solución que da Mapbox es su versión «CSP», que carga el
+  worker desde un archivo ya hecho (`mapbox-gl-csp-worker.js`). Aquí se resuelve
+  en tres lugares: `angular.json` copia ese archivo a la raíz del sitio, un archivo
+  pequeño
+  ([`mapbox.utils.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/utils/mapbox.utils.ts))
+  importa la versión CSP y le indica dónde está el worker, y las páginas importan
+  Mapbox desde ahí y no desde `mapbox-gl`. Nginx sirve ese archivo con
+  `Cache-Control: no-cache`, porque su nombre no cambia entre versiones.
 
 ### Resumen
 
@@ -449,8 +505,10 @@ limpiarlo.
 **Respuesta:**
 
 `[longitud, latitud]`: longitud primero, al revés que Google Maps. En el
-repositorio el tipo `Coordinates = [number, number]` lo deja anotado para no
-confundirse.
+repositorio el tipo `Location = [number, number]` lo deja anotado para no
+confundirse. El mismo archivo define también `Coordinates`, la misma posición
+escrita con nombres (`{ lng, lat }`), que el componente usa para guardar el
+centro del mapa.
 
 #### 5. ¿Qué es el HMR y por qué puede dejar el mapa vacío?
 
@@ -492,7 +550,7 @@ las dos señales y el `effect` (de deslizador a mapa):
 // The map lives in a signal so the effect below can react when it is ready (null until then)
 map = signal<mapboxgl.Map | null>(null)
 // Single source of truth for the zoom: the slider and the map both read and write it
-zoomLevel = signal(MAP_CONFIG.zoom)
+zoomLevel = signal(FS_MAP_CONFIG.zoom)
 // Slider -> map: every time zoomLevel changes, move the map to that zoom
 zoomEffect = effect(() => {
   if (!this.map()) return
@@ -507,7 +565,7 @@ deslizador):
 
 ```ts
 // Called by the slider: saves the new value (an <input> gives a string, hence Number)
-zoomLevelChange(value?: number) {
+zoomLevelHandler(value?: number) {
   if (value !== undefined) {
     this.zoomLevel.set(Number(value))
   }
@@ -526,6 +584,8 @@ mapListeners(map: mapboxgl.Map) {
   // (invalid token, blocked request, style not found...)
   map.on('error', (event) => console.error('Mapbox error:', event.error))
 
+  // ... the 'moveend' and 'load' listeners and the native controls: Módulo MP5
+
   // Publish the map so the effect can start using it
   this.map.set(map)
 }
@@ -540,7 +600,7 @@ Y el deslizador en la plantilla:
   min="1"
   max="19"
   [value]="zoomLevel()"
-  (input)="zoomLevelChange(+txtZoom.value)"
+  (input)="zoomLevelHandler(+txtZoom.value)"
   class="range range-primary"
   #txtZoom
 />
@@ -644,7 +704,7 @@ Map»…). Cada ruta ya lo trae en `app.routes.ts`:
 ```ts
 {
   path: 'fullscreen',
-  component: FullscreenMapPageComponent,
+  loadComponent: () => import('./maps/pages/fullscreen-map-page/fullscreen-map-page.component'),
   title: 'Fullscreen Map',
 },
 ```
@@ -812,3 +872,361 @@ las rutas a mano, y funciona con rutas hijas y con títulos calculados. Además 
 un solo lugar que decide el título de la pestaña y del navbar.
 
 <!-- /study-guide:section:maps-mp4-title-strategy -->
+
+<!-- study-guide:section:maps-mp5-coordinates-controls-reset -->
+
+## Módulo MP5: Coordenadas, controles nativos y volver al inicio
+
+### El problema
+
+Después del zoom, el panel flotante de `fullscreen` muestra tres cosas más:
+las coordenadas del centro del mapa, que cambian al arrastrarlo; los botones
+que trae Mapbox (zoom, brújula, pantalla completa, escala y «dónde estoy»); y
+un botón **Reset** para volver al punto de partida. Las tres se resuelven con
+las mismas piezas del módulo anterior: una señal, un evento del mapa y un
+método de Mapbox.
+
+### El código del repositorio
+
+En
+[`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts),
+la señal del centro arranca con el centro inicial, y un listener la actualiza
+cada vez que el mapa termina de moverse:
+
+```ts
+// Center of the map as { lng, lat }, shown in the controls panel; the map writes it on every move
+coordinates = signal<Coordinates | null>({
+  lng: FS_MAP_CONFIG.center[0],
+  lat: FS_MAP_CONFIG.center[1],
+})
+```
+
+```ts
+// Map -> coordinates: when the user moves the map, update the coordinates signal
+map.on('moveend', (event) => {
+  const center = map.getCenter()
+  console.log('Map center:', center)
+  this.coordinates.set({ lng: center.lng, lat: center.lat })
+})
+
+// 'load' fires once, when the style and the first tiles are ready: the place to add
+// layers or sources (not needed here, so it only logs)
+map.on('load', (event) => {
+  console.log('Map loaded:', event)
+})
+
+// Native controls: zoom and rotation (+/- and the compass), fullscreen, a scale bar
+// and a "find me" button. Each one is a small widget that Mapbox draws over the map
+map.addControl(new mapboxgl.NavigationControl())
+map.addControl(new mapboxgl.FullscreenControl())
+map.addControl(new mapboxgl.ScaleControl({ unit: 'metric' }))
+map.addControl(new mapboxgl.GeolocateControl())
+```
+
+`Coordinates` es la segunda forma de escribir un punto, con nombres, en
+`mapbox.interfaces.ts`; es la forma en que Mapbox devuelve el centro:
+
+```ts
+// The same point with names, as Mapbox returns it from getCenter() or getLngLat()
+export interface Coordinates {
+  lng: number
+  lat: number
+}
+```
+
+El botón para volver llama a un método que mueve el mapa; no toca las señales:
+
+```ts
+// Move the map back to the initial center and zoom. The 'moveend' and 'zoomend'
+// listeners update the signals when the animation finishes
+reset() {
+  this.map()?.flyTo({ center: FS_MAP_CONFIG.center, zoom: FS_MAP_CONFIG.zoom })
+}
+```
+
+Y la parte nueva del panel en la plantilla:
+
+```html
+<!-- Center of the map, updated by the 'moveend' listener; the number pipe keeps 4 decimals -->
+<h3 class="text-lg font-bold mt-4">Coordinates</h3>
+<span class="text-gray-500 font-normal mx-4 text-sm">
+  Lng: <span class="font-bold">{{ coordinates()?.lng | number: '1.4-4' }}</span>
+</span>
+<span class="text-gray-500 font-normal mx-4 text-sm">
+  Lat: <span class="font-bold">{{ coordinates()?.lat | number: '1.4-4' }}</span>
+</span>
+
+<!-- Flies back to the initial center and zoom; the signals follow the map, not the other way round -->
+<button class="btn btn-accent text-amber-50 mt-4 w-full" (click)="reset()">Reset</button>
+```
+
+### Cómo funciona por dentro
+
+**Las coordenadas.** `moveend` se dispara una sola vez, cuando el mapa termina
+de moverse (al soltar el arrastre o al acabar una animación). `map.getCenter()`
+devuelve un objeto de Mapbox con `lng` y `lat`; se copia a un objeto propio para
+que la señal guarde datos simples. El pipe `number: '1.4-4'` muestra siempre
+cuatro decimales (en una coordenada, el cuarto decimal son unos 10 metros).
+
+**Los controles.** `addControl` recibe un control ya construido y lo dibuja
+sobre el mapa, arriba a la derecha si no se le dice otra cosa. Cada uno es
+independiente: `NavigationControl` son los botones de zoom y la brújula,
+`FullscreenControl` pone el mapa a pantalla completa, `ScaleControl` dibuja la
+barra de escala (`unit: 'metric'` para metros y kilómetros) y
+`GeolocateControl` pide al navegador la posición del usuario y centra el mapa
+allí. Se ven bien porque el CSS de Mapbox está cargado (Módulo MP2).
+
+**Volver al inicio.** `flyTo` anima el mapa hasta un centro y un zoom con un
+vuelo en arco. Cuando termina, el mapa dispara `moveend` y `zoomend`, y los
+listeners que ya existen actualizan las señales: por eso el método no hace
+`zoomLevel.set(...)`. Otras dos variantes de Mapbox: `easeTo` (un desplazamiento
+suave y directo) y `jumpTo` (un salto sin animación; también dispara los
+eventos).
+
+```text
+Reset ──► map.flyTo({ center, zoom })
+              ├─ termina el movimiento ──► 'moveend' ──► coordinates.set(...)
+              └─ termina el zoom       ──► 'zoomend' ──► zoomLevel.set(...)
+```
+
+### Errores comunes
+
+- **Escuchar `move` en vez de `moveend`.** `move` se dispara en cada fotograma
+  del arrastre; actualizar una señal tantas veces por segundo redibuja el panel
+  sin parar.
+- **Volver al inicio escribiendo las señales.** `zoomLevel.set(15)` hace que el
+  `effect` llame a `zoomTo`, que cambia el zoom pero **no el centro**. Para
+  volver hay que mover el mapa y dejar que los eventos pongan al día las
+  señales.
+- **Controles «rotos».** Botones sin icono, apilados o fuera de lugar casi
+  siempre son el CSS de Mapbox sin cargar.
+- **`GeolocateControl` sin HTTPS.** El navegador sólo entrega la posición en
+  páginas seguras (y en `localhost`); en un `http://` cualquiera el botón no hace
+  nada.
+
+### Resumen
+
+- `moveend` + `getCenter()` → señal `coordinates` → pipe `number` en la plantilla.
+- `addControl` agrega los controles que trae Mapbox; el CSS los dibuja.
+- Para volver al inicio se mueve el mapa (`flyTo`); las señales siguen al mapa.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué `reset()` no escribe las señales del zoom y de las coordenadas?
+
+**Respuesta:**
+
+Porque el mapa ya avisa cuando termina de moverse: `flyTo` dispara `moveend` y
+`zoomend`, y los listeners existentes actualizan las señales. Si `reset()` las
+escribiera a mano se tendría el mismo valor por dos caminos, y escribir sólo
+`zoomLevel` ni siquiera movería el centro.
+
+#### 2. ¿Qué diferencia hay entre `move` y `moveend`, y cuál usarías para mostrar el centro?
+
+**Respuesta:**
+
+`move` se dispara muchas veces por segundo mientras el mapa se desplaza;
+`moveend`, una sola vez al terminar. Para mostrar el centro basta `moveend`:
+el valor final es el que importa y no se redibuja el panel en cada fotograma.
+
+#### 3. ¿Qué hace `addControl` y por qué hace falta el CSS de la librería?
+
+**Respuesta:**
+
+Dibuja un control (zoom, brújula, pantalla completa, escala, geolocalización)
+como un pequeño widget sobre el mapa. Los controles son HTML que Mapbox
+inyecta en el contenedor; sin su hoja de estilos quedan sin iconos ni posición.
+
+#### 4. ¿Qué diferencia hay entre `flyTo`, `easeTo` y `jumpTo`?
+
+**Respuesta:**
+
+Los tres llevan el mapa a un centro y un zoom. `flyTo` lo anima con un vuelo en
+arco (se aleja y vuelve a acercarse), `easeTo` lo desliza en línea recta y
+`jumpTo` salta sin animación. Los tres disparan `moveend` y `zoomend` al
+terminar.
+
+<!-- /study-guide:section:maps-mp5-coordinates-controls-reset -->
+
+<!-- study-guide:section:maps-mp6-markers -->
+
+## Módulo MP6: Marcadores: arrastrar el pin y un pin propio
+
+### El problema
+
+En `fullscreen` el pin está clavado donde dice la configuración. La página
+`markers` responde dos preguntas nuevas: ¿cómo dejar que el usuario **arrastre**
+el pin y saber dónde lo soltó?, y ¿cómo poner **una imagen propia** en vez de la
+gota de Mapbox?
+
+### El código del repositorio
+
+La página,
+[`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
+monta el mapa igual que `fullscreen` (contenedor, señales, listeners, controles
+y limpieza). Lo distinto es el marcador:
+
+```ts
+// The whole config object goes to Marker: it reads color, draggable and element and ignores
+// the rest. Swap MK_MARKER_CONFIG for MK_MARKER_CONFIG_PIN to get the custom pin
+const marker = new mapboxgl.Marker(MK_MARKER_CONFIG)
+  .setLngLat(MK_MARKER_CONFIG.position)
+  .addTo(map)
+
+this.mapListeners(map, marker)
+```
+
+```ts
+mapListeners(map: mapboxgl.Map, marker?: mapboxgl.Marker) {
+  // ... los mismos listeners y controles de fullscreen
+
+  // Dragging the pin does not move the map, so the map never fires 'dragend' for it:
+  // the event belongs to the marker. marker.getLngLat() gives where the pin was dropped
+  marker?.on('dragend', (event) => {
+    console.log('Marker drag ended:', event, marker.getLngLat())
+  })
+
+  // ...
+}
+```
+
+Las dos configuraciones están en
+[`markers.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/constants/markers.constants.ts):
+
+```ts
+// Markers page: the shared config, centered on Buenos Aires
+export const MK_COORDINATES: Location = LOCATIONS['SMO']
+export const MK_MAP_CONFIG: MapOptions = { ...MAP_CONFIG, center: MK_COORDINATES }
+
+const size = '50px'
+
+// Custom pin: an empty div whose background is the image; Mapbox places it on the map.
+// It is only visible once it is added to the map
+const pin = document.createElement('div')
+pin.style.backgroundImage = MARKER_BG_IMG
+pin.style.backgroundSize = 'contain'
+pin.style.width = size
+pin.style.height = size
+
+// Two ways to draw the marker. The page uses one of them (see markers-page.component.ts)
+
+// 1. Mapbox's default pin, in black, that the user can drag
+export const MK_MARKER_CONFIG: MarkerOptions = {
+  ...MARKER_CONFIG,
+  position: MK_COORDINATES,
+  color: 'black',
+  draggable: true,
+}
+
+// 2. Our own pin: `element` replaces the default drawing (color is ignored then)
+export const MK_MARKER_CONFIG_PIN: MarkerOptions = {
+  ...MARKER_CONFIG,
+  position: MK_COORDINATES,
+  // The pin is the cursor icon from public/ (served from the site root)
+  backgroundImage: MARKER_BG_IMG,
+  element: pin,
+  draggable: true,
+}
+```
+
+`MARKER_BG_IMG` es `'url(/cursor.svg)'` en `map.constants.ts`: la misma imagen
+que la app usa como cursor del ratón, que está en `public/` y se sirve desde la
+raíz del sitio. Los dos campos nuevos están en `mapbox.interfaces.ts`:
+
+```ts
+export interface MarkerOptions {
+  position: Location
+  color?: string
+  draggable?: boolean
+  // For a custom pin: the image (a CSS url(...)) and the element Mapbox places instead of its own pin
+  backgroundImage?: string
+  element?: HTMLDivElement
+}
+```
+
+### Cómo funciona por dentro
+
+**El objeto entero va a `Marker`.** Mapbox mira las opciones que conoce
+(`color`, `draggable`, `element`) y pasa por alto las demás (`position`,
+`backgroundImage`, que son nuestras). Por eso la página puede pasar la
+configuración tal cual, sin desarmarla, y la posición se da aparte con
+`setLngLat`.
+
+**Arrastrar.** Con `draggable: true` el pin se puede tomar con el ratón. Al
+soltarlo, el marcador dispara su propio `dragend`. Es un evento **del
+marcador**, no del mapa: arrastrar el pin no mueve el mapa, así que
+`map.on('dragend', ...)` nunca se entera. `marker.getLngLat()` devuelve dónde
+quedó, como `{ lng, lat }`. El marcador tiene también `dragstart` y `drag`
+(este último, muchas veces mientras se arrastra).
+
+**Un pin propio.** Si se pasa `element`, Mapbox no dibuja su gota: coloca ese
+elemento en la posición y lo mueve con el mapa. Aquí el elemento es un `div`
+vacío con la imagen de fondo; `backgroundSize: 'contain'` la escala al tamaño
+del `div`. Con `element`, `color` deja de tener efecto. El `cursor.svg` pinta
+con `currentColor`, pero como imagen de fondo no hereda ningún color, así que
+sale en negro.
+
+**Un archivo de constantes por página.** `fullscreen.constants.ts` y
+`markers.constants.ts` parten de la misma base (`MAP_CONFIG`, `MARKER_CONFIG`)
+y cambian sólo el centro y el marcador. Así cada página elige su lugar en
+`LOCATIONS` sin repetir el estilo ni el zoom.
+
+### Errores comunes
+
+- **Escuchar `dragend` en el mapa para enterarse del pin.** No se dispara: el
+  evento es del marcador (`marker.on('dragend', ...)`).
+- **Poner `color` y `element` a la vez** y esperar que el color cambie el pin
+  propio: con `element` el color se ignora.
+- **Olvidar `backgroundSize`.** La imagen se dibuja a su tamaño natural y queda
+  cortada o diminuta dentro del `div`.
+- **Crear el `div` con `document.createElement` fuera del navegador.** Aquí vive
+  en un archivo de constantes, que se ejecuta al cargar el módulo; en una app
+  con renderizado en el servidor (SSR) no habría `document` y fallaría. En esta
+  app, que es una SPA, no pasa.
+
+### Resumen
+
+- `new mapboxgl.Marker(config)` lee `color`, `draggable` y `element`; la posición
+  va con `setLngLat`.
+- `draggable: true` + `marker.on('dragend', ...)` + `marker.getLngLat()`.
+- `element` reemplaza la gota por un elemento propio; `color` deja de valer.
+- Un archivo de constantes por página, sobre la misma base.
+
+### Preguntas de entrevista
+
+#### 1. ¿Por qué `map.on('dragend', ...)` no se dispara al soltar el pin?
+
+**Respuesta:**
+
+Porque arrastrar el pin no mueve el mapa. El `dragend` del mapa avisa cuando el
+usuario termina de arrastrar **el mapa**; el del marcador, cuando suelta **el
+pin**. Son dos objetos con sus propios eventos, y el que interesa aquí es
+`marker.on('dragend', ...)`.
+
+#### 2. ¿Cómo se pone una imagen propia como marcador y qué pasa con `color`?
+
+**Respuesta:**
+
+Se crea un elemento (un `div` con la imagen de fondo y un tamaño) y se pasa en
+`element` al crear el `Marker`. Mapbox coloca ese elemento en vez de su gota y
+lo mueve con el mapa. `color` sólo pinta la gota por defecto; con `element` se
+ignora.
+
+#### 3. ¿Qué devuelve `marker.getLngLat()` y cuándo conviene leerlo?
+
+**Respuesta:**
+
+La posición actual del marcador como un objeto con `lng` y `lat`. Conviene
+leerlo en `dragend`, una vez que el usuario soltó el pin; leerlo en `drag`
+daría decenas de valores por segundo mientras se arrastra.
+
+#### 4. ¿Por qué la configuración del marcador se pasa entera a `Marker` si tiene campos que Mapbox no conoce?
+
+**Respuesta:**
+
+Porque Mapbox toma las opciones que conoce (`color`, `draggable`, `element`) e
+ignora el resto. Así el objeto de configuración puede llevar también datos
+propios, como `position` o `backgroundImage`, y la página no tiene que
+desarmarlo; la posición se aplica aparte con `setLngLat`.
+
+<!-- /study-guide:section:maps-mp6-markers -->

@@ -224,6 +224,9 @@ export const routes: Routes = [
 ]
 ```
 
+(Es la versión de esta etapa: la ruta `history/:query` se agrega en el
+[Módulo G11](#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia).)
+
 - `loadComponent` recibe una función que hace un `import()`: le dice a Angular
   "descarga este archivo sólo cuando se visite esta ruta".
 - `children` son las rutas que se dibujan **dentro** de la página padre. El
@@ -518,9 +521,9 @@ interface MenuOption {
   label: string
   route: string
   subLabel: string
-  externalUrl?: string
   target?: Target
   rel?: Rel
+  externalUrl?: string
 }
 
 // constants/gifs.constants.ts
@@ -2998,8 +3001,9 @@ pedirían datos a la API.
   proyectos: los breakpoints quedan grises.
 - **Abrir una carpeta y esperar el `launch.json` de otra:** VS Code lee el de la
   carpeta que abriste.
-- **Usar `preLaunchTask: "npm: start"` desde la raíz:** no hay `package.json`
-  ahí, y la tarea falla. Se levanta el servidor a mano.
+- **Usar `preLaunchTask: "npm: start"` desde la raíz:** el `package.json` de
+  la raíz no tiene script `start` (el que lo tiene es el del proyecto), y la
+  tarea falla. Se levanta el servidor a mano.
 - **Depurar una pestaña normal de Chrome:** la sesión de `launch` abre su propia
   ventana; los breakpoints sólo valen en esa.
 - **Olvidar que el código se vuelve a compilar:** si cambias un archivo con la

@@ -37,7 +37,7 @@ curso.
 | [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`), un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`), `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes, pipes con `enum`, ordenación de arrays, filtrado y reset (PP1 a PP13) |
 | [Parte 6: Reactive Forms App](06-reactive-forms-app)     | `06-reactive-forms-app/` | Bootstrap y su grid, un menú lateral con `routerLinkActive`, `FormGroup` y `FormControl`, `FormBuilder` y validadores, el estado del formulario (`valid`, `pristine`, `touched`), mensajes de error con la clase compartida `FormUtils`, los límites de este enfoque, listas dinámicas con `FormArray`, radios, switches y casillas, patrones y validadores propios (de un campo y de varios) validadores asíncronos y selectores anidados con datos de una API (RF1 a RF11) |
 | [Parte 7: Lifecycle Hooks](07-lifecycle-hooks)           | `07-lifecycle-hooks/`  | Los hooks del ciclo de vida de un componente (`ngOnInit`, `ngOnChanges`, `ngDoCheck`, `ngAfterContentInit`, `ngAfterViewInit` y sus versiones `Checked`, `ngOnDestroy`), más `effect` con `onCleanup` y `afterNextRender`/`afterEveryRender`, con una tabla y logs de color (LH1), `ngOnChanges` con un input que cambia desde el padre (LH2) y la diferencia entre una propiedad normal y una señal sin `zone.js` (LH3) |
-| [Parte 8: Maps App](08-maps-app)                         | `08-maps-app/`         | Mapas con Mapbox GL JS: la clave de Mapbox con `.env` y el script `set-envs` (MP1), el mapa en pantalla con un pin (MP2), un control de zoom con una señal, un `effect` y los eventos del mapa (MP3) y el título de la página en el navbar con `TitleStrategy` (MP4) |
+| [Parte 8: Maps App](08-maps-app)                         | `08-maps-app/`         | Mapas con Mapbox GL JS: la clave de Mapbox con `.env` y el script `set-envs` (MP1), el mapa en pantalla con un pin y los tropiezos del build de producción (MP2), un control de zoom con una señal, un `effect` y los eventos del mapa (MP3), el título de la página en el navbar con `TitleStrategy` (MP4), las coordenadas del centro, los controles nativos y el botón de volver (MP5) y marcadores arrastrables con un pin propio (MP6) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
@@ -145,6 +145,8 @@ angular-ufh/
                                 Módulo MP2: el mapa en pantalla
                                 Módulo MP3: el zoom: una señal, un effect y los eventos del mapa
                                 Módulo MP4: el título de la página con TitleStrategy
+                                Módulo MP5: coordenadas, controles nativos y volver al inicio
+                                Módulo MP6: marcadores: arrastrar el pin y un pin propio
 ```
 
 ## Ruta recomendada
@@ -271,6 +273,8 @@ angular-ufh/
 | MP2   | El mapa en pantalla             | Cargar el CSS de Mapbox, crear el mapa en `ngAfterViewInit` con `viewChild`, poner un pin y liberar el mapa con `map.remove()` |
 | MP3   | El zoom                         | Mantener de acuerdo al deslizador y al mapa con una señal, un `effect` y el evento `zoomend`, sin bucles |
 | MP4   | El título con `TitleStrategy`   | Mostrar el título de la ruta en un navbar fuera del outlet y elegir entre `snapshot`, eventos del router y `TitleStrategy` |
+| MP5   | Coordenadas, controles y volver | Guardar el centro con `moveend` y `getCenter()`, agregar los controles de Mapbox con `addControl` y volver al inicio con `flyTo` sin escribir las señales |
+| MP6   | Marcadores                      | Hacer un pin arrastrable, escuchar `dragend` en el marcador (no en el mapa) y reemplazar la gota por un elemento propio con `element` |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 

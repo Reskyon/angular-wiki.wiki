@@ -1725,7 +1725,7 @@ export class TopMenuComponent {
 @for (option of menuOptions; track option.route) {
   <li>
     @if (isExternal(option)) {
-      <a [attr.href]="option.route" [attr.target]="option.target" rel="noopener noreferrer">
+      <a class="btn" [attr.href]="option.route" [attr.target]="option.target" rel="noopener noreferrer">
         <ng-container
           [ngTemplateOutlet]="content"
           [ngTemplateOutletContext]="{ $implicit: option }"
@@ -1857,7 +1857,7 @@ También existe la forma abreviada, con asterisco, que dice lo mismo:
 ### Por qué cada atributo del enlace externo
 
 ```html
-<a [attr.href]="option.route" [attr.target]="option.target" rel="noopener noreferrer">
+<a class="btn" [attr.href]="option.route" [attr.target]="option.target" rel="noopener noreferrer">
 ```
 
 - **`href`** es la dirección: un enlace normal, que el navegador carga entero.
@@ -2649,7 +2649,7 @@ searchByCapital(query: string) {
 
 ```ts
 isLoading = signal(false)
-isError = signal<string | null>(null)
+isError = signal<string | undefined>(undefined)
 countries = signal<Country[]>([])
 ```
 
@@ -2854,6 +2854,9 @@ countryResource = resource({
     }),
 })
 ```
+
+(En el archivo real el `loader` abre un bloque y escribe antes una traza en la
+consola, `Searching for countries with capital: ...`; aquí se omite.)
 
 - **`params`** es una función reactiva: cada vez que cambia lo que devuelve, el
   `loader` se ejecuta de nuevo.
@@ -4189,10 +4192,12 @@ navegador no se queja: simplemente no aplica ningún estilo.
   `regions` aunque el `import` esté bien.
 - **Llevar la cuenta del botón activo en otra señal.** Ya existe `query`; una
   segunda señal puede quedar desincronizada.
-- **La clave del caché.** Pulsar «Europe» guarda sus países en el caché del
-  Módulo C16 bajo `europe`; si después buscas «europe» por nombre, se muestra
-  esa misma lista. Es el mismo defecto que ya se describió allí: la clave
-  debería incluir la propiedad. Con los botones es mucho más fácil caer en él.
+- **La clave del caché.** Si la clave fuera sólo el texto, pulsar «Europe»
+  guardaría sus países bajo `europe` y una búsqueda por nombre con la misma
+  palabra devolvería esa lista. Ya está resuelto en el
+  [Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map): la clave es `region:europe`,
+  con la propiedad delante. Con los botones es mucho más fácil caer en ese
+  defecto si se olvida.
 
 ### Resumen
 

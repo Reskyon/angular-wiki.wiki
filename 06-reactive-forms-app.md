@@ -12,8 +12,12 @@ el pipe `json` para mirar el estado del formulario
 
 **Proyecto:** `06-reactive-forms-app/`. **Sitio publicado:**
 [angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic).
-Ábrelo mientras lees. Para correrlo en local usa `npm start` dentro de la
-carpeta (`http://localhost:4200/reactive/basic`).
+Ábrelo mientras lees. Para correrlo en local, copia primero `.env.template` a
+`.env` y pon la clave de REST Countries en `REST_COUNTRIES_API_KEY` (la usa la
+pantalla del [Módulo RF11](#módulo-rf11-selectores-anidados-con-datos-del-servidor);
+sin el archivo, `ng serve` se detiene con `[proxy] REST_COUNTRIES_API_KEY is
+missing`), y después `npm start` dentro de la carpeta
+(`http://localhost:4200/reactive/basic`).
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`),
@@ -133,8 +137,10 @@ una clase desconocida es solo texto. El resultado en pantalla:
 
 La causa: `.row` tiene márgenes negativos a los lados y `.container` es quien
 los compensa con su relleno (*padding*). Sin `.container` correcto, la fila se
-sale de la pantalla. Se arregla escribiendo `container` bien. Cuando algo de
-Bootstrap «no hace nada», revisa primero el nombre de la clase.
+sale de la pantalla. Se arregla escribiendo `container` bien; en el repositorio
+ese envoltorio vive hoy en `src/index.html`, alrededor de `<app-root>`, así que
+`app.html` empieza directamente en la fila. Cuando algo de Bootstrap «no hace
+nada», revisa primero el nombre de la clase.
 
 ### El menú lateral
 
@@ -172,6 +178,10 @@ La plantilla `side-menu.component.html` marca la página activa:
   }
 </div>
 ```
+
+El menú real tiene tres bloques como este: el de `reactive`, que se deriva de
+las rutas, y dos listas fijas, `authMenu` (Register) y `countryMenu` (Country),
+que llevan a las pantallas de los módulos RF9 a RF11.
 
 `routerLinkActive="active"` agrega la clase `active` al elemento cuando su
 ruta coincide con la URL actual. La clase se agrega siempre; que **se vea
@@ -983,6 +993,7 @@ newFavorite = new FormControl('', Validators.required)
 onAddFavorite() {
   if (this.newFavorite.invalid) return
   // ...se comprueba que no esté repetido (abajo)...
+  this.addFavoriteError.set(null) // a valid game clears a previous duplicate message
   this.favoriteGames.push(this.fb.control(newGame, Validators.required))
   this.newFavorite.reset()
 }
@@ -1516,10 +1527,13 @@ static checkForTakenValue(control: AbstractControl): ValidationErrors | null {
 
 ```ts
 export const REJECTED_FIELD_VALUES = {
-  email: '...', // a fixed email that the fake server answers as taken
+  email: 'taken@example.com',
   username: 'taken',
 }
 ```
+
+Son los valores que el «servidor» de mentira rechaza: escribe `taken@example.com`
+en el email o `taken` en el usuario para ver los errores.
 
 Se compara con `areFieldsEqual`:
 
@@ -1839,9 +1853,14 @@ case 'emailTaken':
 
 Y agregarla al tipo `ControlValidationError` en `form.interfaces.ts`, igual que
 en el [Módulo RF9](#módulo-rf9-validación-entre-campos-y-patrones). El texto
-(«Email already exists») vive en `form.constants.ts`. La plantilla no cambia: el
-mismo `hasFieldError` y `getFieldError` del campo email muestran el mensaje, y
-solo aparece cuando el campo fue tocado.
+(«Email already exists») vive en `form.constants.ts`, junto con las etiquetas y
+los placeholders de la pantalla (`REGISTER_PAGE_TEXTS`, el mismo patrón que
+`SWITCHES_PAGE_TEXTS` en el [Módulo RF8](#módulo-rf8-radios-switches-y-casillas)).
+La plantilla no cambia: el mismo `hasFieldError` y `getFieldError` del campo
+email muestran el mensaje, y solo aparece cuando el campo fue tocado. (En la
+plantilla, `getFieldError` del email recibe un tercer argumento,
+`texts.emailError`, para un error personalizado que ese campo nunca produce; no
+tiene efecto.)
 
 ### Qué pasa al guardar
 
