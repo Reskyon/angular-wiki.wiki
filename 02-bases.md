@@ -7,6 +7,17 @@ aplicación: navegar entre páginas, repetir listas, pasar datos entre
 componentes y guardar estado en un servicio. Termina publicando ese proyecto
 en internet, que es la misma receta que usan las partes siguientes.
 
+**Si llegaste aquí desde un buscador.** Esta página es una parte de una guía
+de estudio escrita sobre `angular-ufh`, el repositorio de un curso de Angular
+en el que cada carpeta numerada (`01-typescript-intro`, `02-bases`,
+`03-gifs-app`…) es un proyecto independiente, y cada proyecto tiene su página
+en esta wiki. No hace falta conocer el repositorio: cada módulo explica el
+concepto y muestra el código completo, y lo que enseña vale para cualquier
+proyecto de Angular, no sólo para los del curso. Para seguirla en el tuyo
+necesitas Node.js y el CLI de Angular (se instalan en el
+[Módulo A2](#módulo-a2-crear-un-proyecto-con-ng-new)); desde ahí, cada módulo
+se puede reproducir en un proyecto creado con `ng new`.
+
 **Proyecto:** `02-bases/`. **Sitio publicado:**
 [angular-basics.reskyon.com](https://angular-basics.reskyon.com/). Ábrelo
 mientras lees: cada módulo describe algo que se puede ver ahí.
@@ -17,26 +28,33 @@ guía lo dice.
 
 **Qué vas a aprender:**
 
-- **Qué es Angular y qué no.** Por qué es un framework *opinionado*, qué hacen
-  los decoradores y qué mitos ya no son ciertos
-  ([Qué es Angular](#qué-es-angular) y [Mitos](#mitos-sobre-angular)); y los
-  seis bloques con los que se construye todo, con su forma actual y su forma
-  legacy ([Módulo A1](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales)).
-- **Crear y entender el proyecto.** Qué pregunta `ng new`, qué hay en
-  `angular.json` y en los tres `tsconfig`
-  ([Módulo A2](#módulo-a2-crear-un-proyecto-con-ng-new)); qué hay en cada
-  carpeta, cómo arranca la aplicación, en qué se diferencian los estilos
-  globales de los de componente, y los primeros componentes del proyecto, el
-  contador y el héroe, donde aparecen los *signals*, `computed` y por qué
-  Angular 22 ya no necesita `zone.js`
-  ([Módulo A3](#módulo-a3-estructura-de-carpetas-por-defecto)).
-- **Las primeras funcionalidades.** Navegar con `routerLink`, repetir con
-  `@for`, mostrar con `@if`, pasar datos con `input()` y `output()`, guardar
-  estado en un servicio y persistirlo en `localStorage` con un `effect`
-  ([Módulo A4](#módulo-a4-temas-puntuales)).
-- **Publicar.** Cómo una SPA se convierte en archivos estáticos y cómo se
-  sirve con Docker, Nginx, Coolify y Cloudflare
-  ([Módulo A5](#módulo-a5-desplegar-en-coolify)).
+- [Qué es Angular](#qué-es-angular): **Un framework *opinionado* y sus
+  decoradores.** Por qué Angular trae una opción oficial para cada cosa, qué
+  es esa línea con `@` encima de cada clase y qué le dice a Angular.
+- [Mitos sobre Angular](#mitos-sobre-angular): **Seis ideas que ya no son
+  ciertas.** Comparación con React y Vue, versiones cada seis meses, peso del
+  *bundle*, SEO con SSR y *prerender*, Redux y JavaScript dentro de Angular.
+- [Módulo A1](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales):
+  **Angular como framework y sus seis bloques.** Qué viene en la caja, cómo se
+  numeran las versiones, y componentes, rutas, directivas, servicios, módulos
+  y pipes, cada uno con su forma actual y su forma *legacy*.
+- [Módulo A2](#módulo-a2-crear-un-proyecto-con-ng-new): **Crear el proyecto
+  con `ng new`.** Qué pide instalar, qué pregunta el comando y qué decide
+  solo, la estructura que deja, y qué hay en `.editorconfig`, `angular.json`
+  y los tres `tsconfig`.
+- [Módulo A3](#módulo-a3-estructura-de-carpetas-por-defecto): **La carpeta
+  por dentro y los primeros componentes.** Qué se sube a git y qué no, cómo
+  arranca la aplicación desde `index.html` y `main.ts`, estilos globales
+  frente a estilos de componente, y el contador y el héroe, donde aparecen los
+  *signals*, `computed` y por qué Angular 22 ya no necesita `zone.js`.
+- [Módulo A4](#módulo-a4-temas-puntuales): **Las primeras funcionalidades.**
+  Navegar con `routerLink`, repetir con `@for`, mostrar con `@if`, pasar datos
+  con `input()` y `output()`, guardar estado en un servicio y persistirlo en
+  `localStorage` con un `effect`.
+- [Módulo A5](#módulo-a5-desplegar-en-coolify): **Publicar.** Cómo una SPA se
+  convierte en archivos estáticos y cómo se sirve con Docker y Nginx; el
+  autor lo publica con Coolify y Cloudflare, pero la receta sirve para
+  cualquier hosting.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -45,7 +63,8 @@ entrevista con su respuesta.
 Esta página es una parte de la [guía de estudio](study-guide); allí están el
 mapa general y la ruta recomendada. Conviene haber visto antes la
 [Parte 1: TypeScript sin framework](01-typescript-intro). Cuando termines,
-sigue con la [Parte 3: GIFs App](03-gifs-app).
+sigue con la [Parte 3: GIFs App](03-gifs-app), la primera aplicación completa
+del curso.
 
 ---
 
@@ -77,8 +96,10 @@ export class Hero {
 ```
 
 Esa línea que empieza con `@` encima de la clase es un **decorador**, los
-mismos del [Módulo 10](01-typescript-intro#módulo-10-decoradores) de la
-Parte 1: una etiqueta que le dice a Angular qué es esa clase y cómo usarla.
+mismos que se explican en el
+[Módulo 10 de la Parte 1 (TypeScript)](01-typescript-intro#módulo-10-decoradores),
+donde se ve cómo una función recibe una clase y le agrega información: una
+etiqueta que le dice a Angular qué es esa clase y cómo usarla.
 La clase sola es TypeScript normal; el decorador es lo que la convierte en
 componente, servicio o directiva.
 
@@ -168,7 +189,9 @@ experiencia):
   (lee el dato por ti y cierra la suscripción solo) o con
   `takeUntilDestroyed()` (corta la suscripción sola cuando el componente
   desaparece de la pantalla). Lo vas a ver cuando aparezcan las peticiones
-  HTTP, en la Parte 3.
+  HTTP, en el
+  [Módulo G7 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient),
+  donde la aplicación pide datos a una API.
 - **Respetar el ciclo de vida.** Lo que el componente abre (un temporizador,
   un *listener*: una función que espera un evento) lo cierra al destruirse.
   Para eso están `ngOnDestroy` (un método que Angular llama justo antes de
@@ -176,12 +199,15 @@ experiencia):
   dices qué hacer en ese momento).
 - **Signals u `OnPush`.** Angular revisa sólo los componentes cuyos datos
   cambiaron, en lugar de revisar todos. Un *signal* es un valor que avisa
-  cuando cambia (Módulo A3); `OnPush` es una opción del componente que le dice
-  a Angular «revísame sólo cuando me avisen».
+  cuando cambia (se explica en el
+  [Módulo A3](#signals-un-dato-que-avisa-cuando-cambia), más adelante en esta
+  página); `OnPush` es una opción del componente que le dice a Angular
+  «revísame sólo cuando me avisen».
 - **`track` en `@for`.** `@for` repite un trozo de plantilla por cada
   elemento de una lista, y `track` le dice a Angular cómo reconocer a cada
   uno. Así, al cambiar la lista, reutiliza los elementos que ya estaban en
-  pantalla en lugar de dibujarlos de nuevo (Módulo A4).
+  pantalla en lugar de dibujarlos de nuevo (se ve en el
+  [Módulo A4](#el-nuevo-control-flow-for-if-y-let), más adelante).
 
 ### Mito 4: «Angular no es SEO friendly»
 
@@ -245,7 +271,8 @@ final TypeScript se convierte en JavaScript para correr en el navegador.
   `tsconfig.json`.
 
 Es posible, pero se recomienda TypeScript: sin tipos pierdes el aviso de
-errores antes de ejecutar (ver la [Introducción de la Parte 1](01-typescript-intro#introducción-qué-es-typescript)).
+errores antes de ejecutar (qué agrega TypeScript sobre JavaScript está en la
+[Introducción de la Parte 1 (TypeScript)](01-typescript-intro#introducción-qué-es-typescript)).
 
 ### Resumen
 
@@ -265,8 +292,9 @@ Fuente: diapositivas del curso, sección 1 de Angular.
 
 ### El problema que resuelve
 
-Con TypeScript solo ([Parte 1](01-typescript-intro)) puedes escribir lógica, pero una aplicación real
-necesita mucho más: dibujar pantallas que se actualizan solas, cambiar de
+Con TypeScript solo (lo que enseña la
+[Parte 1: TypeScript sin framework](01-typescript-intro)) puedes escribir
+lógica, pero una aplicación real necesita mucho más: dibujar pantallas que se actualizan solas, cambiar de
 página, pedir datos a un servidor, compartir información entre pantallas. Si
 cada equipo arma eso a su manera, juntando librerías sueltas, cada proyecto
 termina siendo distinto. Angular trae todas esas piezas y una forma acordada
@@ -304,7 +332,7 @@ Con el mismo conocimiento puedes llegar a varias plataformas:
 allí se llama CSR es lo que `ng new` crea por defecto, una SPA (*Single Page
 App*, aplicación de una sola página); y *prerender* es lo que fuera de Angular
 se llama SSG (*Static Site Generation*, generación estática). Se pueden
-combinar: cada ruta elige su forma (ver *Rutas*).
+combinar: cada ruta elige su forma (ver [Rutas](#rutas), más abajo).
 
 **Móvil y escritorio:**
 
@@ -342,7 +370,8 @@ Qué cambió entre la versión de las diapositivas (20) y la actual (22), visto
 en un proyecto nuevo de `ng new`:
 
 - Ya no usa `zone.js` para detectar cambios: se apoya en los *signals*
-  (explicado en [Zoneless](#zoneless-angular-sin-zonejs)).
+  (explicado en [Zoneless](#zoneless-angular-sin-zonejs), al final del
+  Módulo A3).
 - Los archivos no llevan sufijo: `app.ts` en lugar de `app.component.ts`.
 - Las pruebas usan Vitest en lugar de Karma.
 
@@ -390,14 +419,16 @@ export class HeroCard {
 }
 ```
 
-- `@Component` le dice a Angular que la clase es una pieza de pantalla
-  ([Módulo 10](01-typescript-intro#módulo-10-decoradores)).
+- `@Component` le dice a Angular que la clase es una pieza de pantalla (es un
+  decorador, los del
+  [Módulo 10 de la Parte 1](01-typescript-intro#módulo-10-decoradores)).
 - `selector: 'app-hero-card'` es la etiqueta con la que se usa:
   `<app-hero-card />`.
 - `input.required<Hero>()`: el dato que **entra** desde el componente padre.
 - `output<number>()`: el aviso que **sale** hacia el padre.
 - `imports: [UpperCasePipe]` trae el *pipe* `uppercase`, que muestra el
-  nombre en mayúsculas sin cambiar el dato (los pipes se explican más abajo).
+  nombre en mayúsculas sin cambiar el dato (los pipes se explican más abajo,
+  en [Pipes](#pipes)).
 - La plantilla puede ir en el mismo archivo (`template`) o en uno aparte
   (`templateUrl: './hero-card.html'`), igual que los estilos.
 
@@ -413,7 +444,9 @@ App                          ← la aplicación entera
             └── button       ← un elemento HTML
 ```
 
-Es composición ([Módulo 8](01-typescript-intro#módulo-8-clases-public-y-private)): cada componente **tiene** otros adentro.
+Es composición, la idea del
+[Módulo 8 de la Parte 1 (clases)](01-typescript-intro#módulo-8-clases-public-y-private):
+cada componente **tiene** otros adentro.
 
 **Componentes inteligentes y presentacionales** (*smart* y *dumb*).
 
@@ -440,7 +473,7 @@ export class HeroesPage {
 `HeroStore` es un **servicio**: una clase que guarda la lista de héroes y
 que varios componentes comparten. `inject(HeroStore)` se lo pide a Angular en
 lugar de crearlo con `new`; los servicios e `inject()` se explican más abajo,
-en *Servicios*. `HeroCard` no sabe que existe `HeroStore`: recibe un héroe y
+en [Servicios](#servicios). `HeroCard` no sabe que existe `HeroStore`: recibe un héroe y
 avisa "me pidieron eliminar el 2". `HeroesPage` decide qué hacer con ese
 aviso. Ventajas:
 `HeroCard` se puede reutilizar en otra pantalla y probar sin servicios. La
@@ -474,7 +507,9 @@ export const routes: Routes = [
 La ruta `'**'` atrapa cualquier dirección que no coincide con las anteriores
 y la manda a la raíz; por eso va al final. `routerLink` cambia de página sin
 recargar y `<router-outlet />` es el hueco donde se dibuja la página actual
-(los dos se ven con calma en los Módulos A3 y A4).
+(los dos se ven con calma más adelante: el hueco en el
+[Módulo A3](#appconfigts-y-approutests-cómo-se-conectan-las-rutas) y los
+enlaces en el [Módulo A4](#routerlink-enlaces-que-no-recargan)).
 
 Lo que dicen las diapositivas, en el Angular actual:
 
@@ -495,7 +530,7 @@ Lo que dicen las diapositivas, en el Angular actual:
   ```
 
   `AuthService` sería el servicio que sabe si hay sesión iniciada, e
-  `inject()` se lo pide a Angular (ver *Servicios*). Si no hay sesión, el
+  `inject()` se lo pide a Angular (ver [Servicios](#servicios), más abajo). Si no hay sesión, el
   *guard* devuelve la dirección de `/login` y Angular manda ahí al usuario.
   En `02-bases` no hay nada de esto: aparece cuando un proyecto tiene login.
   Un *guard* es comodidad, no seguridad: el código llega al navegador igual;
@@ -536,7 +571,8 @@ propios, sin importar nada:
 reconocer a cada uno), `@if` muestra un bloque según una condición, `@switch`
 elige entre varios casos y `@defer` carga una parte de la página más tarde.
 Cómo se usan, y por qué `track` es obligatorio, está en el
-[Módulo A4](#el-nuevo-control-flow-for-if-y-let).
+[Módulo A4](#el-nuevo-control-flow-for-if-y-let), más adelante en esta
+página.
 
 > **Legacy:** `*ngIf`, `*ngFor` y `*ngSwitch` están marcadas como obsoletas
 > desde Angular 20. Las vas a ver en proyectos existentes:
@@ -616,14 +652,18 @@ export class HeroStore {
 ```
 
 - `signal<Hero[]>([...])` crea un *signal*: una caja con un valor que avisa
-  cuando cambia (se ve a fondo en el Módulo A3). El *signal* que se puede
-  modificar es **privado**. Afuera sólo se expone una versión de lectura
-  (`asReadonly()`).
+  cuando cambia (se ve a fondo en el
+  [Módulo A3](#signals-un-dato-que-avisa-cuando-cambia), más adelante). El
+  *signal* que se puede modificar es **privado**. Afuera sólo se expone una
+  versión de lectura (`asReadonly()`).
 - Los cambios pasan **sólo por métodos** (`add`, `remove`). Así hay un solo
-  lugar donde mirar cuando algo cambia mal. Es encapsulación ([Módulo 8](01-typescript-intro#módulo-8-clases-public-y-private)).
+  lugar donde mirar cuando algo cambia mal. Es encapsulación, lo de `private`
+  del
+  [Módulo 8 de la Parte 1](01-typescript-intro#módulo-8-clases-public-y-private).
 - `computed` calcula valores derivados (el total) y se actualiza solo.
 - `update` crea un array **nuevo** en vez de modificar el viejo. Angular
-  detecta el cambio porque la referencia es distinta (ver *Pipes*).
+  detecta el cambio porque la referencia es distinta (ver [Pipes](#pipes),
+  más abajo).
 
 Para casos simples alcanza con esto. Cuando el estado crece mucho, existen
 librerías como NgRx (con su `SignalStore`), que siguen la misma idea con más
@@ -691,7 +731,8 @@ por defecto; para usar el estilo antiguo hay que escribir
 > se migra de a poco. Angular trae una migración:
 > `ng generate @angular/core:standalone`.
 
-No confundas estos módulos con los **módulos de JavaScript** del [Módulo 7](01-typescript-intro#módulo-7-módulos-import-y-export)
+No confundas estos módulos con los **módulos de JavaScript** del
+[Módulo 7 de la Parte 1](01-typescript-intro#módulo-7-módulos-import-y-export)
 (`import`/`export` entre archivos). Esos siguen siendo la base de todo; lo que
 pasó de moda es `NgModule`.
 
@@ -709,7 +750,8 @@ original. Se escribe con `|` en la plantilla:
 
 Otros que vienen con Angular: `lowercase`, `titlecase`, `number`, `json`,
 `slice`, `keyvalue` y `async` (este último lee valores que llegan con el
-tiempo, como la respuesta de un servidor; lo verás en la Parte 3).
+tiempo, como la respuesta de un servidor; aparece con las peticiones HTTP, en
+el [Módulo G7 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient)).
 
 **Pipe propio:**
 
@@ -985,8 +1027,9 @@ después, pero a mano. En este repositorio se hizo: el archivo global pasó
 después a `src/styles.scss` (y se cambió en `angular.json`); los estilos de
 cada componente siguen en `.css`.
 
-**SSR/SSG.** Contestar **no** deja una SPA, la forma por defecto (ver Módulo
-A1). Contestar **sí** agrega cuatro archivos (`main.server.ts`, `server.ts`,
+**SSR/SSG.** Contestar **no** deja una SPA, la forma por defecto (las tres
+formas de dibujar la página están en [Multiplataforma](#multiplataforma), en
+el Módulo A1). Contestar **sí** agrega cuatro archivos (`main.server.ts`, `server.ts`,
 `app.config.server.ts` y `app.routes.server.ts`), paquetes de servidor en
 `package.json` y cambios en `angular.json`. Si empiezas sin SSR y lo necesitas
 más tarde, se agrega con `ng add @angular/ssr`.
@@ -1006,8 +1049,11 @@ para el estado, `input()` y `output()` en lugar de decoradores, `@if` y `@for`
 en lugar de `*ngIf` y `*ngFor`, `inject()` para los servicios. Son copias:
 si editas una, las otras no cambian. Si no usas asistentes de IA, elige
 "Ninguna". En este repositorio no se conservan: esas reglas viven una sola vez en
-el `AGENTS.md` de la raíz y los proyectos no llevan archivos de contexto propios
-(se explica en [nuevo-proyecto](nuevo-proyecto)).
+el `AGENTS.md` de la raíz (el archivo de instrucciones para los asistentes de
+IA que el autor mantiene para todos los proyectos a la vez) y los proyectos
+no llevan archivos de contexto propios. Se explica en la página
+[nuevo-proyecto](nuevo-proyecto), la receta con la que el autor deja cada
+proyecto nuevo igual que los demás.
 
 Aparte, el CLI siempre crea `.vscode/mcp.json`, aunque elijas "Ninguna": es la
 configuración del servidor MCP de Angular, que le da a los asistentes
@@ -1111,7 +1157,8 @@ formularios), `rxjs` y `tslib` como dependencias; y como herramientas de
 desarrollo, el CLI, el compilador, TypeScript, Vitest, `jsdom` (un navegador
 simulado para las pruebas) y Prettier. **No hay `zone.js`**: la detección de
 cambios se apoya en los *signals*. Qué es `package.json` y para qué sirve el
-lockfile está en [Configuración del proyecto](01-typescript-intro#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson).
+lockfile está en
+[Configuración del proyecto, de la Parte 1](01-typescript-intro#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson).
 
 ### `.editorconfig`: el mismo formato para todos
 
@@ -1176,7 +1223,9 @@ simples. `.prettierrc` agrega el largo de línea (`printWidth: 100`), que no se
 escriban puntos y coma (`semi: false`), que se respete el final de línea que ya
 tiene cada archivo (`endOfLine: auto`, para que en Windows no marque como mal
 formateado un archivo que está bien) y que los `.html` se lean con el formato
-de Angular (`parser: "angular"`), para que entienda `@if` y `@for`.
+de Angular (`parser: "angular"`), para que entienda `@if` y `@for`. La receta
+completa (Prettier, ESLint y formatear al guardar) está en la página
+[formato-del-codigo](formato-del-codigo).
 
 **Qué ganas.** Menos ruido en los commits y menos discusiones de estilo. Si
 cambias una regla, hazlo en el archivo y avisa al equipo: el formato de todo el
@@ -1315,7 +1364,7 @@ abajo).
 
 | Opción                               | Qué hace                                                                                      |
 | ------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `noImplicitOverride`                 | Al sobrescribir un método del padre hay que escribir `override` (ver herencia en el Módulo 8) |
+| `noImplicitOverride`                 | Al sobrescribir un método del padre hay que escribir `override` (la herencia se explica en el [Módulo 8 de la Parte 1](01-typescript-intro#módulo-8-clases-public-y-private)) |
 | `noPropertyAccessFromIndexSignature` | Si un objeto es un diccionario (`Record<string, number>`), se lee con `d['x']` y no con `d.x` |
 | `noImplicitReturns`                  | Una función no puede devolver un valor en unos caminos y nada en otros                        |
 
@@ -1342,7 +1391,7 @@ marca como error. TypeScript solo no puede hacerlo: no sabe leer HTML.
 | `types`                   | `vite/client`                                              | `[]` en la aplicación, `vitest/globals` en las pruebas                          |
 | Importar tipos            | `verbatimModuleSyntax`: `import type` es obligatorio       | No: `import { Hero } from './hero'` funciona                                    |
 | Reglas extra              | `noUnusedLocals`, `noUnusedParameters`                     | `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns` |
-| Decoradores               | `experimentalDecorators` agregado a mano para el Módulo 10 | Ya viene activado                                                               |
+| Decoradores               | `experimentalDecorators` agregado a mano para el Módulo 10 de la Parte 1 | Ya viene activado                                                               |
 | Opciones de Angular       | No hay                                                     | `angularCompilerOptions` y `strictTemplates`                                    |
 
 Qué significa en la práctica para los ejemplos: en `02-bases` no hace falta
@@ -1465,7 +1514,8 @@ Abres un proyecto Angular recién creado y ves veinte carpetas y archivos.
 ¿Cuáles escribes tú? ¿Cuáles genera la herramienta y no se tocan? ¿Cuáles se
 suben a git? Este módulo ordena la carpeta en tres grupos y explica qué hay en
 cada una. Los archivos de la raíz (`angular.json`, `package.json`,
-`tsconfig*.json`, `.editorconfig`) están en el Módulo A2.
+`tsconfig*.json`, `.editorconfig`) están en el
+[Módulo A2](#módulo-a2-crear-un-proyecto-con-ng-new).
 
 ### Los tres grupos
 
@@ -1510,7 +1560,8 @@ rápida. Lo que hay adentro se ordena por versión del CLI
 
 Es donde `npm install` deja todo lo que pide `package.json`, incluidas las
 herramientas de Angular. Es enorme, no se edita y no se sube a git. Se
-recrea con `npm install` (ver [Configuración del proyecto](01-typescript-intro#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson)).
+recrea con `npm install` (qué instala y cómo se fija cada versión está en
+[Configuración del proyecto, de la Parte 1](01-typescript-intro#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson)).
 
 **`dist/`: lo que publicas.**
 
@@ -1552,8 +1603,10 @@ que estos archivos no se suben a git aunque el `.gitignore` del propio proyecto
 los dejaría pasar.
 
 **`.github/` y `.claude/`** son las que crea `ng new` con las instrucciones
-para GitHub Copilot y para Claude (Módulo A2). En este repositorio no se
-conservan: el contexto de los agentes vive sólo en el `AGENTS.md` de la raíz.
+para GitHub Copilot y para Claude (la pregunta «Herramientas de IA» del
+[Módulo A2](#las-preguntas-y-qué-elegimos)). En este repositorio no se
+conservan: las instrucciones para los asistentes de IA viven sólo en el
+`AGENTS.md` de la raíz del repositorio.
 
 ### La carpeta `public/`
 
@@ -1638,13 +1691,15 @@ Es el primer archivo que se ejecuta. *Bootstrap* quiere decir "arrancar", y
 Devuelve una promesa; el `.catch` imprime en la consola si el arranque falla.
 
 Todo lo demás se ejecuta porque `main.ts` lo importa, directa o
-indirectamente. Un archivo que nadie importa no se ejecuta.
-Es el mismo mecanismo de `import` del Módulo 7. El CLI sabe que éste es el
-punto de entrada por `angular.json` (`"browser": "src/main.ts"`).
+indirectamente. Un archivo que nadie importa no se ejecuta. Es el mismo
+mecanismo de `import` del
+[Módulo 7 de la Parte 1](01-typescript-intro#módulo-7-módulos-import-y-export).
+El CLI sabe que éste es el punto de entrada por `angular.json`
+(`"browser": "src/main.ts"`).
 
-En el proyecto 01 pasa algo parecido: `index.html` carga `src/main.ts`. La
-diferencia es que allí lo escribe uno a mano y aquí lo agrega el CLI al
-construir.
+En `01-typescript-intro`, el proyecto de la Parte 1, pasa algo parecido:
+`index.html` carga `src/main.ts`. La diferencia es que allí lo escribe uno a
+mano y aquí lo agrega el CLI al construir.
 
 > **Legacy:** antes de los componentes *standalone*, `main.ts` arrancaba un
 > módulo: `platformBrowserDynamic().bootstrapModule(AppModule)`. Hoy se arranca
@@ -1737,10 +1792,11 @@ Ojo con `app.html`: la página de bienvenida que genera `ng new` termina con
 `<router-outlet />` (en la línea 344). Si la borras entera, **deja esa
 etiqueta**, o ninguna ruta tendrá dónde dibujarse.
 
-Los parámetros en la dirección (`/heroes/:id`), las rutas hijas, los *guards* y
-la carga bajo demanda se ven en el módulo de rutas; la sección *Rutas* del
-[Módulo A1](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales) ya
-adelanta algunos.
+La carga bajo demanda aparece en el contador, más adelante en este módulo; los
+parámetros en la dirección (`/heroes/:id`) se ven cuando hacen falta, en el
+[Módulo G11 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia),
+y la sección [Rutas](#rutas) del Módulo A1 ya adelanta los *guards* y las
+estrategias de renderizado.
 
 ### Estilos globales y estilos de componente
 
@@ -1819,7 +1875,9 @@ ningún atributo. Por eso `None` es como escribir en `styles.css` pero desde un
 componente: funciona, pero sus estilos se escapan.
 
 **Conexión con `angular.json`.** El límite `anyComponentStyle` (4 kB de aviso
-y 8 kB de error) del Módulo A2 mide justamente el CSS de **un componente**.
+y 8 kB de error) de los *budgets* del
+[Módulo A2](#angularjson-el-panel-de-control-del-cli) mide justamente el CSS
+de **un componente**.
 
 **Cuándo usar cada uno.**
 
@@ -1981,8 +2039,9 @@ Clic en "+1"
 
 **Cómo llega a la pantalla.** El componente no se escribe en ningún HTML:
 la ruta de la raíz lo muestra. `app.html` tiene la barra de navegación
-(`<app-navbar>`, se explica en el Módulo A4) y, debajo, un `<section>` con el
-`<router-outlet />`.
+(`<app-navbar>`, se explica en el
+[Módulo A4](#routerlink-enlaces-que-no-recargan), más adelante) y, debajo, un
+`<section>` con el `<router-outlet />`.
 
 ```ts
 // app.routes.ts
@@ -2020,7 +2079,8 @@ Se usa `loadComponent` en lugar de `component`: el componente se descarga
 ejecutar `ng build`, cada página sale como un archivo aparte (el contador,
 de poco más de 1 kB) y no dentro del archivo principal. La ruta `/` muestra el
 contador, `/hero` el héroe (el ejemplo de abajo) y `/dragonball` y
-`/dragonball-super` las listas del Módulo A4. La última ruta, `'**'`, redirige a `/` lo que no existe.
+`/dragonball-super` las listas del [Módulo A4](#módulo-a4-temas-puntuales),
+más adelante. La última ruta, `'**'`, redirige a `/` lo que no existe.
 
 **Estilos: Bootstrap y un poco de CSS global.** En lugar de escribir CSS en
 cada componente, el proyecto usa **Bootstrap**, una librería que ya trae
@@ -2095,6 +2155,12 @@ export class HeroPageComponent {
 
 ```html
 <dl class="row mb-4">
+  <dt class="col-5">Name:</dt>
+  <dd class="col-7">{{ name() }}</dd>
+
+  <dt class="col-5">Age:</dt>
+  <dd class="col-7">{{ age() }}</dd>
+
   <dt class="col-5">Method:</dt>
   <dd class="col-7">{{ getHeroDescription() }}</dd>
 
@@ -2195,8 +2261,8 @@ this.counterSignal.update((current) => current + 1)        // calcularlo desde e
   un signal que se puede leer **y** cambiar. El tipo `Signal<number>` es el
   que sólo se puede leer. Un componente o servicio suele guardar el
   `WritableSignal` como privado y mostrar hacia afuera una versión de sólo
-  lectura con `.asReadonly()`; es el patrón de
-  [Servicios](#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales).
+  lectura con `.asReadonly()`; es el patrón de la sección
+  [Servicios](#servicios) del Módulo A1.
 
 ### Cuándo usar cada uno: `signal`, `computed`, `set` y `update`
 
@@ -2428,7 +2494,8 @@ configuración global (rutas, manejo de errores) y dibuja su plantilla dentro de
 `<app-root>`. Si hay rutas, el router mira la dirección y dibuja el componente
 que corresponda en el `<router-outlet>`. En una SPA el HTML llega casi vacío y
 el contenido lo dibuja el JavaScript; con SSR, el servidor ya manda `<app-root>`
-con contenido (Módulo A1).
+con contenido (las tres formas de dibujar la página están en el
+[Mito 4](#mito-4-angular-no-es-seo-friendly)).
 
 #### 5. ¿Plantilla dentro del componente o en un archivo aparte? ¿Cambia algo en el resultado?
 
@@ -2513,9 +2580,10 @@ export class NavbarComponent {
   nueva" siguen funcionando. Si escribes un `href` a mano, Angular lo
   sobrescribe.
 - El último enlace de la barra, el de la wiki, sí lleva `href`
-  (`<a href="{{ WIKI_URL }}">`): sale de la aplicación, así que no es cosa del
-  enrutador. La dirección está en `constants/navbar.constants.ts`, y la clase
-  sólo la copia para que la plantilla la vea.
+  (`<a href="{{ WIKI_URL }}">`): sale de la aplicación (lleva a esta misma
+  página), así que no es cosa del enrutador. La dirección está en
+  `constants/navbar.constants.ts`, y la clase sólo la copia para que la
+  plantilla la vea.
 
 ### RouterLinkActive: marcar la página actual
 
@@ -2559,7 +2627,10 @@ arreglo completo de rutas del proyecto y ese recorrido están en el
 
 Las plantillas ahora tienen bloques propios, escritos con `@` y llaves. Se
 usan para repetir y para mostrar según una condición (los *legacy* `*ngFor` y
-`*ngIf` están en el Módulo A1).
+`*ngIf` están en [Directivas](#directivas), en el Módulo A1). Esta es la
+lista de `dragonball-page.component.html`, recortada: la versión completa
+muestra también el nivel de poder y una segunda condición, `isYamcha`, que
+aparece en la sección siguiente.
 
 ```html
 <ul>
@@ -2626,7 +2697,8 @@ y para estos casos no aportan nada.
 
 ### Una lista que se ordena sola
 
-La página `dragonball` junta lo anterior con lo de signals (Módulo A3):
+La página `dragonball` junta lo anterior con los signals y `computed` del
+[Módulo A3](#cuándo-usar-cada-uno-signal-computed-set-y-update):
 
 ```ts
 characters: WritableSignal<Character[]> = signal<Character[]>([ /* ... */ ])
@@ -2821,7 +2893,9 @@ campo usa `(input)` además de `(change)`.
 el personaje ya no está. Al navegar, Angular **destruye** el componente de la
 página, y con él sus signals. Si una lista tiene que seguir viva al cambiar de
 página, no puede guardarse en el componente: necesita un dueño que dure más que
-las páginas. Ese dueño es un **servicio**.
+las páginas. Ese dueño es un **servicio**. Esta es la **versión de este paso**;
+la final, que además guarda la lista en `localStorage`, está en la sección
+siguiente y es la que tiene `src/app/services/dragonball.service.ts`.
 
 ```ts
 @Injectable({
@@ -3255,10 +3329,23 @@ un `try/catch`), sin guardar nunca datos sensibles.
 ## Módulo A5: Desplegar en Coolify
 
 Este módulo no sale de una clase del curso: cuenta cómo se publicó `02-bases`
-en internet, en **https://angular-basics.reskyon.com**, con Coolify. Los
-archivos están en `02-bases/`: el `Dockerfile`, el `nginx.conf` y el
-`.dockerignore`. El `README.md` del proyecto tiene la misma configuración en
-forma de lista de pasos.
+en internet, en **https://angular-basics.reskyon.com**, con Coolify. Coolify
+es un panel de código abierto que el autor tiene instalado en un servidor
+propio: clona el repositorio, construye la imagen y publica cada aplicación en
+un dominio. Es la infraestructura del autor, no parte de Angular: la misma
+receta (un `Dockerfile` que compila y un Nginx que sirve) funciona en
+cualquier hosting que acepte un `Dockerfile` o un servidor con Docker; lo que
+importa es la idea. Los archivos están en `02-bases/`: el `Dockerfile`, el
+`nginx.conf` y el `.dockerignore`. El `README.md` del proyecto tiene la misma
+configuración en forma de lista de pasos.
+
+Las partes siguientes del curso se publican igual. El patrón común a todos los
+proyectos del repositorio está en el
+[Módulo P3 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p3-cómo-se-configura-todo-en-coolify),
+y cuando una aplicación necesita una clave de API, el
+[Módulo P5 de esa misma página](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)
+explica cómo esconderla detrás de un proxy para que no llegue al navegador.
+Aquí no hace falta: `02-bases` no llama a ninguna API.
 
 ### El problema que resuelve
 
@@ -3299,9 +3386,14 @@ Contenedor en marcha
 Visita:  navegador -> Cloudflare -> Traefik (proxy de Coolify) -> Nginx
 ```
 
-Cloudflare resuelve el dominio y protege el tráfico; Traefik recibe la
-petición en el servidor, pone el certificado HTTPS y la manda al contenedor
-correcto; Nginx entrega los archivos.
+Cloudflare (el servicio de DNS que el autor usa delante del servidor: traduce
+el nombre del dominio a la dirección del servidor y filtra el tráfico) resuelve
+el dominio y protege el tráfico; Traefik (el *proxy inverso* que Coolify
+instala: una puerta de entrada única que recibe todas las peticiones del
+servidor y las reparte entre los contenedores) pone el certificado HTTPS y la
+manda al contenedor correcto; Nginx entrega los archivos. Con otro hosting
+cambian los dos primeros nombres, no la idea: algo traduce el dominio, algo
+pone el HTTPS y Nginx sirve los archivos.
 
 ### Construir en dos etapas: el `Dockerfile`
 
@@ -3361,8 +3453,9 @@ visita vea el último despliegue.
 
 ### Por qué no el modo por defecto de Coolify
 
-Coolify trae **Nixpacks**, que detecta que es un proyecto de Node y arma la
-imagen solo. El primer intento falló: Nixpacks instaló Node 22.11.0 y
+Coolify trae **Nixpacks**, una herramienta que detecta que es un proyecto de
+Node y arma la imagen sola, sin `Dockerfile` (otros hostings tienen su
+equivalente, con la misma limitación). El primer intento falló: Nixpacks instaló Node 22.11.0 y
 Angular 22 pide Node 22.22.3, 24.15.0 o más nuevo, así que `ng build` se
 detuvo antes de compilar. La variable `NIXPACKS_NODE_VERSION` sólo elige la
 versión mayor dentro de un paquete fijo que va atrasado. Con un `Dockerfile`
@@ -3380,17 +3473,26 @@ propio la versión de Node queda escrita en el repositorio.
 | Ports exposes       | `80`                                   | El puerto donde escucha Nginx dentro del contenedor  |
 | Dominio             | `https://angular-basics.reskyon.com`   | Traefik pide el certificado para este nombre         |
 
-Pendientes opcionales: poner `02-bases/**` en **Watch paths** para que un push
-que sólo toca otras carpetas no redespliegue, y borrar la variable
+Pendientes del autor, opcionales: poner `02-bases/**` en **Watch paths** para
+que un push que sólo toca otras carpetas no redespliegue, y borrar la variable
 `NIXPACKS_NODE_VERSION`, que quedó del primer intento y ya no se usa.
+
+La misma configuración, en forma de pasos para repetirla con un proyecto
+nuevo, está en las secciones
+[4. Despliegue](nuevo-proyecto#4-despliegue-dockerfile-nginx-y-dockerignore) y
+[5. Coolify y el subdominio](nuevo-proyecto#5-coolify-y-el-subdominio) de la
+página `nuevo-proyecto`.
 
 ### DNS y HTTPS con Cloudflare
 
-En Cloudflare hay un registro `A` llamado `angular-basics` que apunta a
-`<SERVER_IP>`, con el proxy activado (nube naranja). El modo SSL de
-Cloudflare es **Full (strict)**: exige que el servidor tenga un certificado
-válido, y ese certificado lo pide Traefik a Let's Encrypt (un servicio
-gratuito que emite certificados HTTPS) cuando el contenedor ya está corriendo.
+En Cloudflare hay un registro `A` (el que une un nombre con una dirección IP)
+llamado `angular-basics` que apunta a `<SERVER_IP>`, la dirección del
+servidor, con el proxy activado (nube naranja: el tráfico pasa por Cloudflare
+antes de llegar al servidor). El modo SSL de Cloudflare es **Full (strict)**:
+exige que el servidor tenga un certificado válido, y ese certificado lo pide
+Traefik a Let's Encrypt (un servicio gratuito que emite certificados HTTPS)
+cuando el contenedor ya está corriendo. Si tu dominio está en otro proveedor,
+el registro `A` es el mismo; lo que cambia es dónde se pone el HTTPS.
 
 Si el despliegue falla, no hay contenedor ni ruta para el dominio. Traefik
 responde con un certificado propio que nadie reconoce y Cloudflare muestra

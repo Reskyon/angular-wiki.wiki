@@ -1,66 +1,87 @@
 # Plantilla de un proyecto nuevo
 
-Receta para dejar un proyecto de Angular nuevo igual que los demás de
-`angular-ufh`: mismo formato de código, Tailwind CSS con daisyUI, la clave de
-la API detrás de un proxy y el despliegue en Coolify con su subdominio. Son
-pasos mecánicos; el porqué de cada uno está en el módulo que se enlaza. Al
-final hay tres pasos opcionales: los cursores propios, que no cambian cómo
-funciona el proyecto pero sí cómo se ve, armar tu propia skill de
-configuración a partir de tu estructura de carpetas, y un script para crear
-la carpeta de un módulo.
+Esta página es una receta paso a paso para preparar un proyecto de Angular
+recién creado con las mismas herramientas que usan los proyectos de
+`angular-ufh`, el repositorio de estudio de este curso (una carpeta numerada
+por parte: `02-bases`, `03-gifs-app`… `08-maps-app`). Al terminarla, el
+proyecto tiene el formato del código automático (Prettier y ESLint), Tailwind
+CSS con daisyUI, la clave de la API fuera del navegador (detrás de un proxy) y
+un `Dockerfile` para publicarlo. Son pasos mecánicos: cada uno enlaza el módulo
+de la guía que explica el porqué.
 
-Para seguirla necesitas un proyecto recién creado con `ng new` (el
-[Módulo A2](02-bases#módulo-a2-crear-un-proyecto-con-ng-new) explica las
-preguntas que hace). En este repositorio los proyectos se crean **en la raíz**,
-al mismo nivel que `01-typescript-intro/`; `ng new` detecta el repositorio
-padre y no crea otro. La carpeta lleva número (`05-pipes-app/`) y el proyecto
-de Angular no (`pipes-app`, en `angular.json` y `package.json`).
+**Para quién es.** Para cualquiera que quiera un proyecto de Angular con esa
+configuración, aunque no tenga nada que ver con este repositorio: los pasos
+valen igual en tu proyecto. Y para el autor, cuando cree la carpeta siguiente
+(`10-…`) y no quiera recordar nada de memoria. Cuando algo cambia entre los dos
+casos, el paso lo separa en **«Dentro de `angular-ufh`»** y **«En tu propio
+proyecto»**; si no lo separa, es igual para los dos.
+
+**Qué necesitas antes.**
+
+- **Node.js** en una versión que acepte Angular 22 (22.22 o 24.15 en adelante)
+  y la **CLI de Angular** (`npm install -g @angular/cli`), que trae el comando
+  `ng`.
+- **Un proyecto recién creado con `ng new`.** Ese comando crea la carpeta con
+  lo mínimo para arrancar y hace cuatro preguntas: el nombre del proyecto, el
+  sistema de estilos (aquí, SCSS), si quieres renderizado en el servidor (aquí,
+  no: la aplicación es una SPA, una sola página que se dibuja en el navegador)
+  y qué herramientas de IA configurar. Qué significa cada pregunta y qué se
+  eligió en el repositorio está, pregunta por pregunta, en el
+  [Módulo A2 de la Parte 2 (Angular)](02-bases#módulo-a2-crear-un-proyecto-con-ng-new).
+- **Docker Desktop**, sólo para probar en local la imagen del paso 4, y una
+  cuenta en algún servicio de publicación para el paso 5. Los pasos 1 a 3 no
+  piden nada más.
+
+**Dentro de `angular-ufh`:** los proyectos se crean **en la raíz** del
+repositorio, al mismo nivel que `01-typescript-intro/`; `ng new` detecta el
+repositorio padre y no crea otro repositorio git dentro. La carpeta lleva
+número (`05-pipes-app/`) y el proyecto de Angular no (`pipes-app`, que es lo
+que figura en `angular.json` y `package.json`). **En tu propio proyecto** la
+carpeta y el proyecto suelen llamarse igual: donde la página distingue los dos
+nombres, usa el tuyo en los dos.
 
 En esta página, `<nombre>` es el nombre del proyecto sin número (`pipes-app`)
 y `<carpeta>` la carpeta con número (`05-pipes-app`).
 
-**Atajo: la skill `ng-setup`.** Toda la parte mecánica de esta receta la hace
-una skill compartida de Claude Code y Codex, `ng-setup` (`/ng-setup <carpeta>`;
-vive en `~/.codex/skills/ng-setup/`). Pregunta el kit de UI (Tailwind con
-daisyUI por defecto, Tailwind solo, Bootstrap o ninguno), el tema de daisyUI,
-si el proyecto llama a una API con clave y el subdominio, y después ejecuta su
-script:
+**Sobre `ng-setup` y `add-proxy-env`.** Son automatizaciones locales del
+autor (*skills* de Claude Code y Codex, dos asistentes de IA que trabajan desde
+la terminal): **no vienen con el repositorio ni con Angular**. Si no las
+tienes, sigue los pasos de esta página, que hacen lo mismo a mano. `ng-setup`
+(`/ng-setup <carpeta>`) pregunta el kit de UI, el tema de daisyUI, si hay una
+API con clave y el subdominio, y cubre los pasos 1 a 4 y 6.1 a 6.3; se puede
+repetir sin miedo, porque lo que ya está hecho lo deja igual. Quedan a mano el
+paso 5 (los paneles de publicación; imprime la lista al final) y el 6.4 (la
+página de la wiki). `add-proxy-env` (`/add-proxy-env <carpeta>`) agrega sólo
+el paso 3 y la parte del proxy del paso 4, para cuando la clave de la API llega
+con el proyecto ya hecho. El comando completo, para el autor:
 
 ```bash
 py ~/.codex/skills/ng-setup/scripts/setup.py <carpeta> --ui daisyui --theme sunset --domain angular-<nombre>
 # con una API con clave, además:
-#   --api-name NOMBRE_API_KEY --api-target https://api.ejemplo.com #   --api-prefix api/<nombre> --api-path v1 --api-key-mode header   # o query
+#   --api-name NOMBRE_API_KEY --api-target https://api.ejemplo.com
+#   --api-prefix api/<nombre> --api-path v1 --api-key-mode header   # o query
 ```
 
-Cubre los pasos 1 a 4 y 6.1 a 6.3: borra el `.prettierrc` del proyecto, agrega
-los scripts de formato y lint, el kit de UI, `rootDir` y los alias `@shared/*` y
-`@environments/*` en los `tsconfig`, los `environments`, `.env` con su
-plantilla y el proxy, `Dockerfile` y Nginx, `.dockerignore`, `.env` en
-`.gitignore`, la carpeta `src/app/shared/` (`components`, `interfaces`,
-`services`, `utils`, `pages`, `constants`), el borrado de los archivos de
-contexto que deja `ng new`, las secciones del README y la fila y la sección del
-`AGENTS.md` de la raíz. Se
-puede repetir sin miedo: lo que ya está hecho lo deja igual. Quedan a mano el
-paso 5 (Coolify y Cloudflare, los imprime al final) y el 6.4 (la página de la
-wiki). Los prefijos de la API van sin la barra inicial (`api/<nombre>`): en Git
-Bash un argumento que empieza por `/` se convierte en una ruta de Windows. Si la
-clave de la API llega cuando el proyecto ya está hecho, la skill `add-proxy-env`
-(`/add-proxy-env <carpeta>`, mismas opciones `--api-*`) agrega sólo el paso 3 y
-la parte del proxy del paso 4: `.env`, `proxy.conf.mjs`, la URL en los
-`environments`, `nginx.conf.template`, y actualiza el README y el `AGENTS.md`.
-Cómo armar una skill parecida para tus propias carpetas está en la
-[sección 8](#8-opcional-arma-tu-propia-skill-de-configuración).
+Los prefijos van sin la barra inicial (`api/<nombre>`): en Git Bash un
+argumento que empieza por `/` se convierte en una ruta de Windows.
+
+Al final hay tres pasos opcionales: los cursores propios
+([sección 7](#7-opcional-cursores-propios)), que cambian cómo se ve el
+proyecto y no cómo funciona; cómo armar una skill como `ng-setup` para tus
+propias carpetas ([sección 8](#8-opcional-arma-tu-propia-skill-de-configuración));
+y un script para crear la carpeta de un módulo
+([sección 9](#9-opcional-un-script-para-crear-la-carpeta-de-un-módulo)).
 
 ## Lista de control
 
 | Paso | Qué queda hecho                                                   | Se puede saltar si...                      |
 | ---- | ----------------------------------------------------------------- | ------------------------------------------ |
-| 1    | Prettier y ESLint con los scripts `format` y `lint`               | Nunca                                      |
+| 1    | Prettier y ESLint con los scripts `format` y `lint`, alias y `shared/` | Nunca                                 |
 | 2    | Tailwind CSS y daisyUI con un tema elegido                        | El proyecto no lleva estilos de daisyUI    |
 | 3    | La clave de la API en `.env` y un proxy en `ng serve`             | El proyecto no llama a una API con clave   |
 | 4    | `Dockerfile`, Nginx y `.dockerignore`                             | El proyecto no se publica                  |
-| 5    | Coolify y el subdominio en Cloudflare                             | El proyecto no se publica                  |
-| 6    | README, AGENTS.md y la página de la wiki                          | Nunca                                      |
+| 5    | Publicar: Coolify y el subdominio (o tu propio hosting)           | El proyecto no se publica                  |
+| 6    | README y, dentro de `angular-ufh`, `AGENTS.md` y la página de la wiki | Nunca                                  |
 | 7    | Cursores propios (SVG en `public/`, reglas en `src/styles/`)      | Siempre: es opcional                       |
 | 8    | Tu propia skill de configuración, según tus carpetas              | Siempre: es opcional                       |
 | 9    | Un script para crear la carpeta de un módulo                      | Siempre: es opcional                       |
@@ -68,20 +89,38 @@ Cómo armar una skill parecida para tus propias carpetas está en la
 ## 1. Formato del código: Prettier y ESLint
 
 La convención del repositorio es comillas simples y sin punto y coma. Prettier
-reescribe los archivos y ESLint avisa cuando algo no cumple. La explicación
-completa está en [Formato del código](formato-del-codigo); aquí, sólo los
-pasos.
+es la herramienta que **reescribe** los archivos con ese estilo; ESLint es la
+que **avisa** cuando algo no cumple (un subrayado en el editor, un error en
+`npm run lint`), pero no cambia nada. La explicación completa, con el porqué
+de cada opción, está en [Formato del código](formato-del-codigo); aquí, sólo
+los pasos.
 
-**1.1. No crees un `.prettierrc` en el proyecto.** Ya existe uno en la raíz
-del repositorio y Prettier usa el más cercano sin mezclarlos: si el proyecto
-tuviera el suyo, reemplazaría al de la raíz por completo. `ng new` 22 crea uno
-(sin `semi: false`): bórralo, o deja que la skill `ng-setup` lo haga. Compruébalo
-desde la carpeta del proyecto:
+**1.1. Un solo `.prettierrc`.** Prettier busca su configuración subiendo
+desde cada archivo y usa **la primera que encuentra**, sin mezclarla con otras.
+`ng new` 22 crea un `.prettierrc` dentro del proyecto (sin `semi: false`).
 
-```bash
-npx prettier --find-config-path src/app/app.ts
-# ../.prettierrc
-```
+- **Dentro de `angular-ufh`:** bórralo. Ya existe uno en la raíz del
+  repositorio, y si el proyecto tuviera el suyo lo reemplazaría por completo.
+  Compruébalo desde la carpeta del proyecto:
+
+  ```bash
+  npx prettier --find-config-path src/app/app.ts
+  # ../.prettierrc
+  ```
+
+- **En tu propio proyecto:** reemplaza su contenido por este (es el de la raíz
+  de `angular-ufh`; con `endOfLine: "auto"` Prettier respeta el final de línea
+  que ya tiene cada archivo, lo que evita falsos errores en Windows):
+
+  ```json
+  {
+    "printWidth": 100,
+    "singleQuote": true,
+    "semi": false,
+    "endOfLine": "auto",
+    "overrides": [{ "files": "*.html", "options": { "parser": "angular" } }]
+  }
+  ```
 
 **1.2. Instala las herramientas** (Prettier para formatear, ESLint con el
 parser de TypeScript y el plugin de estilo para la regla del punto y coma):
@@ -145,9 +184,11 @@ configuración local de cada computadora.
 **1.6. Sufijos de los archivos generados.** Desde Angular 20,
 `ng generate component demo` crea `demo.ts` (sin `.component`). En este
 repositorio se conservan los nombres con sufijo (`demo.component.ts`,
-`data.service.ts`, `upper.pipe.ts`), y los archivos se generan con la extensión
-de VS Code **Angular Schematics** (clic derecho sobre una carpeta → *Angular
-Schematics: Generate a file*). Esa extensión no usa el CLI ni lee
+`data.service.ts`, `upper.pipe.ts`), porque dicen qué es cada archivo de un
+vistazo. Es una convención, no una obligación: en tu propio proyecto puedes
+quedarte con los nombres cortos y saltar este paso. Aquí los archivos se
+generan con la extensión de VS Code **Angular Schematics** (clic derecho sobre
+una carpeta → *Angular Schematics: Generate a file*). Esa extensión no usa el CLI ni lee
 `angular.json`: tiene su propia configuración, que se fija una vez por
 repositorio con `Ctrl+Shift+P` → *Angular Schematics: Configuration helper*
 (*Use legacy naming conventions*, *Enable SCSS*...). El resultado queda en
@@ -193,13 +234,57 @@ local de cada computadora: en una máquina nueva se copia este bloque o se
 repite el *configuration helper*. `ng generate` en la terminal no la ve y sigue
 creando `demo.ts`.
 
+**1.7. Alias de importación, `environments` y la carpeta `shared/`.** Tres
+cosas pequeñas que `ng new` no trae y que los proyectos del repositorio tienen
+(con estos nombres exactos de `07-lifecycle-hooks` en adelante; los anteriores
+usan alias parecidos, como `@utils/*`). El porqué de las dos primeras está en el
+[Módulo G5 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g5-environments-y-path-alias).
+
+- **Alias** (*path alias*): rutas de importación cortas, para escribir
+  `@shared/utils/...` en vez de `../../shared/utils/...`. Van en
+  `compilerOptions.paths` de `tsconfig.json`:
+
+  ```json
+  "paths": {
+    "@shared/*": ["./src/app/shared/*"],
+    "@environments/*": ["./src/environments/*"]
+  }
+  ```
+
+  Y en `tsconfig.app.json` y `tsconfig.spec.json`, `"rootDir": "./src"` dentro
+  de `compilerOptions`, para que el compilador tome `src/` como raíz.
+
+- **`environments`**: dos archivos con los valores que cambian entre
+  desarrollo y producción (`src/environments/environment.ts` y
+  `environment.development.ts`, cada uno con `export const environment = { production: ... }`),
+  y en `angular.json`, dentro de `build.configurations.development`, el
+  reemplazo de uno por otro:
+
+  ```json
+  "fileReplacements": [
+    { "replace": "src/environments/environment.ts", "with": "src/environments/environment.development.ts" }
+  ]
+  ```
+
+  Estos archivos van en git y **nunca llevan claves**: la clave va en `.env`
+  (paso 3).
+
+- **`src/app/shared/`** con seis carpetas vacías, `components`, `constants`,
+  `interfaces`, `pages`, `services` y `utils`, cada una con un archivo
+  `.gitkeep` (un archivo vacío que hace que git guarde la carpeta aunque no
+  tenga nada más). Es el lugar de lo que usan varias pantallas; qué va ahí y
+  qué no está en el
+  [Módulo C5 de la Parte 4 (Country App)](04-country-app#módulo-c5-componentes-compartidos-y-de-funcionalidad).
+
 ## 2. Tailwind CSS y daisyUI
 
 Tailwind da las clases pequeñas (`text-3xl`, `flex`) y daisyUI agrega encima
 las clases de componentes (`btn`, `card`, `navbar`). El porqué de cada archivo
-está en el [Módulo C1](04-country-app#módulo-c1-instalar-tailwind-css-y-daisyui)
+está en el
+[Módulo C1 de la Parte 4 (Country App)](04-country-app#módulo-c1-instalar-tailwind-css-y-daisyui)
 y la elección del tema en el
-[Módulo C2](04-country-app#módulo-c2-elegir-y-cambiar-el-tema-de-daisyui).
+[Módulo C2](04-country-app#módulo-c2-elegir-y-cambiar-el-tema-de-daisyui) de la
+misma parte.
 
 **2.1. Instala los paquetes:**
 
@@ -231,8 +316,9 @@ generar. Sólo se puede activar un tema que esté en esta lista:
 
 - `--default`: el tema cuando no se indica ninguno.
 - `--prefersdark`: el que se usa si el sistema está en modo oscuro.
-- `sunset` (o el que elijas): el que vas a activar a mano en el paso 2.5. La
-  lista completa está en la documentación de daisyUI.
+- `sunset` (o el que elijas): el que vas a activar a mano en el paso 2.5. En
+  el repositorio, `04-country-app` usa `sunset` y de `05-pipes-app` en
+  adelante, `cyberpunk`. La lista completa está en la documentación de daisyUI.
 
 **2.4. Carga el archivo en `angular.json`**, antes de los estilos propios, en
 `projects.<nombre>.architect.build.options.styles`:
@@ -271,16 +357,20 @@ depende de Tailwind y vale para cualquier kit de UI.
 
 ## 3. La clave de la API: `.env` y un proxy
 
-La aplicación nunca conoce la clave. Llama a una URL relativa de su propio
-servidor (`/api/<nombre>/...`) y un proxy agrega la clave y reenvía la
-petición a la API: en desarrollo lo hace `ng serve`, en producción Nginx
-(paso 4). La explicación completa y qué protege cada pieza están en el
-[Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy);
+Si la aplicación llama a una API que pide una clave (*API key*), esa clave no
+puede ir en el código: todo lo que llega al navegador se puede leer. La
+solución es un **proxy**, un intermediario: la aplicación llama a una URL
+relativa de su propio servidor (`/api/<nombre>/...`), y es el servidor quien
+agrega la clave y reenvía la petición a la API. En desarrollo ese
+intermediario es `ng serve`; en producción, Nginx (paso 4). La explicación
+completa y qué protege cada pieza están en el
+[Módulo P5 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy);
 los dos casos concretos, en el
-[Módulo G15](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)
+[Módulo G15 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)
 (Giphy, clave en la URL) y el
-[Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)
-(REST Countries, clave en un encabezado).
+[Módulo C10 de la Parte 4 (Country App)](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)
+(REST Countries, clave en un encabezado). El paso es igual dentro y fuera de
+`angular-ufh`; sólo cambian el nombre de la variable y la URL de tu API.
 
 **3.1. `.env` y `.env.template`.** En la carpeta del proyecto, `.env` guarda
 la clave y está ignorado por git; `.env.template` va en git con el mismo
@@ -378,16 +468,24 @@ con el mensaje del proxy.
 
 ## 4. Despliegue: Dockerfile, Nginx y `.dockerignore`
 
-Una aplicación de Angular compilada son archivos estáticos. El `Dockerfile`
-los construye con Node en una etapa y los sirve con Nginx en otra; Nginx
-además hace de proxy de la API con la clave que recibe del contenedor. El
-porqué está en el [Módulo A5](02-bases#módulo-a5-desplegar-en-coolify) y en
-el [Módulo P3](ci-cd-y-despliegue#módulo-p3-cómo-se-configura-todo-en-coolify).
+Una aplicación de Angular compilada son archivos estáticos (HTML, CSS y
+JavaScript), y para publicarla hace falta un servidor web que los sirva.
+Docker empaqueta ese servidor junto con los archivos en una **imagen**, que
+corre igual en tu computadora y en el servidor de producción. El `Dockerfile`
+es la receta de esa imagen: en una etapa construye la aplicación con Node y en
+otra la sirve con Nginx, un servidor web ligero que además hace de proxy de la
+API con la clave que recibe del contenedor. Cómo una SPA se convierte en
+archivos estáticos y qué hace cada pieza está en el
+[Módulo A5 de la Parte 2 (Angular)](02-bases#módulo-a5-desplegar-en-coolify);
+el montaje completo, en el
+[Módulo P3 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p3-cómo-se-configura-todo-en-coolify).
+Este paso es igual dentro y fuera de `angular-ufh`.
 
 **4.1. Crea `Dockerfile`** en la carpeta del proyecto:
 
 ```dockerfile
 # Build: Angular 22 requires Node >= 22.22.3 or >= 24.15.0.
+# Nixpacks pins Node 22.11.0, so the build uses the official Node image instead.
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -406,8 +504,9 @@ EXPOSE 80
 
 La carpeta de salida lleva el nombre del proyecto de Angular
 (`dist/<nombre>/browser`), no el de la carpeta con número. Si no coincide, el
-build se corta en ese `COPY`. No uses Nixpacks en Coolify: instala un Node más
-viejo que el mínimo de Angular 22.
+build se corta en ese `COPY`. Nixpacks es el constructor automático que
+Coolify (el panel del paso 5) propone por defecto en vez de un `Dockerfile`:
+no lo uses, porque instala un Node más viejo que el mínimo de Angular 22.
 
 **4.2. Crea `nginx.conf.template`.** Es una plantilla porque la imagen de
 Nginx reemplaza `${NOMBRE_API_KEY}` al arrancar con la variable del
@@ -471,8 +570,9 @@ desde `set $args` por:
 Sin ese bloque `location`, una petición a `/api/<nombre>` cae en el fallback
 de la SPA y el navegador recibe `index.html` en vez de JSON. Si el proyecto no
 usa ninguna API con clave, quita el bloque del proxy y la línea
-`limit_req_zone`, y copia el archivo como `nginx.conf` a
-`/etc/nginx/conf.d/default.conf` (así está `02-bases`).
+`limit_req_zone`, deja `server_name _;` (cualquier dominio), llama al archivo
+`nginx.conf` y cópialo en el `Dockerfile` a `/etc/nginx/conf.d/default.conf`
+(así están `02-bases`, `05-pipes-app` y `07-lifecycle-hooks`).
 
 **4.3. Crea `.dockerignore`**, para que ni los paquetes de tu computadora ni
 la clave local entren a la imagen:
@@ -501,11 +601,24 @@ sin `Referer` y con JSON si le pasas `Referer: http://localhost:8080/`.
 
 ## 5. Coolify y el subdominio
 
-Con el push a `main`, Coolify descarga el repositorio, construye la imagen y
-la publica en un dominio. Los nombres siguen un patrón: carpeta
-`<carpeta>/` → proyecto de Coolify `angular-<nombre>` → dominio
-`angular-<nombre>.reskyon.com`. El camino completo del navegador al contenedor
-está en el [Módulo P3](ci-cd-y-despliegue#módulo-p3-cómo-se-configura-todo-en-coolify).
+Con la imagen lista, falta un servidor que la construya y la sirva en un
+dominio. En `angular-ufh` eso lo hace **Coolify**, un panel de publicación de
+código abierto instalado en un servidor del autor: con cada push a `main`
+descarga el repositorio, construye la imagen del `Dockerfile` y la publica en
+un subdominio de `reskyon.com`. Delante del servidor está **Cloudflare**, el
+servicio que administra el DNS del dominio (qué nombre apunta a qué servidor)
+y hace de intermediario con certificado HTTPS. El camino completo del navegador
+al contenedor está en el
+[Módulo P3 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p3-cómo-se-configura-todo-en-coolify).
+
+**En tu propio proyecto** sirve cualquier servicio que construya un
+`Dockerfile` (Railway, Render, Fly.io, un servidor con Docker…) y cualquier
+DNS. Lo que importa es lo mismo en todos: que construya desde el `Dockerfile`,
+que exponga el puerto `80`, que la clave de la API sea una variable **de
+ejecución** del contenedor (no del build) y que el dominio apunte al servidor.
+Lo que sigue es el caso concreto de `angular-ufh`, donde los nombres siguen un
+patrón: carpeta `<carpeta>/` → proyecto de Coolify `angular-<nombre>` → dominio
+`angular-<nombre>.reskyon.com`.
 
 **5.1. Crea el recurso en Coolify** (*New resource* → *Public/Private
 repository*) con estos valores:
@@ -527,18 +640,19 @@ repository*) con estos valores:
 build. Si el proyecto no tiene clave, no hay nada que crear.
 
 **5.3. El subdominio en Cloudflare.** En el DNS de `reskyon.com`, agrega un
-registro `A` con nombre `angular-<nombre>`, la IP del servidor (la misma que
-usan los otros registros `angular-*`) y el proxy de Cloudflare activado (nube
-naranja). El modo SSL de la zona ya está en *Full (strict)*; no hay que
-tocarlo. El certificado del servidor lo pide Traefik a Let's Encrypt cuando
-el contenedor ya corre.
+registro `A` (el que une un nombre con la IP de un servidor) con nombre
+`angular-<nombre>`, la IP del servidor (la misma que usan los otros registros
+`angular-*`) y el proxy de Cloudflare activado (nube naranja). El modo SSL de
+la zona ya está en *Full (strict)*; no hay que tocarlo. El certificado del
+servidor lo pide Traefik (el proxy que Coolify trae dentro) a Let's Encrypt
+cuando el contenedor ya corre.
 
 **5.4. Despliega y comprueba.** El primer despliegue se lanza a mano desde
 Coolify (*Deploy*); los siguientes, con cada push. Cuando esté en verde, abre
-el dominio. Un error 526 de Cloudflare casi siempre significa que el
-despliegue falló y no hay contenedor: se mira el log de Coolify, no
-Cloudflare. Si la app carga pero la API responde 401, falta la variable del
-paso 5.2.
+el dominio. Un error 526 de Cloudflare («certificado no válido») casi siempre
+significa que el despliegue falló y no hay contenedor detrás: se mira el log
+de Coolify, no Cloudflare. Si la app carga pero la API responde 401, falta la
+variable del paso 5.2.
 
 Ojo con el orden cuando cambies variables más adelante: crear la variable
 nueva, hacer push, y recién después borrar la vieja. Cambiar variables en
@@ -547,16 +661,25 @@ en ese momento.
 
 ## 6. Documentar el proyecto
 
-**6.1. README del proyecto.** Sección *Deployment* con la tabla de Coolify
-del paso 5.1, la variable y el comando para probar la imagen en local
-(`03-gifs-app/README.md` sirve de modelo).
+**6.1. README del proyecto.** Vale para los dos casos: una sección *Code
+style* (los scripts del paso 1) y una sección *Deployment* con la configuración
+del servicio de publicación (la tabla del paso 5.1), la variable de la clave y
+el comando para probar la imagen en local (`03-gifs-app/README.md` sirve de
+modelo).
 
-**6.2. `AGENTS.md` de la raíz:** una fila en la tabla de carpetas y una sección
-`## <carpeta>` con lo que no se deduce del código (nombre del proyecto en
-Coolify, dominio, variable, decisiones). Es el único archivo de contexto para
-los agentes de IA: Codex lo lee directamente y Claude Code lo lee a través de
-`CLAUDE.md`, que sólo contiene la línea `@AGENTS.md` (una importación). Por
-eso se edita siempre `AGENTS.md`, nunca `CLAUDE.md`.
+Los pasos 6.2 a 6.5 son **sólo dentro de `angular-ufh`**: documentan el
+proyecto en los lugares que el repositorio ya tiene para eso. En tu propio
+proyecto, el README basta.
+
+**6.2. `AGENTS.md` de la raíz.** Es el archivo de contexto que leen los
+asistentes de IA del autor (Claude Code y Codex) para saber cómo está armado el
+repositorio: una tabla con cada carpeta y una sección por proyecto. Se agrega
+una fila en la tabla de carpetas y una sección `## <carpeta>` con lo que no se
+deduce del código (nombre del proyecto en Coolify, dominio, variable,
+decisiones). Es el único archivo de contexto: Codex lo lee directamente y
+Claude Code lo lee a través de `CLAUDE.md`, que sólo contiene la línea
+`@AGENTS.md` (una importación). Por eso se edita siempre `AGENTS.md`, nunca
+`CLAUDE.md`.
 
 **6.3. Los archivos de contexto del proyecto: no se dejan.** Si al crear el
 proyecto se marcó la opción de IA, `ng new` escribe tres copias iguales de sus
@@ -568,10 +691,10 @@ del repositorio. Tener copias en cada proyecto sólo las desactualiza y suma
 tamaño, y Codex lee como máximo 32 KiB. Se borran esos tres archivos del
 proyecto; **los de la raíz del repositorio nunca se tocan**.
 
-La skill `ng-setup` los borra sola, y sólo si todavía tienen el texto que
-escribió `ng new` (si alguno tiene contenido propio, lo avisa y no lo borra). La
-skill `agent-context` (`/agent-context`, en Claude y en Codex) lo comprueba en
-todo el repositorio:
+`ng-setup` los borra sola, y sólo si todavía tienen el texto que escribió
+`ng new` (si alguno tiene contenido propio, lo avisa y no lo borra). Otra
+automatización local del autor, `agent-context` (`/agent-context`), comprueba
+que en todo el repositorio sólo haya un `AGENTS.md` real por nivel:
 
 ```bash
 py ~/.codex/skills/agent-context/scripts/check_context.py --fix
@@ -583,16 +706,18 @@ enlace al sitio publicado, lista «Qué vas a aprender» con un enlace por módu
 y enlaces a la parte anterior y siguiente). Además se agrega la parte al
 índice ([study-guide](study-guide): tabla de páginas, mapa general y ruta
 recomendada) y a la navegación de la portada ([Home](Home)). La página se
-mantiene con `/wiki-study-guide-update`.
+escribe y se mantiene con `/wiki-study-guide-update`, otra automatización
+local del autor que revisa la wiki contra el código del proyecto.
 
-**6.5. Publicar la wiki.** No hay nada que configurar: la Action
-`mirror-wiki` copia la wiki privada a la pública y hace que el sitio se
-reconstruya (se lanza a mano desde la pestaña *Actions* o sola una vez al
-día). Una página con nombre `NN-nombre` entra al menú del sitio por sí sola;
-sólo una página sin número (como esta) hay que declararla en
-`site/scripts/prepare.py` del repositorio `github.com/Reskyon/angular-wiki`.
-Cómo funciona todo eso está en el
-[Módulo P2](ci-cd-y-despliegue#módulo-p2-de-la-edición-de-la-wiki-al-sitio-web).
+**6.5. Publicar la wiki.** No hay nada que configurar: la wiki se escribe en
+el repositorio privado y una Action de GitHub (`mirror-wiki`, un flujo
+automático) la copia a la wiki pública y hace que el sitio web se reconstruya
+(se lanza a mano desde la pestaña *Actions* o sola una vez al día). Una página
+con nombre `NN-nombre` entra al menú del sitio por sí sola; sólo una página sin
+número (como esta) hay que declararla en `site/scripts/prepare.py` del
+repositorio `github.com/Reskyon/angular-wiki`. Cómo funciona todo eso, paso a
+paso, está en el
+[Módulo P2 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p2-de-la-edición-de-la-wiki-al-sitio-web).
 
 ## 7. Opcional: cursores propios
 
@@ -763,12 +888,13 @@ README tiene la misma receta en inglés.
 
 ## 8. Opcional: arma tu propia skill de configuración
 
-Este paso tampoco es obligatorio. Una **skill** (*skill*) es una carpeta con un
-archivo `SKILL.md` que le explica a Claude Code o a Codex una tarea que
-repites, y casi siempre un script que la hace. `ng-setup` es una: hace sola los
-pasos 1 a 4 y 6 de esta página. No se da para clonar, porque está escrita para
-la estructura de **este** repositorio (sus carpetas, sus dominios, su
-despliegue). Lo que sirve es el método, y aquí se arma una skill de cero a
+Este paso tampoco es obligatorio, y sólo tiene sentido si usas Claude Code o
+Codex, los asistentes de IA que trabajan desde la terminal. Una **skill**
+(*skill*) es una carpeta con un archivo `SKILL.md` que le explica al asistente
+una tarea que repites, y casi siempre un script que la hace. `ng-setup` es una:
+hace sola los pasos 1 a 4 y 6 de esta página. No se da para clonar, porque está
+escrita para la estructura de **este** repositorio (sus carpetas, sus dominios,
+su despliegue). Lo que sirve es el método, y aquí se arma una skill de cero a
 partir de **tu** estructura de carpetas: empieza con tres pasos de la receta y
 después se suma el resto con el mismo patrón. Cada paso se vuelve una función
 pequeña que primero mira si ya está hecho, para poder repetir la skill sin

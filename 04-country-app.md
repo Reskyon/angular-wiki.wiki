@@ -1,74 +1,128 @@
 # Parte 4: Country App
 
-Segunda aplicación completa: un buscador de países. Es una aplicación Angular
-22 creada con `ng new`, con Tailwind CSS para las clases de utilidad y daisyUI
-para los componentes ya diseñados (botones, tarjetas, barras de navegación).
-Si la Parte 3 enseñó a pedir y mostrar datos, esta parte se concentra en cómo
-**organizar una aplicación que crece**: rutas por funcionalidad, un layout
-compartido, qué componentes son comunes y cuáles propios de cada pantalla, y
-piezas reutilizables que se comunican entre sí.
+Un buscador de países: escribes una capital o un nombre, o eliges una región,
+y una tabla muestra los países que coinciden, con su bandera, su población y
+sus idiomas; cada fila lleva a una tarjeta con el detalle del país. Es una
+aplicación Angular 22 creada con `ng new`, con Tailwind CSS para las clases de
+utilidad y daisyUI para los componentes ya diseñados (botones, tarjetas, barras
+de navegación). Los datos salen de la API de
+[REST Countries](https://restcountries.com/) (versión 5, que pide una clave).
+
+Esta página es la cuarta parte de la guía de estudio de `angular-ufh`, un
+repositorio de estudio de un curso de Angular: cada carpeta numerada
+(`01-typescript-intro`, `02-bases`, … `08-maps-app`) es un proyecto
+independiente que se construye a lo largo de la parte correspondiente, y cada
+parte tiene su página en esta wiki. Lo que se enseña aquí sirve para cualquier
+proyecto de Angular, no sólo para el del repositorio. Si la
+[Parte 3: GIFs App](03-gifs-app) enseñó a pedir y mostrar los datos de una
+API, esta parte se concentra en cómo **organizar una aplicación que crece**:
+rutas por funcionalidad, un layout compartido, qué componentes son comunes y
+cuáles propios de cada pantalla, piezas reutilizables que se comunican entre
+sí, y dos formas nuevas de pedir datos con señales, `resource` y `rxResource`.
 
 **Proyecto:** `04-country-app/`. **Sitio publicado:**
 [angular-country.reskyon.com](https://angular-country.reskyon.com/). Ábrelo
 mientras lees: cada módulo describe algo que se puede ver ahí.
 
-Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
-cubre el armazón de la aplicación, los componentes de búsqueda y lista, la
-clave de la API detrás de un proxy, el servicio que pide los datos, `resource` y
-una búsqueda genérica con `rxResource`, la pantalla de detalle, la búsqueda
-mientras se escribe, un caché en el servicio, los botones de región y la búsqueda guardada en la URL.
+**Qué necesitas para seguirla en tu propio proyecto:**
+
+- Node 24 y un proyecto de Angular 22 creado con `ng new`. Cómo crearlo,
+  pregunta por pregunta, está en el
+  [Módulo A2 de la Parte 2 (Angular)](02-bases#módulo-a2-crear-un-proyecto-con-ng-new).
+- Una clave de la API de REST Countries, que se obtiene en su sitio. En el
+  repositorio va en un archivo `.env` que no se sube a git, y nunca llega al
+  navegador: cómo se consigue eso se explica en el
+  [Módulo C10](#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy).
+- Para correr el proyecto del repositorio en local: dentro de la carpeta,
+  `npm install`, copiar `.env.template` a `.env` y poner la clave, y
+  `npm start` (`http://localhost:4200/`). Sin la clave, el servidor de
+  desarrollo se detiene y dice qué falta.
+
+Esta página va creciendo: cada módulo nuevo se agrega al final. Hoy cubre el
+armazón de la aplicación, los componentes de búsqueda y lista, la clave de la
+API detrás de un proxy, el servicio que pide los datos, `resource` y una
+búsqueda genérica con `rxResource`, la pantalla de detalle, la búsqueda
+mientras se escribe, un caché en el servicio, los botones de región y la
+búsqueda guardada en la URL.
 
 **Qué vas a aprender:**
 
-- **Estilos con componentes ya diseñados.** Instalar Tailwind CSS y daisyUI
-  ([Módulo C1](#módulo-c1-instalar-tailwind-css-y-daisyui)) y elegir y cambiar
-  el tema mientras la aplicación corre
-  ([Módulo C2](#módulo-c2-elegir-y-cambiar-el-tema-de-daisyui)).
-- **Rutas que escalan.** Un archivo de rutas por funcionalidad con
-  `loadChildren` ([Módulo C3](#módulo-c3-rutas-por-funcionalidad-con-loadchildren))
-  y un layout con menú compartido y rutas hijas
-  ([Módulo C4](#módulo-c4-un-layout-con-rutas-hijas)).
-- **Componentes bien ubicados.** Qué va en `shared/` y qué en cada
-  funcionalidad ([Módulo C5](#módulo-c5-componentes-compartidos-y-de-funcionalidad)),
-  iconos SVG enlazados con datos
-  ([Módulo C6](#módulo-c6-iconos-svg-con-data-binding)), un menú dirigido por
-  datos ([Módulo C7](#módulo-c7-un-menú-dirigido-por-datos)) y enlaces
-  internos y externos en ese menú
-  ([Módulo C8](#módulo-c8-enlaces-internos-y-externos-en-un-menú)).
-- **Piezas que se hablan.** Una búsqueda y una lista reutilizables que se
-  comunican con `input()` y `output()`
-  ([Módulo C9](#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan)).
-- **Datos reales de una API.** Esconder la clave de REST Countries con un proxy
-  ([Módulo C10](#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)) y un
-  servicio tipado con mapper, carga y error
-  ([Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error)), y la
-  misma pantalla con la API `resource`
-  ([Módulo C12](#módulo-c12-pedir-los-datos-con-resource)).
-- **Una búsqueda que sirve para varias pantallas.** Una función reutilizable
-  con `rxResource`, y por qué Angular admite varios estilos asíncronos
-  ([Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource)).
-- **Una pantalla de detalle.** Recibir el código del país desde la URL con
-  `input()`, pedirlo con `rxResource` y mostrarlo con daisyUI
-  ([Módulo C14](#módulo-c14-una-pantalla-de-detalle-con-parámetros-de-ruta)).
-- **Menos peticiones.** Buscar mientras se escribe, con un `effect` que espera
-  a que dejes de teclear
-  ([Módulo C15](#módulo-c15-buscar-mientras-se-escribe-con-effect-y-un-retardo)),
-  y un caché con `Map` en el servicio para no repetir consultas
-  ([Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map)).
-- **Opciones como botones.** Una lista cerrada de regiones con un tipo de unión
-  y `@for`, reutilizando la búsqueda genérica
-  ([Módulo C17](#módulo-c17-botones-de-región-con-for-y-un-tipo-de-unión)).
-- **Búsquedas que se pueden compartir.** Guardar la búsqueda en la URL con
-  `ActivatedRoute` y `Router`, para recargar o mandar el enlace
-  ([Módulo C18](#módulo-c18-guardar-la-búsqueda-en-la-url-con-activatedroute-y-router)).
+- [Módulo C1](#módulo-c1-instalar-tailwind-css-y-daisyui): **Instalar Tailwind
+  CSS y daisyUI.** Qué agrega daisyUI sobre Tailwind, los cuatro paquetes y
+  los tres archivos de configuración, y por qué sólo las clases que se usan
+  llegan al CSS.
+- [Módulo C2](#módulo-c2-elegir-y-cambiar-el-tema-de-daisyui): **Elegir y
+  cambiar el tema de daisyUI.** Qué temas se generan, cuál está activo con
+  `data-theme` y cómo cambiarlo mientras la aplicación corre, con un servicio
+  o sin código.
+- [Módulo C3](#módulo-c3-rutas-por-funcionalidad-con-loadchildren): **Rutas
+  por funcionalidad con `loadChildren`.** Un archivo de rutas por
+  funcionalidad, carga perezosa y cuándo usar `export default`.
+- [Módulo C4](#módulo-c4-un-layout-con-rutas-hijas): **Un layout con rutas
+  hijas.** Un componente con el menú compartido y su propio `<router-outlet />`,
+  y dos comodines con dos alcances.
+- [Módulo C5](#módulo-c5-componentes-compartidos-y-de-funcionalidad):
+  **Componentes compartidos y de funcionalidad.** Qué va en `shared/` y qué en
+  cada funcionalidad, el prefijo del selector y un pie de página que se queda
+  abajo.
+- [Módulo C6](#módulo-c6-iconos-svg-con-data-binding): **Iconos SVG con data
+  binding.** `[attr.nombre]` para los atributos de un SVG, el `viewBox` frente
+  al tamaño, y `currentColor` para heredar el color del tema.
+- [Módulo C7](#módulo-c7-un-menú-dirigido-por-datos): **Un menú dirigido por
+  datos.** Una interfaz, un arreglo de constantes, una función auxiliar y un
+  `@for`, en lugar de HTML repetido.
+- [Módulo C8](#módulo-c8-enlaces-internos-y-externos-en-un-menú): **Enlaces
+  internos y externos en un menú.** Por qué `routerLink` no sirve para un
+  sitio externo, dos ramas con `@if`, una plantilla compartida con
+  `NgTemplateOutlet` y la opción activa con `routerLinkActive`.
+- [Módulo C9](#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan):
+  **Búsqueda y lista, componentes reutilizables que se hablan.** Una búsqueda
+  y una lista que se comunican con `input()` y `output()`, cómo nombrarlos y
+  un alias para las utilidades.
+- [Módulo C10](#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy):
+  **La clave de REST Countries detrás de un proxy.** Esconder la clave con el
+  proxy del servidor de desarrollo y, en producción, con Nginx; por qué un
+  interceptor no sirve para eso.
+- [Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error): **Un
+  servicio tipado con mapper, carga y error.** Dos interfaces (la de la API y
+  la propia), un mapper, los errores traducidos en el servicio y el pipe
+  `number`.
+- [Módulo C12](#módulo-c12-pedir-los-datos-con-resource): **Pedir los datos
+  con `resource`.** La misma pantalla sin las tres señales ni el `subscribe`:
+  `params`, `loader`, `value()`, `error()` e `isLoading()`.
+- [Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource): **Una
+  búsqueda genérica con `rxResource`.** Una función que sirve para varias
+  pantallas, `stream` en vez de `loader`, y por qué Angular admite varios
+  estilos asíncronos.
+- [Módulo C14](#módulo-c14-una-pantalla-de-detalle-con-parámetros-de-ruta):
+  **Una pantalla de detalle con parámetros de ruta.** Recibir el código del
+  país desde la URL con `input()`, pedirlo con `rxResource`, mostrarlo con
+  daisyUI y volver con `Location`.
+- [Módulo C15](#módulo-c15-buscar-mientras-se-escribe-con-effect-y-un-retardo):
+  **Buscar mientras se escribe, con `effect` y un retardo.** Una señal con el
+  texto y un `effect` que espera a que dejes de teclear y se cancela con
+  `onCleanup`.
+- [Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map): **Un caché en el
+  servicio con `Map`.** Guardar cada respuesta junto a su consulta para no
+  repetir peticiones, y por qué los errores no se guardan.
+- [Módulo C17](#módulo-c17-botones-de-región-con-for-y-un-tipo-de-unión):
+  **Botones de región con `@for` y un tipo de unión.** Una lista cerrada de
+  regiones como botones, reutilizando la búsqueda genérica sin tocarla.
+- [Módulo C18](#módulo-c18-guardar-la-búsqueda-en-la-url-con-activatedroute-y-router):
+  **Guardar la búsqueda en la URL con `ActivatedRoute` y `Router`.** Leer
+  `?query=` al entrar y escribirlo al buscar, para recargar o compartir el
+  enlace.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
 entrevista con su respuesta.
 
 Esta página es una parte de la [guía de estudio](study-guide); allí están el
-mapa general y la ruta recomendada. Conviene haber visto antes la
-[Parte 3: GIFs App](03-gifs-app).
+mapa general (qué enseña cada parte) y la ruta recomendada. Conviene haber
+visto antes la [Parte 3: GIFs App](03-gifs-app), donde se instala Tailwind,
+se crea el primer servicio con `HttpClient` y se esconde la primera clave de
+API detrás de un proxy. La parte siguiente es la
+[Parte 5: Pipes App](05-pipes-app).
 
 ---
 
@@ -146,8 +200,9 @@ La guía oficial paso a paso está en
 
 Tailwind va en su propio archivo `.css` y no dentro de `styles.scss`, por la
 misma razón que se explica en el
-[Módulo G1](03-gifs-app#módulo-g1-instalar-tailwind-css-en-un-proyecto-con-scss):
-Sass interpreta el `@import` por su cuenta y lo avisa como obsoleto.
+[Módulo G1 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g1-instalar-tailwind-css-en-un-proyecto-con-scss),
+donde se instala Tailwind por primera vez: Sass interpreta el `@import` por su
+cuenta y lo avisa como obsoleto.
 
 ### Comprobar que funciona
 
@@ -171,7 +226,7 @@ aparecen en tus archivos**. Por eso un proyecto recién creado, sin ningún
 
 daisyUI trae temas de color listos, y se cambian con el atributo `data-theme`
 de un elemento (normalmente `<html>`). Cómo elegirlos, cuáles incluir y cómo
-cambiarlos mientras la app corre se explica en el
+cambiarlos mientras la app corre se explica más adelante, en el
 [Módulo C2](04-country-app#módulo-c2-elegir-y-cambiar-el-tema-de-daisyui).
 
 ### El aviso del editor en `@plugin`
@@ -337,8 +392,10 @@ en la [página de temas de daisyUI](https://daisyui.com/docs/themes/).
 Cambiar de tema es **cambiar el valor de `data-theme`**. En Angular conviene
 un servicio pequeño que guarde la elección en una señal y la escriba en
 `<html>`. Este servicio **no está en el proyecto**: es la pieza que agregarías
-para un selector de tema. Usa una señal y un `effect`, que ya viste en la
-[Parte 3](03-gifs-app).
+para un selector de tema. Usa una señal (*signal*, un valor que avisa cuando
+cambia) y un `effect` (una función que se vuelve a ejecutar cuando cambia una
+señal que leyó), que ya viste en la [Parte 3: GIFs App](03-gifs-app), donde
+las señales guardan los GIFs y el historial de búsquedas.
 
 ```ts
 import { DOCUMENT } from '@angular/common'
@@ -561,7 +618,8 @@ export default countryRoutes
   `import('./country/country.routes')` en el padre sin indicar el nombre de
   nada.
 
-> En el [Módulo C4](04-country-app#módulo-c4-un-layout-con-rutas-hijas) esta
+> Más adelante, en el
+> [Módulo C4](04-country-app#módulo-c4-un-layout-con-rutas-hijas), esta
 > ruta `''` deja de mostrar una sola pantalla: pasa a ser un *layout* con
 > rutas hijas y su propio comodín. Desde entonces, `/country/otra` ya no cae
 > en el inicio sino en `by-capital`.
@@ -960,8 +1018,10 @@ convención del proyecto, no una obligación del framework.
 ### Cómo se usa un componente
 
 Un componente *standalone* (el que no necesita módulo, como todos los de este
-curso) se usa en dos pasos que ya viste en la [Parte 2](02-bases): lo importas
-en `imports` y escribes su etiqueta. Aquí lo nuevo es **dónde** va cada pieza.
+curso) se usa en dos pasos que ya viste en el
+[Módulo A4 de la Parte 2 (Angular)](02-bases#módulo-a4-temas-puntuales), donde
+una página se divide en componentes: lo importas en `imports` y escribes su
+etiqueta. Aquí lo nuevo es **dónde** va cada pieza.
 
 ```ts
 // app.ts
@@ -977,7 +1037,7 @@ export class App {}
 <!-- app.html -->
 <main class="m-auto flex grow flex-col min-h-screen">
   <router-outlet />
-  <!-- mt-auto: allow the footer to stick to the bottom of the page -->
+  <!-- mt-auto: Allow the footer to stick to the bottom of the page -->
   <div class="mt-auto">
     <app-footer />
   </div>
@@ -1032,7 +1092,8 @@ export class FooterComponent {
 <p>Copyright © {{ currentYear }} Reskyon - All rights reserved</p>
 ```
 
-El año sale de una propiedad de la clase y se muestra con **doble llave**. Es
+El año sale de una propiedad de la clase y se muestra con **doble llave**
+(*Reskyon* es el nombre del autor en GitHub; en tu proyecto va el tuyo). Es
 un error típico al copiar ejemplos pensados para React escribir
 `{new Date().getFullYear()}` con llave simple: en Angular, la llave simple se
 interpreta como el inicio de una expresión especial y la plantilla no compila.
@@ -1280,7 +1341,8 @@ enlace.
 6. Si se repite mucho, un componente `icon` con `input()` para el nombre y el
    tamaño.
 
-> En el [Módulo C7](04-country-app#módulo-c7-un-menú-dirigido-por-datos) los
+> Más adelante, en el
+> [Módulo C7](04-country-app#módulo-c7-un-menú-dirigido-por-datos), los
 > trazos de los iconos pasan a un arreglo de datos y la plantilla genera cada
 > opción con un `@for`, en lugar de repetir el `<svg>` por cada icono.
 
@@ -1418,7 +1480,8 @@ export interface TopMenuOption {
 - **`Target`** es una **unión de literales**: sólo admite exactamente esos dos
   textos. Si se escribe `'_blank '` (con un espacio) o `'_other'`, TypeScript lo
   rechaza al instante. Las uniones se explican en el
-  [Módulo 1 de TypeScript](01-typescript-intro#módulo-1-tipos-básicos-literales-y-uniones).
+  [Módulo 1 de la Parte 1 (TypeScript)](01-typescript-intro#módulo-1-tipos-básicos-literales-y-uniones),
+  junto a los tipos básicos y los literales.
 
 ### Paso 2: los datos, como constantes
 
@@ -1461,7 +1524,8 @@ en el mismo archivo: cada opción apunta a uno (`iconPaths.BY_CAPITAL`) en vez
 de llevar el trazo pegado en el objeto.
 
 El import `@utils/strings.utils` es un **alias** (*path alias*): un nombre corto
-para la carpeta `shared/utils/`, declarado en `tsconfig.json`. Se explica en el
+para la carpeta `shared/utils/`, declarado en `tsconfig.json`. Se explica más
+adelante, en el
 [Módulo C9](04-country-app#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan).
 
 Tres detalles de diseño:
@@ -1559,10 +1623,10 @@ El menú muestra cuatro opciones (*By Capital*, *By Country*, *By Region* y
 Los datos ya traen `route` y `target`; lo que falta es que la etiqueta `<a>` los
 use, y ahí hay una trampa: una de las opciones (la *Wiki*) es un sitio externo y
 `routerLink` no sirve para eso. Cómo resolverlo, con la plantilla compartida y
-las dos ramas, está en el
+las dos ramas, está más adelante, en el
 [Módulo C8](04-country-app#módulo-c8-enlaces-internos-y-externos-en-un-menú).
 
-Las pantallas `by-country` y `by-region` se crean en el
+Las pantallas `by-country` y `by-region` se crean más adelante, en el
 [Módulo C9](04-country-app#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan).
 
 ### Instructivo: convertir una lista repetida en datos
@@ -1604,7 +1668,7 @@ Para evitar un HTML repetido, se separan los datos de la estructura: una
 contiene, una **función** en `utils/` deriva lo que se puede derivar, el
 componente asigna el arreglo a una propiedad y la plantilla lo recorre con un
 `@for`. Agregar una opción pasa a ser agregar un objeto. Cómo enlazar cada
-opción, interna o externa, se ve en el Módulo C8.
+opción, interna o externa, se ve a continuación, en el Módulo C8.
 
 ### Preguntas de entrevista
 
@@ -2055,8 +2119,8 @@ src/app/country/
 
 ### Paso 1: las rutas de las nuevas pantallas
 
-Las dos pantallas que faltaban entran como rutas hijas del layout
-(Módulo C4):
+Las dos pantallas que faltaban entran como rutas hijas del layout del
+[Módulo C4](#módulo-c4-un-layout-con-rutas-hijas):
 
 ```ts
 // country.routes.ts
@@ -2078,6 +2142,10 @@ propia pantalla:
 | `/country/by-region` | By Region | No tiene (la recibe en el Módulo C13) | Sí |
 
 ### Paso 2: el componente de búsqueda, con entrada y salida
+
+**Versión de este módulo.** La final, que además busca mientras se escribe,
+está más adelante, en el
+[Módulo C15](#módulo-c15-buscar-mientras-se-escribe-con-effect-y-un-retardo).
 
 ```ts
 // components/search/search.component.ts
@@ -2139,8 +2207,9 @@ Como `placeholder` es una **propiedad** de la caja de texto, la enlazas con
 [Módulo C6](04-country-app#módulo-c6-iconos-svg-con-data-binding), donde hacía
 falta `[attr.…]`.
 
-Para más sobre `input()` y `output()`, ver el
-[Módulo A4](02-bases#módulo-a4-temas-puntuales).
+`input()` y `output()` se presentan en el
+[Módulo A4 de la Parte 2 (Angular)](02-bases#módulo-a4-temas-puntuales), en
+la sección que divide una página en componentes.
 
 #### Cómo nombrar la salida y el método
 
@@ -2160,8 +2229,8 @@ Cómo queda en este módulo:
 - **El método del hijo se llama `handleSearch`**, con el prefijo `handle` que
   se usa en el proyecto para los métodos que atienden eventos.
 - **En las pantallas, en este módulo el método se llama `onSearch`.** Es el
-  estado de C9: desde el
-  [Módulo C12](#módulo-c12-pedir-los-datos-con-resource) pasa a llamarse
+  estado de C9: más adelante, desde el
+  [Módulo C12](#módulo-c12-pedir-los-datos-con-resource), pasa a llamarse
   `handleSearch` en las tres pantallas, con la misma convención que el hijo.
 
 La guía de estilo prefiere un nombre que diga la acción (por ejemplo,
@@ -2171,6 +2240,10 @@ entre otros métodos. Lo importante es elegir **una convención y mantenerla** e
 todo el proyecto.
 
 ### Paso 3: la pantalla compone las piezas
+
+**Versión de este módulo.** Hoy la pantalla no tiene `onSearch`: delega en la
+búsqueda genérica del
+[Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource), más adelante.
 
 ```ts
 // pages/by-country/by-country.component.ts
@@ -2246,9 +2319,11 @@ duda.
 </table>
 ```
 
-Todavía es un esqueleto: una fila de ejemplo con los nombres de las columnas. El
-siguiente paso natural es que reciba la lista de países con un `input()` y la
-recorra con un `@for`, igual que el menú del Módulo C7.
+Todavía es un esqueleto (versión de este módulo): una fila de ejemplo con los
+nombres de las columnas. El siguiente paso natural es que reciba la lista de
+países con un `input()` y la recorra con un `@for`, igual que el menú del
+Módulo C7. Eso llega más adelante, en el
+[Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error).
 
 ### Un alias para las utilidades: `@utils`
 
@@ -2273,7 +2348,8 @@ import { hyphenatedToTitleCase } from '@utils/strings.utils'
 ```
 
 Los alias se explican con calma en el
-[Módulo G5](03-gifs-app#módulo-g5-environments-y-path-alias).
+[Módulo G5 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g5-environments-y-path-alias),
+junto a los archivos `environment`.
 
 ### Instructivo: una pantalla de búsqueda con piezas reutilizables
 
@@ -2384,11 +2460,13 @@ por lo que hacen.
 ## Módulo C10: La clave de REST Countries detrás de un proxy
 
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
-para repetir el patrón en otro proyecto. La teoría general de las claves está
-en el [Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy);
-el caso de la Parte 3 está en el
-[Módulo G15](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy). Aquí
-se aplica lo mismo a otra API.
+para repetir el patrón en otro proyecto. La teoría general de las claves (por
+qué un secreto no puede ir en el código que llega al navegador, `.env`,
+variables de entorno y proxy) está en el
+[Módulo P5 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy);
+el mismo proxy, aplicado por primera vez a la clave de Giphy, está en el
+[Módulo G15 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy).
+Aquí se aplica lo mismo a otra API.
 
 ### El problema que resuelve
 
@@ -2398,8 +2476,8 @@ pestaña Red del navegador. Y la API tampoco deja que el navegador la llame
 directo: bloquea las peticiones de orígenes que no están autorizados (CORS).
 
 La solución es la misma de la Parte 3: la aplicación llama a una URL propia
-(`/api/countries`) y un **proxy** en el servidor agrega la clave y reenvía la
-petición. La clave nunca llega al navegador.
+(`/api/countries`) y un **proxy** (un intermediario en el servidor) agrega la
+clave y reenvía la petición. La clave nunca llega al navegador.
 
 ```text
 navegador  ──►  /api/countries/...  ──►  proxy (ng serve)  ──►  api.restcountries.com
@@ -2482,12 +2560,18 @@ cabecera de trazabilidad, registrar errores). Para la clave hace falta el proxy.
 4. Poner una URL relativa en el entorno.
 5. **Reiniciar** `ng serve`.
 6. Probar con una clave inventada: debe dar 401.
-7. Para producción, repetir lo mismo en el servidor. En Nginx es un bloque
+7. Para producción, repetir lo mismo en el servidor web que sirve la app. En
+   el repositorio ese servidor es Nginx, dentro de un contenedor de Docker
+   (`nginx.conf.template` y `Dockerfile`): un bloque
    `location ^~ /api/countries` con `rewrite`, `proxy_pass` y
    `proxy_set_header Authorization "Bearer ${REST_COUNTRIES_API_KEY}"`. La
-   imagen de Nginx rellena esa variable al arrancar, así que en Coolify va como
-   variable de ejecución, **sin** *Available at Buildtime*. Es la misma receta
-   de la Parte 3 ([Módulo G15](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
+   imagen de Nginx rellena esa variable al arrancar con la variable de entorno
+   del contenedor. El autor publica con Coolify (un panel que compila y
+   publica cada app en su dominio a partir del repositorio); ahí la variable
+   se crea como variable de ejecución, **sin** *Available at Buildtime*. Con
+   cualquier otro hosting la idea es la misma: la clave es una variable de
+   entorno del contenedor, nunca parte del código. Es la misma receta de la
+   Parte 3 ([Módulo G15](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
 
 ### Errores comunes
 
@@ -2585,7 +2669,7 @@ export interface Country {
 
 La tabla de este módulo usa `code`, `flag`, `name` (con `nameSpanish` al lado),
 `capital`, `population`, `language` y `link`. Los otros tres (`description`,
-`government`, `region`) los muestra la pantalla de detalle del
+`government`, `region`) los muestra la pantalla de detalle, más adelante, en el
 [Módulo C14](#módulo-c14-una-pantalla-de-detalle-con-parámetros-de-ruta).
 `nameSpanish` es opcional (`?`) porque sale de las traducciones, que se tipan
 en el Paso 5b.
@@ -2620,6 +2704,10 @@ static mapToCountry(items: RESTCountry[]): Country[] {
 ```
 
 ### Paso 3: el servicio devuelve `Country[]`
+
+**Versión de este módulo.** La final, que además guarda cada respuesta en un
+caché, está más adelante, en el
+[Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map).
 
 ```ts
 searchByCapital(query: string) {
@@ -2669,8 +2757,8 @@ Esa traducción se hace **una sola vez, en el servicio**, con `catchError`, y se
 devuelve un `Error` con `throwError(() => new Error(message))`. Así el componente
 recibe el texto en `error.message` y no necesita saber nada de HTTP. (Si se
 lanzara un `string` suelto, la API `resource` del
-[Módulo C12](#módulo-c12-pedir-los-datos-con-resource) lo envolvería en otro
-`Error`.) Con `subscribe` queda así:
+[Módulo C12](#módulo-c12-pedir-los-datos-con-resource), más adelante, lo
+envolvería en otro `Error`.) Con `subscribe` queda así:
 
 ```ts
 this.countryService.searchByCapital(query).subscribe({
@@ -2698,7 +2786,7 @@ export interface Translation {
   official: string
 }
 
-// K: claves que siempre vienen; el resto de idiomas es opcional.
+// K: keys that always come; the rest are optional.
 export type KeyedRecord<K extends string, V> = Record<K, V> & Partial<Record<string, V>>
 
 type LanguageCode = 'spa' | 'eng' | 'fra' | 'jpn'
@@ -2856,7 +2944,11 @@ countryResource = resource({
 ```
 
 (En el archivo real el `loader` abre un bloque y escribe antes una traza en la
-consola, `Searching for countries with capital: ...`; aquí se omite.)
+consola, `Searching for countries with capital: ...`; aquí se omite. Y `query`
+ya no arranca vacía: hoy toma su valor inicial de la URL, que se agrega más
+adelante, en el
+[Módulo C18](#módulo-c18-guardar-la-búsqueda-en-la-url-con-activatedroute-y-router).
+Esta es la versión de este módulo.)
 
 - **`params`** es una función reactiva: cada vez que cambia lo que devuelve, el
   `loader` se ejecuta de nuevo.
@@ -2926,7 +3018,9 @@ handleSearch(value: string) {
 
 En la plantilla, `emptyQueryError()` va primero con `??`, antes del error del
 recurso. Funciona aunque se busque vacío dos veces seguidas, porque el mensaje
-no depende de que `query` cambie.
+no depende de que `query` cambie. (Versión de este módulo: en el repositorio
+`handleSearch` también escribe la búsqueda en la URL, lo que se agrega más
+adelante, en el Módulo C18.)
 
 ### Paso 5: repetir la misma búsqueda
 
@@ -3009,9 +3103,9 @@ En el manejador de la pantalla, no en el recurso. Con la consulta vacía el
 recurso está inactivo y no ejecuta nada, así que no puede fallar. Es una
 validación del formulario y se guarda en su propia señal.
 
-Esta pantalla repite su `resource` en cada búsqueda. El
-[Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource) lo saca a una
-función reutilizable y cambia `resource` por `rxResource`.
+Cada pantalla de búsqueda tendría que repetir este `resource`. El
+[Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource), a continuación,
+lo saca a una función reutilizable y cambia `resource` por `rxResource`.
 
 <!-- /study-guide:section:country-c12-resource -->
 
@@ -3040,6 +3134,10 @@ by-region   ─┘
 ```
 
 ### Paso 1: la función `createCountrySearch`
+
+**Versión de este módulo.** La final, que además lee y escribe la búsqueda en
+la URL con `ActivatedRoute` y `Router`, está al final de esta página, en el
+[Módulo C18](#módulo-c18-guardar-la-búsqueda-en-la-url-con-activatedroute-y-router).
 
 ```ts
 export function createCountrySearch(searchBy: string) {
@@ -3086,9 +3184,9 @@ export function createCountrySearch(searchBy: string) {
   está cargando (`isLoading`) y el manejador de la búsqueda.
 - `delay(300)` es a propósito y es opcional: la API responde tan rápido que el
   indicador de carga ni se vería. Retrasa la respuesta 300 ms para que se note.
-  En una app real se quita. Tiene un efecto secundario que cuenta el
-  [Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map): también retrasa la
-  lista que sale del caché.
+  En una app real se quita. Tiene un efecto secundario que cuenta, más
+  adelante, el [Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map):
+  también retrasa la lista que sale del caché.
 
 ### Paso 2: usarla en el componente
 
@@ -3109,15 +3207,16 @@ export class ByCountryComponent {
 />
 ```
 
-El componente queda sin lógica: solo dice por qué propiedad busca. La
-plantilla ya no tiene el ternario con `hasValue()`, porque eso vive en un
-`computed()` dentro de la función. Una plantilla con operaciones se lee peor y,
+El componente queda sin lógica: solo dice por qué propiedad busca. (En el
+repositorio, `<country-search>` lleva además `[debounceTime]="400"`, que se
+explica más adelante, en el Módulo C15.) La plantilla ya no tiene el ternario
+con `hasValue()`, porque eso vive en un `computed()` dentro de la función. Una plantilla con operaciones se lee peor y,
 si se repite en varias pantallas, es fácil que una quede distinta.
 
 A partir de este módulo, `by-region` recibe la misma `country-search` (en el
 [Módulo C9](#módulo-c9-búsqueda-y-lista-componentes-reutilizables-que-se-hablan)
 todavía no la tenía) y llama a `createCountrySearch(PROPERTY_REGION)`. Sus
-botones de región llegan en el
+botones de región llegan más adelante, en el
 [Módulo C17](#módulo-c17-botones-de-región-con-for-y-un-tipo-de-unión).
 
 ### Paso 3: `rxResource` en vez de `resource`
@@ -3196,7 +3295,8 @@ Por eso el servicio **no guarda estado**: devuelve un `Observable`. El estado
 (consulta, carga, error, resultados) lo tiene cada pantalla, dentro de su
 propia llamada a `createCountrySearch`. Un caché es otra cosa: un `Map`
 privado que ninguna pantalla lee y que sólo evita repetir peticiones. Ese sí va
-en el servicio ([Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map)).
+en el servicio (más adelante, en el
+[Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map)).
 
 ### ¿Genérico o una función por pantalla?
 
@@ -3240,7 +3340,7 @@ equivocada.
   petición anterior.
 - La lectura segura de `value()` vive en un `computed()`, no en la plantilla.
 - El servicio no guarda estado reactivo; cada pantalla tiene el suyo. Un caché
-  interno es distinto (Módulo C16).
+  interno es distinto (Módulo C16, más adelante).
 - `resource`, `rxResource` y `httpResource` muestran que Angular admite varios
   estilos asíncronos y los lleva a las mismas señales.
 
@@ -3452,8 +3552,9 @@ el usuario debe ver como un problema se trata como error**.
 - **`hasValue()` antes de `value()`**, por la misma razón de C12: leer `value()`
   con el recurso en error lanza una excepción.
 - **`@let country = ...`** guarda el valor en un nombre corto para no repetir
-  `countryResource.value()` en cada línea
-  (se explica en la [Parte 2](02-bases)).
+  `countryResource.value()` en cada línea. `@let` se explica en el
+  [Módulo A4 de la Parte 2 (Angular)](02-bases#el-nuevo-control-flow-for-if-y-let),
+  junto a `@for` y `@if`.
 - `<dl>`, `<dt>` y `<dd>` son la forma semántica de mostrar pares
   «nombre: valor», y los lectores de pantalla la entienden mejor que `<div>`.
 
@@ -3529,9 +3630,11 @@ export class SelectedCountryComponent {
 ```
 
 `Location` es un servicio de Angular que envuelve el historial del navegador, y
-`back()` retrocede una entrada. Funciona bien junto al Módulo C18: la búsqueda
-vive en la URL (`?query=europe`) y se guarda con `replaceUrl`, así que la lista
-sólo ocupa **una** entrada del historial. Un clic en el botón vuelve a
+`back()` retrocede una entrada. Funciona bien junto al
+[Módulo C18](#módulo-c18-guardar-la-búsqueda-en-la-url-con-activatedroute-y-router),
+al final de esta página: la búsqueda vive en la URL (`?query=europe`) y se
+guarda con `replaceUrl`, así que la lista sólo ocupa **una** entrada del
+historial. Un clic en el botón vuelve a
 `/country/by-region?query=europe`, y la pantalla lee ese parámetro al crearse:
 la lista aparece como la dejaste.
 
@@ -3539,8 +3642,9 @@ Dos límites del botón actual:
 
 - **Entrada directa.** Si alguien abre `/country/by/ES` desde un enlace
   compartido, no hay pantalla anterior dentro de tu sitio. `back()` lo sacaría
-  de la aplicación o no haría nada. La solución es un respaldo: Angular guarda
-  un `navigationId` en `history.state` y el primero vale 1.
+  de la aplicación o no haría nada. La solución es un respaldo (este código
+  **no está en el proyecto**; es lo que agregarías): Angular guarda un
+  `navigationId` en `history.state` y el primero vale 1.
 
   ```ts
   goBack() {
@@ -3600,7 +3704,7 @@ sí tiene sentido: ahí no hay nada a lo que volver.
 - El error se muestra con un componente `not-found` genérico, que recibe los
   textos y el enlace por `input()`.
 - Para volver, `Location.back()` imita el botón Atrás; con la búsqueda en la URL
-  (Módulo C18) devuelve la lista como estaba.
+  (Módulo C18, al final de esta página) devuelve la lista como estaba.
 
 ### Preguntas de entrevista
 
@@ -3772,8 +3876,8 @@ cuando se cumple. ¿Dos peticiones? No. El padre guarda el texto en la señal
 ([Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource)), y una señal
 que recibe **el mismo valor** no avisa a nadie: `rxResource` no ve cambio y no
 pide nada. Y desde el
-[Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map), aunque pidiera, el
-servicio ya la tendría guardada.
+[Módulo C16](#módulo-c16-un-caché-en-el-servicio-con-map), a continuación,
+aunque pidiera, el servicio ya la tendría guardada.
 
 Otro detalle: borrar todo el texto **no busca nada** (el efecto sale al ver el
 texto vacío), así que la lista anterior se queda en pantalla. Es una decisión;
@@ -3891,8 +3995,9 @@ Un `Map` es un diccionario: a cada **clave** le corresponde un **valor**. Aquí
 la clave es el texto buscado y el valor, la lista de países que devolvió la
 API. Hay uno para la búsqueda por capital y otro para `searchByRequest` (nombre,
 región y código). La comparación con `Set` y con un objeto normal está en la
-Parte 1
-([Tipos de datos](01-typescript-intro#tipos-de-datos-de-los-primitivos-a-tuplas-y-enums)).
+sección
+[Tipos de datos de la Parte 1 (TypeScript)](01-typescript-intro#tipos-de-datos-de-los-primitivos-a-tuplas-y-enums),
+que recorre los tipos desde los primitivos hasta las tuplas y los `enum`.
 
 ### Paso 2: mirar antes de pedir, guardar después de recibir
 
@@ -4074,7 +4179,8 @@ lista cerrada, un botón por opción es mejor que un campo de texto: no hay
 erratas y se ve de un vistazo qué se puede buscar.
 
 Lo bueno es que casi no hay que escribir código nuevo: la búsqueda genérica del
-Módulo C13 ya sabe buscar por región. Sólo falta **una lista de regiones** y
+[Módulo C13](#módulo-c13-una-búsqueda-genérica-con-rxresource) ya sabe buscar
+por región. Sólo falta **una lista de regiones** y
 **un botón por cada una**.
 
 ### Paso 1: un tipo con las regiones válidas
@@ -4086,7 +4192,10 @@ export type Region = 'Africa' | 'Americas' | 'Asia' | 'Europe' | 'Oceania' | 'An
 
 Es un **tipo de unión** (*union type*): una variable de tipo `Region` sólo puede
 valer una de esas seis palabras. Si escribes `'Europa'`, TypeScript avisa antes
-de que ejecutes nada. Es la misma idea de los tipos literales de la Parte 1.
+de que ejecutes nada. Es la misma idea de los tipos literales del
+[Módulo 1 de la Parte 1 (TypeScript)](01-typescript-intro#módulo-1-tipos-básicos-literales-y-uniones),
+y la que ya usó `Target` en el
+[Módulo C7](#módulo-c7-un-menú-dirigido-por-datos).
 
 ### Paso 2: la lista, en las constantes
 

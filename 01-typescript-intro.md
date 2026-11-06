@@ -1,55 +1,116 @@
 # Parte 1: TypeScript sin framework
 
 Antes de tocar Angular hay que hablar su idioma. Angular está escrito en
-TypeScript, y todo lo que vas a escribir en él (componentes, servicios, rutas)
-es TypeScript. Esta parte lo enseña solo, sin framework de por medio, con un
-proyecto mínimo de Vite en el que cada lección es un archivo que imprime su
+TypeScript (un JavaScript con tipos: un compilador revisa el código antes de
+que corra y después lo convierte en JavaScript normal), y todo lo que vas a
+escribir en él (componentes, servicios, rutas) es TypeScript. Esta parte lo
+enseña solo, **sin framework de por medio**: un proyecto mínimo hecho con Vite
+(un servidor de desarrollo que convierte cada archivo `.ts` al vuelo y lo
+sirve al navegador) en el que cada lección es un archivo que imprime su
 resultado en la consola del navegador. Así, cuando llegue Angular, lo nuevo
 será Angular y no el lenguaje.
 
+Esta página es la primera parte de la guía de estudio de `angular-ufh`, un
+repositorio de estudio de un curso de Angular: cada carpeta numerada es un
+proyecto independiente que se construye a lo largo de la parte
+correspondiente, y cada parte tiene su página en esta wiki. Lo que se enseña
+aquí sirve para cualquier proyecto de TypeScript, no sólo para el del
+repositorio. El [índice de la guía](study-guide) tiene el mapa general y la
+ruta recomendada; cuando termines, sigue con la [Parte 2: Angular](02-bases).
+
 **Proyecto:** `01-typescript-intro/`. Es la única parte que **no se publica en
-internet**: no es una página, es una colección de ejemplos. Se ejecuta en local
-con `npm run dev` y el resultado se ve en la consola del navegador (F12). Cómo
-instalarlo y correrlo está en el `README.md` del proyecto.
+internet**: no es una página, es una colección de ejemplos que se ejecutan en
+local.
+
+**Si tienes el repositorio:** entra en la carpeta, instala las dependencias y
+arranca Vite:
+
+```bash
+cd 01-typescript-intro
+npm install
+npm run dev
+```
+
+Abre la dirección que muestra Vite (normalmente `http://localhost:5173`) y la
+consola del navegador (F12, pestaña *Consola*): ahí aparece el resultado de la
+lección activa. Cada lección es un archivo de `src/topics/`
+(`01-basic-types.ts`, `02-object-interface.ts`…) y `src/main.ts` importa la
+que quieres ver, con las demás comentadas; para cambiar de lección, cambia
+ese `import`. `npm run dev` no revisa los tipos: para eso está `npx tsc`. El
+`README.md` del proyecto tiene la tabla de lecciones y el resto de comandos.
+
+**Si no lo tienes:** no hace falta. Crea un proyecto vacío de Vite con la
+plantilla de TypeScript sin framework y copia cada lección en un archivo de
+`src/` que importes desde `src/main.ts`:
+
+```bash
+npm create vite@latest mi-typescript -- --template vanilla-ts
+cd mi-typescript
+npm install
+npm run dev
+```
+
+Dos ajustes en el `tsconfig.json` que genera la plantilla, para que todas las
+lecciones compilen: quitar `erasableSyntaxOnly` (no deja usar `enum`) y
+agregar `"experimentalDecorators": true` (lo pide el Módulo 10). Los dos se
+explican en
+[Configuración del proyecto](#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson).
 
 **Qué vas a aprender:**
 
-- **Cómo funciona TypeScript y el proyecto.** Qué hace el compilador y qué
-  hace Vite, qué son Babel y los polyfills, y qué significan `package.json`,
-  `package-lock.json` y `tsconfig.json`:
-  [Introducción](#introducción-qué-es-typescript) y
-  [Configuración del proyecto](#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson).
-- **Describir datos.** Tipos básicos, uniones y literales
-  ([Módulo 1](#módulo-1-tipos-básicos-literales-y-uniones)), arrays e
-  interfaces ([Módulo 2](#módulo-2-arrays-tipados-e-interfaces)), interfaces
-  anidadas ([Módulo 4](#módulo-4-interfaces-anidadas-tarea)) y el repaso de
-  primitivos, tuplas, enums, `Map` y `Set`
-  ([Tipos de datos](#tipos-de-datos-de-los-primitivos-a-tuplas-y-enums)).
-- **Escribir funciones.** Parámetros y retornos
-  ([Módulo 3](#módulo-3-funciones-y-parámetros)), desestructuración
-  ([Módulo 5](#módulo-5-desestructuración-de-objetos-y-arrays)) y funciones
-  con muchas entradas o salidas
-  ([Módulo 6](#módulo-6-parámetro-objeto-y-tuplas-de-retorno)).
-- **Organizar el código.** Módulos con `import` y `export`
-  ([Módulo 7](#módulo-7-módulos-import-y-export)) y clases con `public` y
-  `private` ([Módulo 8](#módulo-8-clases-public-y-private)).
-- **Lo que Angular usa todo el tiempo.** Genéricos
-  ([Módulo 9](#módulo-9-genéricos)), decoradores
-  ([Módulo 10](#módulo-10-decoradores)) y encadenamiento opcional con `?.` y
-  `!` ([Módulo 11](#módulo-11-encadenamiento-opcional-y-la-aserción-de-no-nulo)).
+- [Introducción](#introducción-qué-es-typescript): **Qué es TypeScript.** El
+  problema que resuelve, qué hace el compilador y qué hace Vite, qué son Babel
+  y los polyfills, y por qué los tipos desaparecen al ejecutar.
+- [Configuración del proyecto](#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson):
+  **`package.json`, `package-lock.json` y `tsconfig.json`.** Qué significa
+  cada archivo y qué hace cada opción del compilador en este proyecto.
+- [Módulo 1](#módulo-1-tipos-básicos-literales-y-uniones): **Tipos básicos,
+  literales y uniones.** Anotar o dejar que TypeScript infiera, y describir un
+  valor que sólo puede ser uno de varios textos, sin `enum`.
+- [Módulo 2](#módulo-2-arrays-tipados-e-interfaces): **Arrays tipados e
+  interfaces.** Describir la forma de un objeto, propiedades opcionales y
+  `interface` frente a `type`.
+- [Módulo 3](#módulo-3-funciones-y-parámetros): **Funciones y parámetros.**
+  Funciones tradicionales y flecha, parámetros opcionales y por defecto,
+  métodos dentro de interfaces y qué vale `this`.
+- [Módulo 4](#módulo-4-interfaces-anidadas-tarea): **Interfaces anidadas
+  (tarea).** Una interfaz por entidad y otras para sus partes, con las
+  convenciones de nombres.
+- [Módulo 5](#módulo-5-desestructuración-de-objetos-y-arrays):
+  **Desestructuración de objetos y arrays.** Sacar varias propiedades en una
+  línea, renombrarlas y darles un valor por defecto.
+- [Módulo 6](#módulo-6-parámetro-objeto-y-tuplas-de-retorno): **Parámetro
+  objeto y tuplas de retorno.** Funciones con muchas entradas o varias
+  salidas, y desestructurar directamente en la firma.
+- [Tipos de datos](#tipos-de-datos-de-los-primitivos-a-tuplas-y-enums): **De
+  los primitivos a tuplas y enums.** Sección de referencia: primitivos,
+  arrays, tuplas, enums, `Record`, `Map` y `Set`.
+- [Módulo 7](#módulo-7-módulos-import-y-export): **Módulos, `import` y
+  `export`.** Repartir el código en archivos, `import type` y los tipos de
+  export.
+- [Módulo 8](#módulo-8-clases-public-y-private): **Clases, `public` y
+  `private`.** Constructor, herencia con `extends` y `super`, composición, y
+  por qué `private` no oculta el dato.
+- [Módulo 9](#módulo-9-genéricos): **Genéricos.** Una función que conserva
+  el tipo de lo que recibe, `extends` para poner límites y la diferencia con
+  `any` y `unknown`.
+- [Módulo 10](#módulo-10-decoradores): **Decoradores.** Funciones que
+  modifican una clase, por qué hace falta `experimentalDecorators` y cómo los
+  usa Angular.
+- [Módulo 11](#módulo-11-encadenamiento-opcional-y-la-aserción-de-no-nulo):
+  **Encadenamiento opcional y la aserción de no nulo.** Leer datos que pueden
+  faltar con `?.` y `??`, y cuándo conviene (y cuándo no) el `!`.
 
-Casi todos los módulos cierran con una «Comparación con Angular». Usa cosas
-que vas a ver en la Parte 2 (componentes, servicios, signals), con una
-explicación de una línea cada una; la primera vez quédate con la idea, no con
-la sintaxis.
+Casi todos los módulos cierran con una «Comparación con Angular». Usa piezas
+que vas a ver en la [Parte 2: Angular](02-bases) (componentes, servicios,
+signals), con una explicación de una línea cada una; la primera vez quédate
+con la idea, no con la sintaxis. Cuando una comparación enlaza a un módulo de
+otra parte, el enlace dice de qué parte es y qué explica: es para volver
+después, no hace falta leerlo para seguir.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
 entrevista con su respuesta.
-
-Esta página es una parte de la [guía de estudio](study-guide); allí están el
-mapa general y la ruta recomendada. Cuando termines, sigue con la
-[Parte 2: Angular](02-bases).
 
 ---
 
@@ -240,6 +301,8 @@ el suyo propio para revisar también los templates (el HTML que dibuja cada
 componente). Todo lo que aprendas aquí lo vas a usar tal cual en componentes
 (las piezas de pantalla: cada una es una clase con su template), servicios
 (clases con lógica y datos que varios componentes comparten) y formularios.
+Esas piezas se presentan una por una en el
+[Módulo A1 de la Parte 2 (Angular)](02-bases#módulo-a1-angular-como-framework-y-sus-bloques-fundamentales).
 
 ### Errores comunes
 
@@ -472,8 +535,8 @@ Acepta comentarios (`/* ... */`), aunque un JSON común no los permita.
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `moduleResolution: bundler`  | Resuelve imports como lo hace un empaquetador: permite rutas sin extensión (`from './06-function-destructuring'`) |
 | `allowImportingTsExtensions` | Permite también escribir la extensión (`from './a.ts'`). Exige `noEmit`                                           |
-| `verbatimModuleSyntax`       | Los imports de tipos deben llevar `type`. Ver Módulo 7                                                            |
-| `moduleDetection: force`     | Todo archivo es un módulo, aunque no tenga `import`/`export`. Ver Módulo 1, el caso de `name`                     |
+| `verbatimModuleSyntax`       | Los imports de tipos deben llevar `type`. Ver el [Módulo 7](#módulo-7-módulos-import-y-export), más adelante       |
+| `moduleDetection: force`     | Todo archivo es un módulo, aunque no tenga `import`/`export`. Ver el caso de `name` en el [Módulo 1](#módulo-1-tipos-básicos-literales-y-uniones), más adelante |
 | `noEmit`                     | `tsc` sólo revisa; no genera archivos `.js`                                                                       |
 | `allowArbitraryExtensions`   | Permite importar archivos de cualquier extensión si existe su archivo de tipos (`estilos.d.css.ts`)               |
 | `skipLibCheck`               | No revisa los archivos de tipos (`.d.ts`) de `node_modules`: compila más rápido                                   |
@@ -493,7 +556,8 @@ Acepta comentarios (`/* ... */`), aunque un JSON común no los permita.
 - **`erasableSyntaxOnly`**: el proyecto original lo traía activo y se quitó a
   propósito para poder usar `enum`.
 
-**Decoradores:** `experimentalDecorators: true` se agregó para el Módulo 10.
+**Decoradores:** `experimentalDecorators: true` se agregó para el
+[Módulo 10](#módulo-10-decoradores), más adelante.
 Sin esta opción, Vite deja los `@decorador` sin traducir y la página falla en
 el navegador. Con ella usa la versión antigua de los decoradores, la misma que
 usa Angular.
@@ -506,12 +570,16 @@ Un proyecto Angular tiene los mismos tres archivos, con algunas diferencias:
   scripts como `"start": "ng serve"` y `"build": "ng build"`.
 - La configuración de TypeScript se reparte: un `tsconfig.json` base y otros
   que lo extienden (`tsconfig.app.json` para la aplicación,
-  `tsconfig.spec.json` para las pruebas).
+  `tsconfig.spec.json` para las pruebas). Los tres se explican, archivo por
+  archivo, en el
+  [Módulo A2 de la Parte 2 (Angular)](02-bases#los-tsconfig-tres-archivos-en-lugar-de-uno),
+  que es donde se crea el primer proyecto con `ng new`.
 - `tsconfig.json` tiene además una sección `angularCompilerOptions`, que
   configura el compilador de templates de Angular (por ejemplo,
   `strictTemplates` para revisar tipos dentro del HTML).
 - `angular.json` es el equivalente a la configuración de Vite: dice cómo
-  compilar, servir y probar.
+  compilar, servir y probar. También está en el
+  [Módulo A2](02-bases#angularjson-el-panel-de-control-del-cli).
 
 ### Errores comunes
 
@@ -718,7 +786,8 @@ interface Character { name: string; hp: Hp }    // objeto: interface o type
 ```
 
 Para objetos, la elección entre `interface` y `type` es en gran parte de
-estilo, pero hay diferencias reales; están en la tabla del Módulo 2.
+estilo, pero hay diferencias reales; están en la tabla «`interface` o
+`type`» del [Módulo 2](#módulo-2-arrays-tipados-e-interfaces), más adelante.
 
 ### Cómo funciona por dentro
 
@@ -978,10 +1047,15 @@ interface B { age: number | undefined } // la propiedad debe existir, aunque val
 En Angular las interfaces se usan para describir los datos: la respuesta de
 una API (`http.get<Character[]>(...)`, donde `http` es `HttpClient`, la pieza
 de Angular que hace peticiones HTTP; los `< >` dicen qué tipo va adentro y se
-explican en el Módulo 9), las entradas de un componente
-(`@Input() character!: Character` o `input<Character>()`: así un componente
-recibe un dato de quien lo usa; la primera es la forma antigua y la segunda,
-la actual) y los modelos de formularios. Recuerda que en
+explican en el [Módulo 9](#módulo-9-genéricos), más adelante), las entradas
+de un componente (`@Input() character!: Character` o `input<Character>()`:
+así un componente recibe un dato de quien lo usa; la primera es la forma
+antigua y la segunda, la actual) y los modelos de formularios. `HttpClient`
+se usa por primera vez en el
+[Módulo G7 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient),
+y `input()` en el
+[Módulo A4 de la Parte 2 (Angular)](02-bases#dividir-una-página-en-componentes-input-y-output),
+que divide una página en componentes. Recuerda que en
 `http.get<Character[]>` la interfaz no valida nada en runtime (ver la
 Introducción).
 
@@ -1241,7 +1315,8 @@ y una interfaz puede hacer `extends` de un `type`. Las diferencias reales son
 dos: las interfaces se pueden **fusionar** (dos declaraciones con el mismo
 nombre se combinan en una), y `extends` informa mejor los conflictos entre
 propiedades que una intersección (`&`). Usar `interface` para objetos es una
-convención común. La tabla completa está en `interface` o `type` del Módulo 2.
+convención común. La tabla completa está en «`interface` o `type`» del
+[Módulo 2](#módulo-2-arrays-tipados-e-interfaces).
 
 ### Funciones que modifican objetos y *early return*
 
@@ -1312,7 +1387,9 @@ En Angular casi todo son métodos de clase y funciones flecha:
   flecha (`setTimeout(() => this.save(), 0)`) lo conserva.
 - Los callbacks de RxJS (la librería que usa Angular para datos que llegan
   con el tiempo, como la respuesta de una API) y de signals (una caja con un
-  valor que avisa cuando cambia) son funciones flecha: `map(x => x * 2)`,
+  valor que avisa cuando cambia; se presentan en el
+  [Módulo A3 de la Parte 2 (Angular)](02-bases#signals-un-dato-que-avisa-cuando-cambia))
+  son funciones flecha: `map(x => x * 2)`,
   `computed(() => ...)` (un valor que se calcula a partir de otras signals y
   se actualiza solo). TypeScript infiere sus parámetros por contexto.
 
@@ -1422,7 +1499,8 @@ retorno es el mismo para todas las entradas, un parámetro de tipo unión
 fuera: sólo se pueden usar las firmas declaradas arriba. Por eso, si el
 argumento es `string | number`, la llamada da error porque no encaja con
 ninguna firma, aunque la implementación lo acepte. Una alternativa
-moderna son los genéricos con tipos condicionales, que se verán más adelante.
+moderna son los genéricos (el [Módulo 9](#módulo-9-genéricos), más adelante)
+combinados con tipos condicionales, que quedan fuera de esta parte.
 
 #### 6. ¿Cómo se determina `this` en JavaScript y qué hace TypeScript para ayudar?
 
@@ -1597,7 +1675,8 @@ address: { street: 's', country: 'c', city: 'x', zip: '1' }
 **El tipo de retorno del método también se revisa.** `showAddress: () => string`
 obliga a devolver un texto. Si el método no tiene `return`, da error.
 
-**`this` dentro de `showAddress`.** Igual que en el Módulo 3: con la forma
+**`this` dentro de `showAddress`.** Igual que en el
+[Módulo 3](#módulo-3-funciones-y-parámetros): con la forma
 corta `showAddress() { ... }`, `this` es el objeto y TypeScript sabe que es un
 `SuperHero`. Con una flecha, `this` no sería el héroe.
 
@@ -1751,7 +1830,8 @@ Archivo: `01-typescript-intro/src/topics/05-basic-destructuring.ts`
 
 ### El problema que resuelve
 
-En el Módulo 4, `showAddress` repetía `this.address.city`,
+En el [Módulo 4](#módulo-4-interfaces-anidadas-tarea), `showAddress`
+repetía `this.address.city`,
 `this.address.country`… Para usar varias propiedades de un objeto hay que
 repetir su nombre una y otra vez:
 
@@ -1878,7 +1958,9 @@ array    [a, b] = arr       toma por POSICIÓN               el nombre no import
 - Un detalle de tipos: como `dbz` es `string[]` (un array de largo
   desconocido), TypeScript le da a `first`, `second` y `third` el tipo
   `string`, aunque el array podría tener menos elementos. Con una **tupla**
-  (Módulo 6 y la sección de tipos de datos), TypeScript sí sabe cuántos hay.
+  (el [Módulo 6](#módulo-6-parámetro-objeto-y-tuplas-de-retorno) y la sección
+  [Tipos de datos](#tipos-de-datos-de-los-primitivos-a-tuplas-y-enums), más
+  adelante), TypeScript sí sabe cuántos hay.
 
 ### Lo que el archivo no muestra, pero conviene saber
 
@@ -1927,7 +2009,9 @@ anterior, porque este repositorio no usa punto y coma.
 En Angular aparece todo el tiempo: en parámetros
 (`map(({ id, name }) => ...)` en RxJS), al leer respuestas de API y al leer
 signals (`const { name } = this.user()`: una signal se lee llamándola como
-función). Con signals hay un detalle
+función; se presentan en el
+[Módulo A3 de la Parte 2 (Angular)](02-bases#signals-un-dato-que-avisa-cuando-cambia)).
+Con signals hay un detalle
 importante: desestructurar **toma una foto** del valor en ese momento. Si el
 signal cambia después, `name` no se entera. Para que se actualice, la lectura
 tiene que estar dentro de un `computed()` o en el template.
@@ -2117,7 +2201,8 @@ TypeScript) es no pasar de tres parámetros. Con un objeto:
   llamadas existentes.
 
 La función desestructura el objeto en la primera línea. También se puede hacer
-directamente en la firma, como en el Módulo 5:
+directamente en la firma, como en el
+[Módulo 5](#módulo-5-desestructuración-de-objetos-y-arrays):
 
 ```ts
 export function taxCalculation({ products, tax }: TaxCalculationOptions): [number, number] {
@@ -2155,10 +2240,14 @@ pueden nombrar para que el editor las muestre:
 
 - Muchas APIs de Angular usan parámetro objeto: `inject(Service, { optional: true })`
   (con `inject()` un componente pide un servicio ya creado, en vez de hacer
-  `new`), `signal(0, { equal: ... })`, `http.get(url, { params, headers })`.
+  `new`; los servicios se explican en el
+  [Módulo A4 de la Parte 2 (Angular)](02-bases#servicios-estado-que-sobrevive-a-la-navegación)),
+  `signal(0, { equal: ... })`, `http.get(url, { params, headers })`.
   Son ejemplos de opciones con nombre, todas opcionales.
 - Los inputs de un componente cumplen el mismo papel que un parámetro objeto:
   `<app-cart [products]="cart" [tax]="0.15" />` pasa cada dato con su nombre.
+  Cómo un componente declara sus inputs está en el
+  [Módulo A4](02-bases#dividir-una-página-en-componentes-input-y-output).
 
 ### Errores comunes
 
@@ -2265,7 +2354,8 @@ tupla exige exactamente dos. Para tener una tupla:
 <!-- study-guide:section:complex-data-types -->
 ## Tipos de datos: de los primitivos a tuplas y enums
 
-Sección de referencia que complementa el Módulo 6. Repasa rápido los tipos
+Sección de referencia que complementa el
+[Módulo 6](#módulo-6-parámetro-objeto-y-tuplas-de-retorno). Repasa rápido los tipos
 primitivos y se detiene en los tipos compuestos que más aparecen en
 entrevistas y en código Angular: **tuplas** y **enums**.
 
@@ -2723,13 +2813,17 @@ export * from './a'                   // reexportar todo (archivos "barril", ind
   template, como una fecha) es una clase exportada desde su archivo, y se
   importa con un `import` normal de TypeScript.
 - En un componente *standalone* (el que declara él mismo lo que usa, sin un
-  módulo de Angular de por medio), el `import` de TypeScript no alcanza: además
+  módulo de Angular de por medio; es el componente que se explica en el
+  [Módulo A1 de la Parte 2 (Angular)](02-bases#componentes)), el `import` de
+  TypeScript no alcanza: además
   hay que agregar el componente al arreglo `imports: [...]` del decorador para
   que el template lo pueda usar. Son dos sistemas distintos: uno de
   TypeScript (archivos) y otro de Angular (templates).
 - La carga diferida (*lazy loading*) usa `import()` dinámico:
   `loadComponent: () => import('./cart').then(m => m.Cart)`. Ese archivo se
-  descarga recién cuando se navega a la ruta.
+  descarga recién cuando se navega a la ruta. Las rutas con carga diferida se
+  arman en el
+  [Módulo G2 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g2-rutas-con-carga-perezosa).
 - El código que genera Angular CLI usa **exports con nombre**
   (`export class Cart`), no `export default`.
 
@@ -3027,7 +3121,8 @@ contador que empieza en 0, una lista vacía).
 | En la declaración               | No                                 | El valor inicial es siempre el mismo          |
 
 Las reglas de los valores por defecto son las mismas que en cualquier función
-(Módulo 3): sólo se aplican cuando el argumento es `undefined` (o falta), y
+(el [Módulo 3](#módulo-3-funciones-y-parámetros)): sólo se aplican cuando el
+argumento es `undefined` (o falta), y
 conviene ponerlos **al final**. Si uno con valor por defecto va antes de uno
 obligatorio, deja de poder omitirse: con
 `constructor(name = 'Geralt', age: number)`, la llamada `new R(5)` da error:
@@ -3050,8 +3145,9 @@ const sanguinius = new SuperHero('The Angel', 1000, 'Sanguinius', 'Loyal Primarc
 console.log(sanguinius)
 ```
 
-El nombre `SuperHero` es el mismo que el de la interfaz del Módulo 4. No
-chocan porque cada archivo es un módulo aparte (Módulo 7).
+El nombre `SuperHero` es el mismo que el de la interfaz del
+[Módulo 4](#módulo-4-interfaces-anidadas-tarea). No chocan porque cada
+archivo es un módulo aparte (el [Módulo 7](#módulo-7-módulos-import-y-export)).
 
 Salida real:
 
@@ -3232,7 +3328,10 @@ no la llames así.
 crea lo que necesita: lo **pide**, y Angular se lo entrega. Es la misma idea
 que `Hero` recibiendo una `Person`. En el ejemplo, `@Injectable` marca una
 clase como servicio (`providedIn: 'root'`: Angular crea uno solo para toda la
-aplicación) y `@Component` marca una pieza de pantalla, con su template:
+aplicación) y `@Component` marca una pieza de pantalla, con su template. Los
+servicios y la inyección de dependencias se explican con calma en el
+[Módulo A4 de la Parte 2 (Angular)](02-bases#servicios-estado-que-sobrevive-a-la-navegación);
+aquí basta con la idea:
 
 ```ts
 @Injectable({ providedIn: 'root' })
@@ -3419,7 +3518,8 @@ Una clase es **dos cosas a la vez**: un valor (la función que usas con `new`)
 y un tipo (la forma de sus instancias). `const hero: Person` usa el tipo;
 `new Person()` usa el valor.
 
-El tipado estructural (Módulo 2) también aplica a las clases, **salvo que
+El tipado estructural (el [Módulo 2](#módulo-2-arrays-tipados-e-interfaces))
+también aplica a las clases, **salvo que
 tengan miembros `private`**:
 
 ```ts
@@ -3687,7 +3787,8 @@ Archivo: `01-typescript-intro/src/topics/09-generics.ts`
 
 ### El problema que resuelve
 
-En el Módulo 8, `Person` guardaba `name: string` y `age: number`: tipos
+En el [Módulo 8](#módulo-8-clases-public-y-private), `Person` guardaba
+`name: string` y `age: number`: tipos
 fijos, decididos al escribir la clase. Pero a veces el tipo lo decide quien
 usa la función. Imagina una función que recibe algo y lo devuelve tal cual.
 ¿Qué tipo le pones al parámetro? Si pones `string`, sólo sirve para textos.
@@ -3787,7 +3888,8 @@ const a = whatsMyType('Hello')  // tipo: 'Hello'  (sólo ese texto)
 let b = whatsMyType('Hello')    // tipo: string   (cualquier texto)
 ```
 
-Es la misma regla del Módulo 1: una constante no cambia, así que TypeScript
+Es la misma regla del [Módulo 1](#módulo-1-tipos-básicos-literales-y-uniones):
+una constante no cambia, así que TypeScript
 guarda el valor exacto como tipo (tipo literal). Una variable `let` puede
 cambiar, así que se ensancha a `string`.
 
@@ -3909,7 +4011,11 @@ export class HeroListComponent {
 
 Ojo con `http.get<Person[]>()`: el genérico le **promete** al compilador qué
 va a llegar, pero no lo comprueba. Si la API devuelve otra cosa, TypeScript no
-se entera (ver Módulo 4, pregunta 4).
+se entera (ver el [Módulo 4](#módulo-4-interfaces-anidadas-tarea), pregunta 4).
+`input()` y `output()` se explican en el
+[Módulo A4 de la Parte 2 (Angular)](02-bases#dividir-una-página-en-componentes-input-y-output),
+y `HttpClient` en el
+[Módulo G7 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient).
 
 ### Errores comunes
 
@@ -4012,8 +4118,9 @@ Archivo: `01-typescript-intro/src/topics/10-decorators.ts`
 
 ### El problema que resuelve
 
-Ya sabes extender una clase (Módulo 8) y escribir funciones genéricas
-(Módulo 9). Los decoradores juntan las dos cosas, y resuelven un problema
+Ya sabes extender una clase (el [Módulo 8](#módulo-8-clases-public-y-private))
+y escribir funciones genéricas (el [Módulo 9](#módulo-9-genéricos)). Los
+decoradores juntan las dos cosas, y resuelven un problema
 concreto. A veces quieres que muchas clases reciban el mismo agregado:
 registrar cuándo se crean, sumarles una propiedad o avisarle a un framework
 qué papel cumplen.
@@ -4219,7 +4326,8 @@ export class HeroListComponent {
   configuración y devuelve el decorador.
 
 Sin el decorador, las dos son clases comunes y Angular no sabría qué hacer con
-ellas. La tabla completa de decoradores está en [Qué es Angular](02-bases#qué-es-angular).
+ellas. La tabla completa de decoradores está en
+[Qué es Angular](02-bases#qué-es-angular), la sección que abre la Parte 2.
 
 **Lo que cambió.** Los decoradores de **clase** (`@Component`, `@Injectable`,
 `@Directive`, `@Pipe`) se siguen usando igual. Los de **propiedad y
@@ -4232,7 +4340,9 @@ parámetro** tienen hoy un reemplazo en forma de función:
 | `@ViewChild('box') box!: ElementRef`           | `box = viewChild<ElementRef>('box')` |
 | `constructor(@Inject(TOKEN) value)`            | `value = inject(TOKEN)`              |
 
-Las funciones devuelven *signals* con el tipo correcto y evitan el `!`.
+Las funciones devuelven *signals* con el tipo correcto y evitan el `!`. Cómo
+se usan `input()` y `output()` en un componente real está en el
+[Módulo A4 de la Parte 2 (Angular)](02-bases#dividir-una-página-en-componentes-input-y-output).
 
 ### Errores comunes
 
@@ -4334,7 +4444,8 @@ Archivo: `01-typescript-intro/src/topics/11-optional-chaining.ts`
 
 ### El problema que resuelve
 
-Desde el Módulo 2 hay propiedades opcionales (`age?`). Leerlas sin que el
+Desde el [Módulo 2](#módulo-2-arrays-tipados-e-interfaces) hay propiedades
+opcionales (`age?`). Leerlas sin que el
 programa falle es el problema de este módulo. Muchos datos pueden faltar: un
 pasajero puede no tener hijos, un usuario puede no tener dirección. Si
 intentas leer algo de un dato que no existe (`passenger.children.length`
@@ -4457,7 +4568,9 @@ price ?? 10   // 0: el 0 es un valor real y se respeta
 En el archivo, `|| 0` funciona bien: si hay un array vacío, `length` es 0 y el
 resultado sigue siendo 0. Pero cuando `0` o `''` son valores válidos (un
 precio, una cantidad, un texto vacío a propósito), `??` es la opción segura.
-Ver también el Módulo 3.
+Ver también los parámetros por defecto del
+[Módulo 3](#módulo-3-funciones-y-parámetros), que sólo se aplican con
+`undefined`.
 
 ### `?.` o `!`: cuándo usar cada uno
 
@@ -4477,7 +4590,8 @@ if (passenger.children) {
 ```
 
 No confundas este `!` con el de las propiedades de clase (`value!: string`,
-Módulo 8). Los dos dicen "confía en mí", pero sobre cosas distintas: aquí,
+el [Módulo 8](#módulo-8-clases-public-y-private)). Los dos dicen "confía en
+mí", pero sobre cosas distintas: aquí,
 que un valor existe; allá, que una propiedad tendrá valor aunque el
 constructor no se lo dé.
 
@@ -4489,8 +4603,10 @@ En los templates de Angular se usan los mismos operadores:
 <p>{{ passenger().name }} tiene {{ passenger().children?.length ?? 0 }} hijos</p>
 ```
 
-Para mostrar un bloque sólo si el dato existe, lo habitual es `@if`, que además
-le dice a Angular que dentro del bloque el dato ya existe:
+Para mostrar un bloque sólo si el dato existe, lo habitual es `@if` (la forma
+de escribir condiciones en el template; se explica en el
+[Módulo A4 de la Parte 2 (Angular)](02-bases#el-nuevo-control-flow-for-if-y-let)),
+que además le dice a Angular que dentro del bloque el dato ya existe:
 
 ```html
 @if (passenger().children; as children) {
@@ -4587,6 +4703,8 @@ maneja en un solo lugar.
 ---
 
 ## Referencias del repositorio
+
+Rutas dentro del repositorio `angular-ufh`:
 
 - `01-typescript-intro/README.md`: cómo ejecutar el proyecto y agregar lecciones.
 - `01-typescript-intro/tsconfig.json`: reglas del compilador.

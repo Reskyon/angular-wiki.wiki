@@ -1,78 +1,94 @@
 # Angular UFH
 
-Repositorio de estudio del curso de Angular (UFH). Cada carpeta numerada del
-repositorio es un proyecto independiente; esta wiki reúne la teoría.
+Esta wiki es una guía para aprender **TypeScript y Angular desde cero**,
+escrita en español mientras se seguía un curso de Angular. Es para quien quiere
+aprender Angular, repasar un concepto concreto o preparar una entrevista:
+cada tema se explica con un caso real, el código completo y preguntas de
+entrevista con su respuesta. **Si llegas por primera vez**, abre la
+[Guía de estudio](study-guide) y empieza por la Parte 1; si buscas un tema
+puntual, la navegación de abajo lo ubica.
 
-**Si llegas por primera vez:** abre la [Guía de estudio](study-guide) y
-empieza por la Parte 1. Cada parte tiene su propia página, con la teoría de
-cada tema y preguntas de entrevista con su respuesta.
-
-La wiki se escribe en el repositorio privado `github.com/Reskyon/angular-ufh` y se copia
-sola a [github.com/Reskyon/angular-wiki](https://github.com/Reskyon/angular-wiki/wiki),
-que es pública y de sólo lectura. También está como sitio web en
-[angular-wiki.reskyon.com](https://angular-wiki.reskyon.com/).
+La guía está dividida en **partes**. Cada parte construye una aplicación
+pequeña de principio a fin (una galería de GIFs, un buscador de países, un
+mapa…) y tiene su propia página, con un **módulo** por cada paso de esa
+aplicación. Las aplicaciones terminadas están publicadas en internet (tabla
+al final) para que puedas ver funcionando lo que cada página explica. Los
+ejemplos están escritos con **Angular 22**, la versión actual.
 
 ## Navegación
 
-- [Guía de estudio](study-guide): índice, mapa general y ruta recomendada.
-- Partes del curso. Cada proyecto tiene su propia página, con la teoría de cada
-  tema y preguntas de entrevista de nivel senior:
-  - [Parte 1: TypeScript sin framework](01-typescript-intro) —
-    `01-typescript-intro/`, introducción a TypeScript con Vite, sin framework.
-  - [Parte 2: Angular](02-bases) — `02-bases/`, crear el proyecto y los
-    primeros conceptos.
-  - [Parte 3: GIFs App](03-gifs-app) — `03-gifs-app/`, una aplicación de GIFs
-    con SCSS y Tailwind CSS.
-  - [Parte 4: Country App](04-country-app) — `04-country-app/`, una aplicación
-    de países con Tailwind CSS y daisyUI.
-  - [Parte 5: Pipes App](05-pipes-app) — `05-pipes-app/`, una aplicación para
-    aprender pipes: texto, números, monedas, porcentajes, fechas, un pipe propio,
-    pipes poco comunes, `AsyncPipe`, un componente compartido, un pipe propio
-    con argumento, constantes, pipes con `enum`, ordenación de arrays,
-    filtrado y limpieza del campo de búsqueda.
-  - [Parte 6: Reactive Forms App](06-reactive-forms-app) —
-    `06-reactive-forms-app/`, una aplicación para aprender formularios
-    reactivos con Bootstrap: `FormGroup`, `FormBuilder`, validadores, estado
-    del formulario, mensajes de error, listas dinámicas con `FormArray`, radios,
-    switches y casillas, patrones, validación entre campos, validadores asíncronos
-    y selectores anidados con datos de una API.
-  - [Parte 7: Lifecycle Hooks](07-lifecycle-hooks) — `07-lifecycle-hooks/`,
-    una aplicación para ver el orden de los hooks del ciclo de vida de un
-    componente en la consola del navegador, cómo `ngOnChanges` avisa de un
-    input que cambia y la diferencia entre una propiedad normal y una señal.
-  - [Parte 8: Maps App](08-maps-app) — `08-maps-app/`, una aplicación de
-    mapas con Mapbox GL JS: la clave de Mapbox, el mapa con un pin, un control
-    de zoom con señales, el título de la página con `TitleStrategy`, las
-    coordenadas y los controles del mapa, marcadores arrastrables, una lista
-    de marcadores que se agregan con un clic y un mini mapa reutilizable por
-    tarjeta.
-- [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada app y
-  esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion
-  para contarlo en una entrevista.
-- [Hoja de atajos de Angular](cheatsheet): referencia rápida de sintaxis, con
-  lo que es legacy y su forma actual.
-- [Formato del código](formato-del-codigo): comillas simples y sin punto y
-  coma, con Prettier, ESLint y formateo al guardar en VS Code.
-- [Plantilla de un proyecto nuevo](nuevo-proyecto): los pasos para dejar un
-  proyecto recién creado igual que los demás (formato, Tailwind y daisyUI,
-  clave de API con proxy, Docker, Coolify y subdominio) y cómo armar tu propia
-  skill con tus carpetas.
+- [Guía de estudio](study-guide): el índice. Cómo usar la guía, la tabla de
+  páginas, el mapa de todos los módulos y la ruta recomendada.
+- Partes del curso, en el orden en que conviene leerlas:
+  - [Parte 1: TypeScript sin framework](01-typescript-intro): el lenguaje de
+    Angular, solo, con ejemplos que imprimen en la consola del navegador
+    (tipos, interfaces, funciones, clases, genéricos, decoradores).
+  - [Parte 2: Angular](02-bases): crear el primer proyecto, entender cada
+    carpeta, navegar entre páginas, pasar datos entre componentes, guardar
+    estado en un servicio y publicar la aplicación en internet.
+  - [Parte 3: GIFs App](03-gifs-app): una galería de GIFs que pide datos a una
+    API. Rutas con carga perezosa, estado con *signals*, historial de
+    búsquedas, scroll infinito, depuración y la clave de la API protegida con
+    un proxy.
+  - [Parte 4: Country App](04-country-app): un buscador de países con Tailwind
+    CSS y daisyUI. Rutas por funcionalidad, componentes compartidos, servicios
+    tipados, `resource` y `rxResource`, búsqueda mientras se escribe, caché y la
+    búsqueda guardada en la URL.
+  - [Parte 5: Pipes App](05-pipes-app): los *pipes*, las funciones que dan
+    formato a texto, números, monedas y fechas en la plantilla; pipes propios,
+    `AsyncPipe`, un componente compartido, ordenación y filtrado de listas.
+  - [Parte 6: Reactive Forms App](06-reactive-forms-app): formularios
+    reactivos con Bootstrap. `FormGroup`, `FormBuilder`, validadores, mensajes
+    de error, listas dinámicas con `FormArray`, radios y casillas, validación
+    entre campos, validadores asíncronos y selectores anidados con datos de una
+    API.
+  - [Parte 7: Lifecycle Hooks](07-lifecycle-hooks): el ciclo de vida de un
+    componente visto en la consola del navegador: qué corre primero, cuándo
+    avisa `ngOnChanges` y la diferencia entre una propiedad normal y una señal.
+  - [Parte 8: Maps App](08-maps-app): un mapa con Mapbox GL JS. La clave de
+    Mapbox, el mapa en pantalla, zoom con señales, marcadores arrastrables, una
+    lista de marcadores guardada en `localStorage`, un mini mapa reutilizable y
+    el mapa convertido en un componente propio.
+- [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada
+  aplicación y esta misma wiki, cómo se guardan las claves de API sin subirlas
+  a git, y cómo contarlo en una entrevista.
+- [Hoja de atajos de Angular](cheatsheet): referencia rápida de sintaxis para
+  consultar mientras escribes código, con la forma actual de cada cosa y la
+  forma antigua marcada como *legacy*.
+- [Formato del código](formato-del-codigo): cómo se mantiene un estilo único
+  (comillas simples y sin punto y coma) con Prettier, ESLint y el formateo al
+  guardar de VS Code.
+- [Plantilla de un proyecto nuevo](nuevo-proyecto): receta paso a paso para
+  dejar un proyecto de Angular recién creado con las mismas herramientas que
+  usan los de esta guía (formato automático, Tailwind y daisyUI, clave de API
+  detrás de un proxy, Docker y publicación).
 
 ## Sitios publicados
 
-Las aplicaciones de ejemplo están publicadas con Coolify, el panel que las
-compila y las pone en un dominio (se explica en
-[CI/CD y despliegue](ci-cd-y-despliegue)):
+Cada parte termina con una aplicación publicada en internet. Ábrela mientras
+lees la página: cada módulo describe algo que se puede ver ahí.
 
-| Parte                | Proyecto          | Sitio publicado                                                    |
-| -------------------- | ----------------- | ------------------------------------------------------------------ |
-| Parte 2: Angular     | `02-bases/`       | [angular-basics.reskyon.com](https://angular-basics.reskyon.com/)  |
-| Parte 3: GIFs App    | `03-gifs-app/`    | [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/)      |
-| Parte 4: Country App | `04-country-app/` | [angular-country.reskyon.com](https://angular-country.reskyon.com/) |
-| Parte 5: Pipes App | `05-pipes-app/` | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic) |
+| Parte                       | Proyecto                 | Sitio publicado                                                               |
+| --------------------------- | ------------------------ | ----------------------------------------------------------------------------- |
+| Parte 2: Angular            | `02-bases/`              | [angular-basics.reskyon.com](https://angular-basics.reskyon.com/)             |
+| Parte 3: GIFs App           | `03-gifs-app/`           | [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/)                 |
+| Parte 4: Country App        | `04-country-app/`        | [angular-country.reskyon.com](https://angular-country.reskyon.com/)           |
+| Parte 5: Pipes App          | `05-pipes-app/`          | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic)          |
 | Parte 6: Reactive Forms App | `06-reactive-forms-app/` | [angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic) |
-| Parte 7: Lifecycle Hooks | `07-lifecycle-hooks/` | [angular-lifecycle.reskyon.com](https://angular-lifecycle.reskyon.com/) |
-| Parte 8: Maps App | `08-maps-app/` | [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen) |
+| Parte 7: Lifecycle Hooks    | `07-lifecycle-hooks/`    | [angular-lifecycle.reskyon.com](https://angular-lifecycle.reskyon.com/)       |
+| Parte 8: Maps App           | `08-maps-app/`           | [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen)       |
 
-La Parte 1 (`01-typescript-intro/`) no se publica: sus resultados se ven en la
-consola del navegador al ejecutarla en local.
+La Parte 1 (`01-typescript-intro/`) no se publica: no es una página, sino una
+colección de ejemplos cuyo resultado se ve en la consola del navegador al
+ejecutarla en local.
+
+## Dónde está todo
+
+La columna «Proyecto» de la tabla es la carpeta de `angular-ufh`, el
+repositorio de estudio donde vive el código de cada parte, una carpeta
+numerada por parte. La wiki se escribe en ese repositorio y se publica como
+sitio web en [angular-wiki.reskyon.com](https://angular-wiki.reskyon.com/) y
+como wiki pública en
+[github.com/Reskyon/angular-wiki](https://github.com/Reskyon/angular-wiki/wiki);
+las dos copias son de sólo lectura. Cada página muestra el código completo de
+lo que explica, así que no hace falta el repositorio para seguirla.

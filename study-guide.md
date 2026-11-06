@@ -1,49 +1,105 @@
 # Guía de estudio: Angular UFH
 
-Guía para aprender TypeScript y Angular desde cero, siguiendo los proyectos del
-repositorio. No reemplaza la documentación oficial: explica qué problema
-resuelve cada concepto, cómo funciona por dentro y cómo se ve en el código del
-curso.
+Guía para aprender TypeScript y Angular desde cero, siguiendo los proyectos de
+`angular-ufh`, el repositorio de estudio de este curso. No reemplaza la
+documentación oficial: explica qué problema resuelve cada concepto, cómo
+funciona por dentro y cómo se ve en el código del curso. Esta página es el
+índice: qué hay, en qué orden conviene leerlo y dónde está cada módulo.
 
-> Regla de lectura: primero ejecuta el ejemplo del repositorio, después lee la
-> teoría del módulo y al final intenta responder las preguntas de entrevista
-> sin mirar la respuesta.
+> Regla de lectura: primero mira el ejemplo (la aplicación publicada o el
+> código que muestra la página), después lee la teoría del módulo y al final
+> intenta responder las preguntas de entrevista sin mirar la respuesta.
 
 ## Cómo usar esta guía
 
-1. Cada proyecto del repositorio tiene **su propia página** en esta wiki,
-   con el mismo nombre que la carpeta (`01-typescript-intro/` →
-   [01-typescript-intro](01-typescript-intro)). Esta página es el índice.
-2. Cada página se divide en módulos. En la Parte 1, cada módulo es un archivo
-   de `src/topics/` con el mismo número. En las partes de Angular (A1, G1,
-   C1…) cada módulo es un paso del proyecto, y se lee en orden.
-3. Cada módulo termina con **preguntas de entrevista de nivel senior**, cada
-   una con su respuesta debajo. Intenta responder antes de leerla.
-4. Si algo no te queda claro, rómpelo a propósito y mira qué error aparece.
-   En la Parte 1, cambia el archivo del tópico y ejecuta `npx tsc`. En los
-   proyectos de Angular, cambia el componente y ejecuta `ng build`. El
-   compilador es el mejor profesor. (`tsc` es el compilador de TypeScript; la
-   [Introducción](01-typescript-intro#introducción-qué-es-typescript) explica
-   qué es y qué hace.)
+**Partes y páginas.** El curso está dividido en **partes**, y cada parte
+construye un proyecto de principio a fin: la Parte 1 son ejemplos de
+TypeScript, la Parte 3 una galería de GIFs, la Parte 8 un mapa. Cada parte
+tiene **su propia página** en esta wiki, con el mismo nombre que la carpeta del
+proyecto en el repositorio (`01-typescript-intro/` →
+[01-typescript-intro](01-typescript-intro)). Además hay cuatro páginas que no
+son partes sino referencia: [CI/CD y despliegue](ci-cd-y-despliegue), la
+[hoja de atajos](cheatsheet), el [formato del código](formato-del-codigo) y la
+[plantilla de un proyecto nuevo](nuevo-proyecto).
+
+**Módulos.** Cada página se divide en **módulos**, y cada módulo es un paso del
+proyecto, que se lee en orden: el problema que resuelve, el código del
+repositorio, cómo funciona por dentro, errores comunes y preguntas de
+entrevista. En la Parte 1 los módulos van numerados (Módulo 1, 2… 11) y cada
+uno es un archivo de `src/topics/` con el mismo número. En las partes de
+Angular, cada parte tiene su propia letra, para que un módulo se pueda citar
+desde cualquier página sin confundirlo con otro:
+
+| Prefijo | Página                                        | Ejemplo                                    |
+| ------- | --------------------------------------------- | ------------------------------------------ |
+| A       | Parte 2: Angular (`02-bases`)                 | A2: crear un proyecto con `ng new`         |
+| G       | Parte 3: GIFs App (`03-gifs-app`)             | G15: la clave de Giphy detrás de un proxy  |
+| C       | Parte 4: Country App (`04-country-app`)       | C12: pedir los datos con `resource`        |
+| PP      | Parte 5: Pipes App (`05-pipes-app`)           | PP4: un pipe propio de zona horaria        |
+| RF      | Parte 6: Reactive Forms App (`06-reactive-forms-app`) | RF7: listas dinámicas con `FormArray` |
+| LH      | Parte 7: Lifecycle Hooks (`07-lifecycle-hooks`) | LH1: el orden de los hooks               |
+| MP      | Parte 8: Maps App (`08-maps-app`)             | MP10: el mapa como componente              |
+| P       | CI/CD y despliegue (la plataforma)            | P5: proteger las claves de API             |
+
+Cuando una página dice «el Módulo G15 de la Parte 3», es eso: la página
+`03-gifs-app`, sección «Módulo G15». En la Parte 3 hay una excepción al orden
+numérico: el Módulo G8 (desplegar) va **al final de la página, después del
+G15**, a propósito. La clave de la API se cuenta primero tal como se escribió
+(G5), después protegida con un proxy (G15) y recién entonces se publica la
+aplicación (G8). Esta guía respeta ese orden.
+
+**Preguntas de entrevista.** Cada módulo termina con preguntas de nivel senior,
+cada una con su respuesta visible debajo. Intenta responder antes de leerla.
+
+**Cómo ejecutar los ejemplos.** Cada página muestra el código completo de lo
+que explica, así que puedes reproducirlo en tu propio proyecto de Angular: cómo
+crearlo está en el
+[Módulo A2 de la Parte 2](02-bases#módulo-a2-crear-un-proyecto-con-ng-new) y
+cómo dejarlo con las mismas herramientas que los del curso, en
+[Plantilla de un proyecto nuevo](nuevo-proyecto). Las aplicaciones terminadas
+de las Partes 2 a 8 están publicadas en internet (la tabla está en la
+[portada](Home)): ábrelas mientras lees. Si tienes acceso al repositorio
+`angular-ufh` (es privado), cada carpeta es un proyecto independiente que se
+ejecuta desde dentro: `cd 03-gifs-app`, `npm install` y `npm start` (en la
+Parte 1, `npm run dev`); el `README.md` de cada proyecto dice qué más necesita,
+por ejemplo una clave de API en un archivo `.env`.
+
+**Si algo no cierra.** Rómpelo a propósito y mira qué error aparece: en la
+Parte 1 cambia el archivo del tópico y ejecuta `npx tsc` (`tsc` es el
+compilador de TypeScript; la
+[Introducción de la Parte 1](01-typescript-intro#introducción-qué-es-typescript)
+explica qué es y qué hace); en los proyectos de Angular, cambia el componente y
+ejecuta `ng build`. El compilador es el mejor profesor. Si lo que ves en la
+documentación oficial o en un tutorial no coincide con la página, ten en
+cuenta que los ejemplos usan **Angular 22**, la versión actual, y que Angular
+cambió mucho en pocos años: la [hoja de atajos](cheatsheet) muestra la forma
+actual y la antigua de cada cosa, una al lado de la otra. Y si un módulo usa
+algo que todavía no entiendes, el módulo que enlaza suele ser la pieza que
+falta.
 
 ## Páginas
 
 | Página                                                   | Proyecto               | Qué cubre                                                                     |
 | -------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
-| [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto y los módulos 1 a 11            |
+| [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto, los módulos 1 a 11 y el repaso de tipos de datos |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
-| [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, API, historial, proxy de la clave |
+| [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, pedir datos a una API, historial de búsquedas, galería masonry, scroll infinito, depuración, la clave detrás de un proxy y el despliegue (G1 a G15, con G8 al final) |
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región y búsqueda en la URL (C1 a C18) |
 | [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`), un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`), `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes, pipes con `enum`, ordenación de arrays, filtrado y reset (PP1 a PP13) |
-| [Parte 6: Reactive Forms App](06-reactive-forms-app)     | `06-reactive-forms-app/` | Bootstrap y su grid, un menú lateral con `routerLinkActive`, `FormGroup` y `FormControl`, `FormBuilder` y validadores, el estado del formulario (`valid`, `pristine`, `touched`), mensajes de error con la clase compartida `FormUtils`, los límites de este enfoque, listas dinámicas con `FormArray`, radios, switches y casillas, patrones y validadores propios (de un campo y de varios) validadores asíncronos y selectores anidados con datos de una API (RF1 a RF11) |
+| [Parte 6: Reactive Forms App](06-reactive-forms-app)     | `06-reactive-forms-app/` | Bootstrap y su grid, un menú lateral con `routerLinkActive`, `FormGroup` y `FormControl`, `FormBuilder` y validadores, el estado del formulario (`valid`, `pristine`, `touched`), mensajes de error con la clase compartida `FormUtils`, los límites de este enfoque, listas dinámicas con `FormArray`, radios, switches y casillas, patrones y validadores propios (de un campo y de varios), validadores asíncronos y selectores anidados con datos de una API (RF1 a RF11) |
 | [Parte 7: Lifecycle Hooks](07-lifecycle-hooks)           | `07-lifecycle-hooks/`  | Los hooks del ciclo de vida de un componente (`ngOnInit`, `ngOnChanges`, `ngDoCheck`, `ngAfterContentInit`, `ngAfterViewInit` y sus versiones `Checked`, `ngOnDestroy`), más `effect` con `onCleanup` y `afterNextRender`/`afterEveryRender`, con una tabla y logs de color (LH1), `ngOnChanges` con un input que cambia desde el padre (LH2) y la diferencia entre una propiedad normal y una señal sin `zone.js` (LH3) |
-| [Parte 8: Maps App](08-maps-app)                         | `08-maps-app/`         | Mapas con Mapbox GL JS: la clave de Mapbox con `.env` y el script `set-envs` (MP1), el mapa en pantalla con un pin y los tropiezos del build de producción (MP2), un control de zoom con una señal, un `effect` y los eventos del mapa (MP3), el título de la página en el navbar con `TitleStrategy` (MP4), las coordenadas del centro, los controles nativos y el botón de volver (MP5), marcadores arrastrables con un pin propio (MP6), una lista de marcadores que se agregan con un clic, con volar y borrar (MP7), un mini mapa reutilizable con `input.required` para las tarjetas de casas (MP8) una limpieza previa al refactor (MP9) el mapa como componente reutilizable `app-map` (MP10) `fullscreen` enlazada a él con `[(zoom)]` y `mapReady` (MP11) `markers` con el clic colgado del mapa de `mapReady` (MP12) los marcadores en un servicio raíz con un `effect` que dibuja los pines (MP13) una señal persistida en `localStorage` (MP14) la última vista de cada mapa guardada (MP15) las clases de los badges en un objeto tipado en vez de un `@source` (MP16) y un pipe propio `lngLat` (MP17) |
-| [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
+| [Parte 8: Maps App](08-maps-app)                         | `08-maps-app/`         | Mapas con Mapbox GL JS: la clave de Mapbox con `.env` y el script `set-envs` (MP1), el mapa en pantalla con un pin y los tropiezos del build de producción (MP2), un control de zoom con una señal, un `effect` y los eventos del mapa (MP3), el título de la página en el navbar con `TitleStrategy` (MP4), las coordenadas del centro, los controles nativos y el botón de volver (MP5), marcadores arrastrables con un pin propio (MP6), una lista de marcadores que se agregan con un clic, con volar y borrar (MP7), un mini mapa reutilizable con `input.required` para las tarjetas de casas (MP8), una limpieza previa al refactor (MP9), el mapa como componente reutilizable `app-map` (MP10), `fullscreen` enlazada a él con `[(zoom)]` y `mapReady` (MP11), `markers` con el clic colgado del mapa de `mapReady` (MP12), los marcadores en un servicio raíz con un `effect` que dibuja los pines (MP13), una señal persistida en `localStorage` (MP14), la última vista de cada mapa guardada (MP15), las clases de los badges en un objeto tipado en vez de un `@source` (MP16) y un pipe propio `lngLat` (MP17); al final, un resumen del refactor y qué tiene de diferente el despliegue |
+| [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista (P1 a P6) |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
-| [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Pasos para dejar un proyecto nuevo igual que los demás: formato, Tailwind y daisyUI, proxy, Coolify, y cómo armar tu propia skill |
+| [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Receta para dejar un proyecto nuevo con las mismas herramientas que los del curso: formato, Tailwind y daisyUI, proxy, Docker y publicación, y cómo automatizarla |
 
 ## Mapa general
+
+Cada carpeta del repositorio con su página y sus módulos, en el orden en que
+se leen. Las tres páginas de referencia (hoja de atajos, formato del código y
+plantilla de un proyecto nuevo) no tienen carpeta ni módulos y no aparecen
+aquí.
 
 ```text
 angular-ufh/
@@ -55,6 +111,8 @@ angular-ufh/
 │                               Módulo P5: proteger las claves: .env, variables y proxy
 │                               Módulo P6: la Action Mirror wiki, línea por línea
 ├── 01-typescript-intro/        Parte 1: TypeScript sin framework  → página 01-typescript-intro
+│   │                           Introducción: qué es TypeScript
+│   │                           Configuración del proyecto: package.json, package-lock.json y tsconfig.json
 │   └── src/topics/
 │       ├── 01-basic-types.ts             Módulo 1: tipos básicos
 │       ├── 02-object-interface.ts        Módulo 2: arrays e interfaces
@@ -83,7 +141,6 @@ angular-ufh/
 │                               Módulo G5: environments y path alias
 │                               Módulo G6: lista de GIFs con input.required y signal
 │                               Módulo G7: pedir datos a una API: fetch, Axios y HttpClient
-│                               Módulo G8: desplegar en Coolify
 │                               Módulo G9: del servicio a la pantalla con signals
 │                               Módulo G10: buscar GIFs reutilizando el servicio
 │                               Módulo G11: historial de búsquedas: menú, ruta y persistencia
@@ -91,55 +148,56 @@ angular-ufh/
 │                               Módulo G13: scroll infinito con paginación por offset
 │                               Módulo G14: depurar con VS Code
 │                               Módulo G15: la clave de Giphy detrás de un proxy
+│                               Módulo G8: desplegar en Coolify (va al final, a propósito)
 ├── 04-country-app/             Parte 4: Country App               → página 04-country-app
-                                Módulo C1: instalar Tailwind CSS y daisyUI
-                                Módulo C2: elegir y cambiar el tema de daisyUI
-                                Módulo C3: rutas por funcionalidad con loadChildren
-                                Módulo C4: un layout con rutas hijas
-                                Módulo C5: componentes compartidos y de funcionalidad
-                                Módulo C6: iconos SVG con data binding
-                                Módulo C7: un menú dirigido por datos
-                                Módulo C8: enlaces internos y externos en un menú
-                                Módulo C9: búsqueda y lista: componentes reutilizables que se hablan
-                                Módulo C10: la clave de REST Countries detrás de un proxy
-                                Módulo C11: un servicio tipado con mapper, carga y error
-                                Módulo C12: pedir los datos con resource
-                                Módulo C13: una búsqueda genérica con rxResource
-                                Módulo C14: una pantalla de detalle con parámetros de ruta
-                                Módulo C15: buscar mientras se escribe, con effect y un retardo
-                                Módulo C16: un caché en el servicio con Map
-                                Módulo C17: botones de región con @for y un tipo de unión
-                                Módulo C18: guardar la búsqueda en la URL con ActivatedRoute y Router
-└── 05-pipes-app/               Parte 5: Pipes App                 → página 05-pipes-app
-                                Módulo PP1: pipes de texto y el título de la ruta
-                                Módulo PP2: pipes de números: number, currency y percent
-                                Módulo PP3: pipes de fecha: date
-                                Módulo PP4: un pipe propio: zona horaria con Intl
-                                Módulo PP5: que se vea bien en el celular: responsive con Tailwind y daisyUI
-                                Módulo PP6: pipes poco comunes: i18nSelect, i18nPlural, slice, json, keyvalue
-                                Módulo PP7: AsyncPipe: promesas y observables
-                                Módulo PP8: un componente compartido: el badge de documentación
-                                Módulo PP9: un pipe propio con argumento: toggleCase
-                                Módulo PP10: constantes: los datos fuera del componente
-                                Módulo PP11: pipes propios con enums: yesNo, colorMap y creatorMap
-                                Módulo PP12: ordenar héroes con sort y switch
-                                Módulo PP13: filtrar héroes y limpiar la búsqueda
-└── 06-reactive-forms-app/      Parte 6: Reactive Forms App        → página 06-reactive-forms-app
-                                Módulo RF1: Bootstrap y el menú lateral
-                                Módulo RF2: FormGroup y FormControl
-                                Módulo RF3: FormBuilder y validadores
-                                Módulo RF4: el estado del formulario
-                                Módulo RF5: mensajes de error con FormUtils
-                                Módulo RF6: cuando el formulario crece
-                                Módulo RF7: listas dinámicas con FormArray
-                                Módulo RF8: radios, switches y casillas
-                                Módulo RF9: validación entre campos y patrones
-                                Módulo RF10: validadores asíncronos
-                                Módulo RF11: selectores anidados con datos del servidor
-└── 07-lifecycle-hooks/         Parte 7: Lifecycle Hooks           → página 07-lifecycle-hooks
-                                Módulo LH1: el orden de los hooks del ciclo de vida
-                                Módulo LH2: ngOnChanges y los inputs
-                                Módulo LH3: propiedad normal y señal
+│                               Módulo C1: instalar Tailwind CSS y daisyUI
+│                               Módulo C2: elegir y cambiar el tema de daisyUI
+│                               Módulo C3: rutas por funcionalidad con loadChildren
+│                               Módulo C4: un layout con rutas hijas
+│                               Módulo C5: componentes compartidos y de funcionalidad
+│                               Módulo C6: iconos SVG con data binding
+│                               Módulo C7: un menú dirigido por datos
+│                               Módulo C8: enlaces internos y externos en un menú
+│                               Módulo C9: búsqueda y lista: componentes reutilizables que se hablan
+│                               Módulo C10: la clave de REST Countries detrás de un proxy
+│                               Módulo C11: un servicio tipado con mapper, carga y error
+│                               Módulo C12: pedir los datos con resource
+│                               Módulo C13: una búsqueda genérica con rxResource
+│                               Módulo C14: una pantalla de detalle con parámetros de ruta
+│                               Módulo C15: buscar mientras se escribe, con effect y un retardo
+│                               Módulo C16: un caché en el servicio con Map
+│                               Módulo C17: botones de región con @for y un tipo de unión
+│                               Módulo C18: guardar la búsqueda en la URL con ActivatedRoute y Router
+├── 05-pipes-app/               Parte 5: Pipes App                 → página 05-pipes-app
+│                               Módulo PP1: pipes de texto y el título de la ruta
+│                               Módulo PP2: pipes de números: number, currency y percent
+│                               Módulo PP3: pipes de fecha: date
+│                               Módulo PP4: un pipe propio: zona horaria con Intl
+│                               Módulo PP5: que se vea bien en el celular: responsive con Tailwind y daisyUI
+│                               Módulo PP6: pipes poco comunes: i18nSelect, i18nPlural, slice, json, keyvalue
+│                               Módulo PP7: AsyncPipe: promesas y observables
+│                               Módulo PP8: un componente compartido: el badge de documentación
+│                               Módulo PP9: un pipe propio con argumento: toggleCase
+│                               Módulo PP10: constantes: los datos fuera del componente
+│                               Módulo PP11: pipes propios con enums: yesNo, colorMap y creatorMap
+│                               Módulo PP12: ordenar héroes con sort y switch
+│                               Módulo PP13: filtrar héroes y limpiar la búsqueda
+├── 06-reactive-forms-app/      Parte 6: Reactive Forms App        → página 06-reactive-forms-app
+│                               Módulo RF1: Bootstrap y el menú lateral
+│                               Módulo RF2: FormGroup y FormControl
+│                               Módulo RF3: FormBuilder y validadores
+│                               Módulo RF4: el estado del formulario
+│                               Módulo RF5: mensajes de error con FormUtils
+│                               Módulo RF6: cuando el formulario crece
+│                               Módulo RF7: listas dinámicas con FormArray
+│                               Módulo RF8: radios, switches y casillas
+│                               Módulo RF9: validación entre campos y patrones
+│                               Módulo RF10: validadores asíncronos
+│                               Módulo RF11: selectores anidados con datos del servidor
+├── 07-lifecycle-hooks/         Parte 7: Lifecycle Hooks           → página 07-lifecycle-hooks
+│                               Módulo LH1: el orden de los hooks del ciclo de vida
+│                               Módulo LH2: ngOnChanges y los inputs
+│                               Módulo LH3: propiedad normal y señal
 └── 08-maps-app/                Parte 8: Maps App                  → página 08-maps-app
                                 Módulo MP1: la clave de Mapbox y el script set-envs
                                 Módulo MP2: el mapa en pantalla
@@ -164,6 +222,10 @@ angular-ufh/
 
 ## Ruta recomendada
 
+El orden en que conviene leer las partes y, dentro de cada una, sus módulos.
+La columna «Etapa» es el número o el prefijo del módulo en su página; la de
+«Resultado esperado», lo que tienes que poder hacer al terminarlo.
+
 **Parte 1: TypeScript** ([01-typescript-intro](01-typescript-intro))
 
 | Etapa | Tema                                       | Resultado esperado                                     |
@@ -187,6 +249,7 @@ angular-ufh/
 
 | Etapa | Tema                                       | Resultado esperado                                                |
 | ----- | ------------------------------------------ | ----------------------------------------------------------------- |
+| —     | Qué es Angular y mitos                     | Saber qué es un framework opinionado y qué mitos ya no son ciertos |
 | A1    | Angular: framework y bloques fundamentales | Reconocer cada pieza de Angular y su forma actual                 |
 | A2    | Crear un proyecto con `ng new`             | Crear un proyecto y entender `angular.json` y los `tsconfig`      |
 | A3    | Estructura de carpetas por defecto         | Saber qué hay en cada carpeta, y estilos globales y de componente |
@@ -194,6 +257,9 @@ angular-ufh/
 | A5    | Desplegar en Coolify                       | Publicar la SPA con Docker, Nginx, Coolify y Cloudflare           |
 
 **Parte 3: GIFs App** ([03-gifs-app](03-gifs-app))
+
+El Módulo G8 va al final, después del G15: se publica la aplicación cuando la
+clave de la API ya está protegida.
 
 | Etapa | Tema                           | Resultado esperado                                |
 | ----- | ------------------------------ | ------------------------------------------------- |
@@ -204,7 +270,6 @@ angular-ufh/
 | G5    | Environments y path alias      | Valores por modo y rutas de import cortas         |
 | G6    | Lista de GIFs                  | Pasar datos de padre a hijo con `input.required`  |
 | G7    | `fetch`, Axios y `HttpClient`  | Saber por qué Angular usa `HttpClient`            |
-| G8    | Desplegar en Coolify           | Publicar la app y pasar claves sin subirlas a git |
 | G9    | Del servicio a la pantalla     | Seguir un dato: servicio, signal, página y lista  |
 | G10   | Buscar GIFs                    | Reutilizar el servicio y tipar los parámetros     |
 | G11   | Historial de búsquedas         | Menú dinámico, ruta con parámetro y persistencia  |
@@ -212,6 +277,7 @@ angular-ufh/
 | G13   | Scroll infinito                | Paginar con offset y detectar el final del scroll |
 | G14   | Depurar con VS Code            | Configurar launch.json y usar breakpoints         |
 | G15   | La clave detrás de un proxy    | Mantener una clave de API fuera del navegador     |
+| G8    | Desplegar en Coolify           | Publicar la app y pasar claves sin subirlas a git |
 
 **Parte 4: Country App** ([04-country-app](04-country-app))
 
@@ -251,8 +317,8 @@ angular-ufh/
 | PP9   | Pipe propio con argumento       | Crear `toggleCase` con `@Pipe`, un parámetro con valor por defecto y un tipo de unión |
 | PP10  | Constantes                      | Sacar datos y direcciones a `app.constants.ts` y pasar a una señal lo que cambia |
 | PP11  | Pipes propios con enums         | Traducir booleanos y `enum` con `yesNo`, `colorMap` y `creatorMap`, y encadenar pipes |
-| PP12  | Ordenar héroes | Entender el comparador de `sort`, los empates, `localeCompare`, booleanos y enums ([módulo](05-pipes-app#módulo-pp12-ordenar-héroes-con-sort-y-switch)) |
-| PP13  | Filtrar y limpiar | Encadenar `heroFilter` y `heroSortBy`, entender las referencias y pasar `#searchInput` al reset ([módulo](05-pipes-app#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda)) |
+| PP12  | Ordenar héroes                  | Entender el comparador de `sort`, los empates, `localeCompare`, booleanos y enums |
+| PP13  | Filtrar y limpiar               | Encadenar `heroFilter` y `heroSortBy`, entender las referencias y pasar `#searchInput` al reset |
 
 **Parte 6: Reactive Forms App** ([06-reactive-forms-app](06-reactive-forms-app))
 
@@ -299,13 +365,14 @@ angular-ufh/
 | MP15  | La última vista guardada        | `zoomLevel` y `coordinates` persistidos por página, el centro guardado como `[center]` inicial de `app-map` (que lo lee una vez) y `(centerChange)` para mantenerlo al día |
 | MP16  | Clases de badge con una fuente  | `BADGE_CLASS: Record<ColorKey, string>` con las clases escritas enteras (Tailwind las ve, el compilador exige una por color), `[class]` que se suma a las fijas, y cuándo sí usar `@source inline` |
 | MP17  | Un pipe propio: `lngLat`        | `@Pipe` + `transform(valor, decimales)`, `formatNumber` con `LOCALE_ID` para el mismo formato que `number`, puro por defecto (se reejecuta sólo si cambia la referencia) y `''` para `null` |
+| —     | Resumen del refactor y despliegue | Contar cómo estaba y cómo quedó el código (MP9 a MP17) y qué tiene de diferente publicar esta app (la clave en el build, no en Nginx) |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 
 Esta página es transversal: no enseña Angular, sino cómo llega a internet lo
 que escribes. Léela después del
-[Módulo A5](02-bases#módulo-a5-desplegar-en-coolify), cuando ya tengas una
-app publicada.
+[Módulo A5 de la Parte 2](02-bases#módulo-a5-desplegar-en-coolify), cuando ya
+tengas una app publicada.
 
 | Etapa | Tema                                 | Resultado esperado                                         |
 | ----- | ------------------------------------ | ---------------------------------------------------------- |

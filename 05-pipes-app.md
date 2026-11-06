@@ -1,52 +1,92 @@
 # Parte 5: Pipes App
 
-Una aplicación pequeña para aprender **pipes**: las piezas de Angular que
-cambian cómo se **muestra** un valor en la plantilla (mayúsculas, números con
-decimales, monedas, porcentajes). Al trabajar con listas también aprenderás a
-distinguir una copia de una modificación del array original. Es una aplicación
-Angular 22 creada con `ng new`, con Tailwind CSS y daisyUI para el aspecto,
-igual que la [Parte 4: Country App](04-country-app). Aquí no hay API: cada
-pantalla es una prueba de un grupo de pipes. El único servicio es
+Una aplicación pequeña para aprender **pipes** (tuberías): las piezas de
+Angular que cambian cómo se **muestra** un valor en la plantilla (mayúsculas,
+números con decimales, monedas, porcentajes, fechas) sin tocar el dato
+guardado. Es una aplicación Angular 22 creada con `ng new`, con Tailwind CSS
+(clases de utilidad para los estilos) y daisyUI (componentes ya diseñados sobre
+Tailwind: botones, tarjetas, barras de navegación) para el aspecto, igual que
+la [Parte 4: Country App](04-country-app); cómo se instalan los dos está en el
+[Módulo C1 de esa parte](04-country-app#módulo-c1-instalar-tailwind-css-y-daisyui).
+Aquí no hay API ni claves: cada pantalla (`basic`, `numbers`, `uncommon` y
+`custom`) es una prueba de un grupo de pipes. El único servicio es
 `LocaleService`, que guarda el idioma elegido
-([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
+([Módulo PP3](#módulo-pp3-pipes-de-fecha-date)). Al trabajar con listas
+también aprenderás a distinguir una copia de una modificación del array
+original.
+
+**Si llegaste aquí desde un buscador:** esta página es la quinta parte de una
+guía de estudio de Angular. `angular-ufh` es el repositorio de estudio de un
+curso de Angular: cada carpeta numerada (`01-typescript-intro`, `02-bases`, …
+`08-maps-app`) es un proyecto independiente que se construye a lo largo de la
+parte correspondiente, y cada parte tiene su página en esta wiki. Lo que esta
+página enseña vale para cualquier proyecto de Angular; no hace falta el
+repositorio. Para seguirla en el tuyo: crea una app con `ng new` (pregunta por
+pregunta, en el
+[Módulo A2 de la Parte 2 (Angular)](02-bases#módulo-a2-crear-un-proyecto-con-ng-new)),
+instala Tailwind y daisyUI si quieres el mismo aspecto (o usa tus propios
+estilos: los pipes no dependen de eso) y copia el código de cada módulo. Los
+nombres de archivo que se citan (`src/app/pipes/time-zone.pipe.ts`) son los
+del proyecto; puedes usar otros.
 
 **Proyecto:** `05-pipes-app/`. **Sitio publicado:**
-[angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic). Ábrelo
-mientras lees. Para correrlo
-en local usa `npm start` dentro de la carpeta (`http://localhost:4200/`).
+[angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic). Es la
+misma app, publicada con Coolify, el panel que el autor usa para compilar y
+publicar cada proyecto en un subdominio (cómo se configura está en el
+[Módulo A5 de la Parte 2](02-bases#módulo-a5-desplegar-en-coolify); sirve
+cualquier otro hosting). Ábrelo mientras lees: cada módulo describe algo que
+se ve ahí. Para correrlo en local, dentro de la carpeta: `npm install` y
+`npm start` (`http://localhost:4200/`, que redirige a `/basic`). Hace falta
+Node 24.
 
-Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
-los pipes de texto, los de números, los de fecha, un pipe propio, el diseño responsive,
-los pipes poco comunes, `AsyncPipe`, un componente compartido, un segundo pipe
-propio con argumento, un archivo de constantes, pipes propios sobre `enum`,
-ordenación de arrays y búsqueda con un campo que se puede limpiar.
+Esta página va creciendo: cada módulo nuevo se agrega al final.
 
 **Qué vas a aprender:**
 
-- **Texto, números y fechas.** Dar formato a los valores, leer el título de la
-  ruta y elegir idioma y zona horaria
-  ([Módulo PP1](#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta),
-  [Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent),
-  [Módulo PP3](#módulo-pp3-pipes-de-fecha-date)).
-- **Pipes propios y presentación.** Crear `timeZone` con `Intl`, adaptar la
-  pantalla al celular y compartir el badge de documentación con `input()`,
-  `computed()` y proyección de contenido
-  ([Módulo PP4](#módulo-pp4-un-pipe-propio-zona-horaria-con-intl),
-  [Módulo PP5](#módulo-pp5-que-se-vea-bien-en-el-celular-responsive-con-tailwind-y-daisyui),
-  [Módulo PP8](#módulo-pp8-un-componente-compartido-el-badge-de-documentación)).
-- **Otros valores y tareas que terminan después.** Elegir frases, cortar listas,
-  recorrer objetos y mostrar promesas y observables con `AsyncPipe`
-  ([Módulo PP6](#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue),
-  [Módulo PP7](#módulo-pp7-asyncpipe-promesas-y-observables)).
-- **Argumentos, constantes y enums.** Crear `toggleCase`, separar los datos del
-  componente y traducir booleanos y enums con `yesNo`, `colorMap` y `creatorMap`
-  ([Módulo PP9](#módulo-pp9-un-pipe-propio-con-argumento-togglecase),
-  [Módulo PP10](#módulo-pp10-constantes-los-datos-fuera-del-componente),
-  [Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap)).
-- **Ordenar y buscar héroes.** Entender el comparador de `sort`, los empates,
-  `localeCompare`, el filtrado y las referencias; pasar `#searchInput` al reset
-  ([Módulo PP12](#módulo-pp12-ordenar-héroes-con-sort-y-switch),
-  [Módulo PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda)).
+- [Módulo PP1](#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta): **Pipes de
+  texto y el título de la ruta.** Qué es un pipe, `lowercase`, `uppercase` y
+  `titlecase`, y leer el `title` de la ruta con `ActivatedRoute` para pasarlo
+  a un componente compartido.
+- [Módulo PP2](#módulo-pp2-pipes-de-números-number-currency-y-percent):
+  **Pipes de números.** `number`, `currency` y `percent`, y qué significa el
+  formato `'1.2-2'`.
+- [Módulo PP3](#módulo-pp3-pipes-de-fecha-date): **Pipes de fecha.** Formatos
+  predefinidos y propios de `date`, el idioma de toda la app con `LOCALE_ID` y
+  un servicio que lo cambia, y un reloj que avanza con un `effect`.
+- [Módulo PP4](#módulo-pp4-un-pipe-propio-zona-horaria-con-intl): **Un pipe
+  propio: zona horaria con `Intl`.** Por qué `'GMT-4'` falla con el horario de
+  verano, qué es `Intl` y cómo se escribe un pipe que recibe argumentos.
+- [Módulo PP5](#módulo-pp5-que-se-vea-bien-en-el-celular-responsive-con-tailwind-y-daisyui):
+  **Responsive con Tailwind y daisyUI.** Tarjetas apiladas en el celular y en
+  fila en pantallas grandes, y un navbar con menú desplegable.
+- [Módulo PP6](#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue):
+  **Pipes poco comunes.** Elegir frases con `i18nSelect` e `i18nPlural`,
+  cortar listas con `slice`, ver objetos con `json` y recorrerlos con
+  `keyvalue`.
+- [Módulo PP7](#módulo-pp7-asyncpipe-promesas-y-observables): **`AsyncPipe`.**
+  Mostrar promesas y observables sin `subscribe()`, y encender y apagar la
+  suscripción con una señal y un `@if`.
+- [Módulo PP8](#módulo-pp8-un-componente-compartido-el-badge-de-documentación):
+  **Un componente compartido.** El badge de documentación con `input()`,
+  `computed()` y proyección de contenido, y por qué Tailwind necesita las
+  clases escritas enteras.
+- [Módulo PP9](#módulo-pp9-un-pipe-propio-con-argumento-togglecase): **Un pipe
+  propio con argumento.** `toggleCase`, el más pequeño posible, con un valor
+  por defecto y un botón que cambia el argumento.
+- [Módulo PP10](#módulo-pp10-constantes-los-datos-fuera-del-componente):
+  **Constantes.** Sacar los datos de ejemplo y las direcciones a un archivo y
+  separarlos de los tipos.
+- [Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap):
+  **Pipes propios con enums.** `yesNo`, `colorMap` y `creatorMap`, el mapeo
+  inverso de un `enum` y un objeto con claves calculadas para asociar cada
+  opción con un valor.
+- [Módulo PP12](#módulo-pp12-ordenar-héroes-con-sort-y-switch): **Ordenar con
+  `sort` y `switch`.** Qué devuelve el comparador, los empates,
+  `localeCompare` y por qué el pipe ordena una copia.
+- [Módulo PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda): **Filtrar
+  y limpiar la búsqueda.** `filter`, la referencia de plantilla
+  `#searchInput`, el orden filtrar-ordenar y un `index.ts` para agrupar los
+  imports.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -54,8 +94,12 @@ entrevista con su respuesta.
 
 Esta página es una parte de la [guía de estudio](study-guide); allí están el
 mapa general y la ruta recomendada. Conviene haber visto antes la
-[Parte 4: Country App](04-country-app), de donde viene la configuración de
-Tailwind CSS y daisyUI.
+[Parte 4: Country App](04-country-app), de donde vienen la configuración de
+Tailwind CSS y daisyUI y la idea de componente compartido
+([Módulo C5](04-country-app#módulo-c5-componentes-compartidos-y-de-funcionalidad)),
+y la [Parte 2: Angular](02-bases), que presenta las señales (*signals*) y el
+control flow (`@if`, `@for`) que aquí se usan desde el primer módulo. La parte
+siguiente es la [Parte 6: Reactive Forms App](06-reactive-forms-app).
 
 ---
 
@@ -65,9 +109,11 @@ Tailwind CSS y daisyUI.
 
 ### El problema que resuelve
 
-Tienes el texto `'HomErO ThOMPsoN'` guardado en una señal. Quieres mostrarlo
-como `Homero Thompson`, pero **sin cambiar el dato guardado**: otra parte del
-programa puede necesitarlo tal cual. Si lo arreglas en la clase tendrías que
+Tienes el texto `'HomErO ThOMPsoN'` guardado en una señal (*signal*: una
+caja con un valor que avisa cuando cambia; se lee llamándola, `nameTitle()`.
+Las presenta la [Parte 2 (Angular), en «Signals: un dato que avisa cuando cambia»](02-bases#signals-un-dato-que-avisa-cuando-cambia)).
+Quieres mostrarlo como `Homero Thompson`, pero **sin cambiar el dato
+guardado**: otra parte del programa puede necesitarlo tal cual. Si lo arreglas en la clase tendrías que
 crear una segunda variable por cada forma de mostrarlo.
 
 Un **pipe** (tubería) resuelve eso en la plantilla: toma un valor, lo
@@ -121,8 +167,10 @@ pantalla muestra `Original: ...` para que veas que el dato no cambió.
 - Los pipes de este módulo son **puros**: con el mismo valor devuelven siempre
   el mismo resultado, así que Angular sólo los vuelve a ejecutar cuando el
   valor cambia, no en cada revisión de la pantalla.
-- Como los componentes son *standalone*, cada pipe se importa en el `imports`
-  del componente. Si lo olvidas, la plantilla no compila.
+- Como los componentes son *standalone* (no pertenecen a ningún módulo de
+  Angular: cada uno declara en `imports` lo que usa su plantilla), cada pipe
+  se importa en el `imports` del componente. Si lo olvidas, la plantilla no
+  compila.
 - Se pueden encadenar: `{{ name() | lowercase | titlecase }}`.
 
 ### Leer el título de la ruta
@@ -137,14 +185,22 @@ Cada ruta de `app.routes.ts` tiene su `title`:
 },
 ```
 
-Dentro del componente, `ActivatedRoute` sabe en qué ruta está. Su propiedad
+`loadComponent` carga la página sólo cuando se entra en la ruta (carga
+perezosa, *lazy loading*); cómo se arman estas rutas está en el
+[Módulo G2 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g2-rutas-con-carga-perezosa).
+
+Dentro del componente, `ActivatedRoute` sabe en qué ruta está; `inject()` le
+pide a Angular esa pieza, sin constructor. Su propiedad
 `snapshot.title` es una **foto** del título en el momento de crear el
 componente: un `string` (o `undefined` si la ruta no tiene título), no una
 señal. Por eso en la página se escribe `title`, **sin paréntesis**. Escribir
 `title()` falla, porque `title` no es una función.
 
-El `h1` no está en la página: está en el componente compartido `app-title`, y
-la página le pasa el título como input:
+El `h1` no está en la página: está en el componente compartido `app-title`
+(`src/app/components/title/`; compartido porque lo usan las cuatro páginas),
+y la página le pasa el título como input. `input.required()` es la forma de
+recibir un dato del padre que se presentó en el
+[Módulo G6 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal):
 
 ```html
 <app-title [title]="title!" />
@@ -417,7 +473,9 @@ export const appConfig: ApplicationConfig = {
 ```
 
 El `app.config.ts` real del proyecto no usa `useValue`: el idioma sale de un
-servicio, `LocaleService`, con una fábrica. Se ve más abajo, en «Cambiar el
+servicio, `LocaleService`, con una fábrica. Un servicio es una clase que
+Angular crea una sola vez y comparte entre los componentes que la piden con
+`inject()`; aquí guarda el idioma elegido. Se ve más abajo, en «Cambiar el
 idioma mientras la app corre».
 
 Si un idioma **no está registrado**, los pipes fallan. Es la causa más común de
@@ -480,8 +538,9 @@ changeLocale(newLocale: AvailableLocale) {
 La trampa: Angular llama a la fábrica **una sola vez**, al arrancar, y los
 pipes leen `LOCALE_ID` al crearse. Cambiar la señal del servicio después no
 cambia el idioma de los pipes que ya existen. Por eso `changeLocale` guarda el
-idioma en `localStorage` y **recarga la página**: al arrancar de nuevo, la
-fábrica lee el idioma guardado.
+idioma en `localStorage` (el almacenamiento del navegador que sobrevive a
+recargar la página y a cerrarla) y **recarga la página**: al arrancar de
+nuevo, la fábrica lee el idioma guardado.
 
 Si quisieras cambiar sin recargar, habría que pasar el idioma como tercer
 argumento de cada pipe (`{{ fecha | date: 'fullDate' : undefined : idioma() }}`).
@@ -489,7 +548,10 @@ argumento de cada pipe (`{{ fecha | date: 'fullDate' : undefined : idioma() }}`)
 ### Una fecha que avanza sola
 
 En la página `basic` la hora se mueve cada segundo. Para lograrlo, un `effect`
-cambia la señal con un temporizador:
+cambia la señal con un temporizador. Un `effect` es una función que Angular
+ejecuta al crear el componente y vuelve a ejecutar cada vez que cambia una
+señal que lee por dentro; la [Parte 2 (Angular), en «Efectos y `localStorage`»](02-bases#efectos-y-localstorage-persistir-de-verdad),
+lo usa para guardar datos:
 
 ```ts
 customDate = signal(new Date())
@@ -888,6 +950,10 @@ celular, todo apilado; en una pantalla grande, en fila.
 
 ### El código
 
+Tailwind y daisyUI ya están instalados desde el
+[Módulo C1 de la Parte 4 (Country App)](04-country-app#módulo-c1-instalar-tailwind-css-y-daisyui);
+aquí sólo se usan sus clases.
+
 **Las tarjetas (`stats`).** daisyUI las pone en fila por defecto. Se les indica
 que sean verticales y que pasen a horizontales en pantallas grandes:
 
@@ -927,6 +993,11 @@ botón de hamburguesa; desde pantallas medianas, vuelven a verse en la barra:
   <!-- el menú horizontal de siempre -->
 </div>
 ```
+
+`@for` recorre la lista de rutas (el control flow de Angular, presentado en la
+[Parte 2 (Angular), en «El nuevo control flow»](02-bases#el-nuevo-control-flow-for-if-y-let));
+`routerLink` navega sin recargar y `routerLinkActive` marca el link de la
+página actual, las dos directivas vistas en esa misma parte.
 
 Y en la clase del navbar:
 
@@ -1063,6 +1134,9 @@ Con una lista de personajes en pantalla aparecen preguntas que `uppercase` y
 
 Para cada una hay un pipe. Todos están en la página `uncommon` de la app, y por
 eso se llaman «poco comunes»: no se usan todos los días, pero ahorran código.
+El `i18n` de los dos primeros es la abreviatura de *internationalization*
+(internacionalización: una «i», 18 letras y una «n»), porque sirven para
+adaptar textos a cada idioma.
 
 ### `i18nSelect`: elegir una frase según un valor
 
@@ -1248,7 +1322,11 @@ parámetros que recibe: cero. Para leer el arreglo hay que llamar a la señal,
 ### El problema que resuelve
 
 Una promesa o un observable entregan su valor **más tarde**: la promesa a los 2
-segundos, el observable cada segundo. Normalmente tendrías que escribir
+segundos, el observable cada segundo. Una promesa (*Promise*) es un valor de
+JavaScript que llega una sola vez; un observable (de RxJS, la librería que
+Angular trae para trabajar con valores que llegan con el tiempo) es una fuente
+que puede entregar muchos valores, y hay que **suscribirse** para recibirlos.
+Normalmente tendrías que escribir
 `subscribe()` o `.then()` en la clase, guardar el resultado en una variable y,
 para observables, acordarte de cancelar la suscripción al salir.
 
@@ -1304,8 +1382,8 @@ isSubscribed = signal(false)
 }
 ```
 
-`interval(1000)` emite 0, 1, 2, 3… un número por segundo y nunca termina. El
-`tap` solo escribe cada valor en la consola, para que veas si la suscripción
+`interval(1000)` (de `rxjs`) emite 0, 1, 2, 3… un número por segundo y nunca
+termina. El `tap` (también de `rxjs`) solo escribe cada valor en la consola, para que veas si la suscripción
 sigue viva. Un observable puede emitir muchas veces, y el pipe actualiza la
 pantalla con cada valor nuevo. `isSubscribed` arranca en `false`: el contador
 no corre hasta que pulsas «Subscribe».
@@ -1450,11 +1528,16 @@ copiado en una docena de lugares: para cambiar el color, el texto o la forma de
 abrir el link tendrías que tocarlos todos, y es fácil que uno quede distinto.
 
 Un **componente compartido** resuelve eso: el link se escribe una vez
-(`app-docs-link`) y cada sección solo dice qué pipe quiere.
+(`app-docs-link`, en `src/app/components/docs-link/`) y cada sección solo dice
+qué pipe quiere. La regla de qué va en `components/` y qué en cada página es
+la del [Módulo C5 de la Parte 4 (Country App)](04-country-app#módulo-c5-componentes-compartidos-y-de-funcionalidad).
 
 ### El código
 
-El componente recibe cuatro datos con `input()`:
+El componente recibe cuatro datos con `input()`, la forma de recibir datos
+del padre que se presentó en el
+[Módulo G6 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal),
+y calcula dos con `computed()`, una señal derivada de otras:
 
 ```ts
 export class DocsLinkComponent {
@@ -1527,7 +1610,10 @@ un color mal escrito falle al compilar en vez de verse mal en pantalla.
 ### Poner el badge junto al título de una card
 
 La card (`app-card`) no sabe nada de documentación. Solo reserva un lugar junto
-al título para lo que sea un `app-docs-link`, con `select` en `ng-content`:
+al título para lo que sea un `app-docs-link`, con `select` en `ng-content`.
+Esto se llama **proyección de contenido** (*content projection*): lo que el
+padre escribe entre `<app-card>` y `</app-card>` se muestra dentro del
+componente, donde esté `<ng-content>`:
 
 ```html
 <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -1553,7 +1639,8 @@ izquierdo automático) empuja los badges a la derecha de la fila.
 - El link abre una pestaña nueva, así que lleva `rel="noopener noreferrer"`: la
   página nueva no puede controlar la pestaña de origen.
 - Para accesibilidad: el texto visible es corto («Docs»), y un texto oculto
-  (`sr-only`) le dice al lector de pantalla a qué pipe corresponde y que se abre
+  (`sr-only`, la clase de Tailwind que esconde el texto a la vista pero no al
+  lector de pantalla) le dice al lector de pantalla a qué pipe corresponde y que se abre
   una pestaña nueva. El nombre también sale como tooltip (`title`).
 
 ### Errores comunes
@@ -1817,12 +1904,16 @@ export interface Character {
 Hay dos clases de datos en el archivo:
 
 - **Direcciones** (`EXTERNAL_WIKI_URL`, `EXTERNAL_ORGANIZATION_URL`): las usan el
-  navbar y el footer para sus links.
+  navbar y el footer para sus links. La primera es la dirección pública de
+  esta misma página (la wiki se publica como sitio web en
+  `angular-wiki.reskyon.com`); la segunda, la del perfil de GitHub del autor.
+  En tu proyecto serían las direcciones que quieras enlazar.
 - **Datos de ejemplo** (`characterOne`, `characterTwo`, `characterThree`,
   `characterList`, `heroes`): los usan las páginas para probar los pipes.
   `heroes` es la lista de la tabla de la página `custom`.
 - **`ColorMap`**: el código hexadecimal de cada `Color`; lo usa el pipe
-  `colorMap` ([Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap)).
+  `colorMap` ([Módulo PP11](#módulo-pp11-pipes-propios-con-enums-yesno-colormap-y-creatormap),
+  el siguiente).
 
 Y así se usan. La página `custom` toma el nombre del personaje y lo guarda en
 una señal para pasárselo al pipe:
@@ -1859,9 +1950,13 @@ import { EXTERNAL_WIKI_URL } from '../../constants/app.constants'
   como el objeto lo comparten todas las páginas, el cambio se ve en todas. Si
   necesitas cambiarlo, haz una copia (`{ ...characterOne }`) o usa una señal.
 - **Meter claves secretas en el archivo de constantes**: va al navegador y
-  cualquiera la ve. Una clave secreta va siempre por el proxy (ver la
-  [Parte 3: Gifs App](03-gifs-app)). Una dirección pública como la de la wiki
-  sí puede estar aquí.
+  cualquiera la ve. Una clave secreta va siempre por un proxy, un servidor
+  intermedio que agrega la clave antes de reenviar la petición a la API; cómo
+  se arma está en el
+  [Módulo G15 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)
+  y, como receta general, en el
+  [Módulo P5 de la página de CI/CD](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy).
+  Una dirección pública como la de la wiki sí puede estar aquí.
 - **Copiar el mismo dato en dos componentes** en vez de importarlo.
 - **Un solo archivo gigante** cuando el proyecto crece: conviene separar por
   tema (direcciones, personajes) si el archivo ya no se lee de un vistazo.
@@ -2032,9 +2127,13 @@ heroes = signal<Hero[]>(heroes)
 creator = Creator
 ```
 
-En esta etapa anterior a la búsqueda y la ordenación, la plantilla recorre la
-señal con un `@for`, y colorea la editorial comparando
-con `creator.DC` y `creator.Marvel`, no con los números:
+En esta etapa anterior a la búsqueda y la ordenación (que se agregan en los
+[Módulos PP12](#módulo-pp12-ordenar-héroes-con-sort-y-switch) y
+[PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda), al final de esta
+página), la plantilla recorre la señal con un `@for`, y colorea la editorial
+comparando con `creator.DC` y `creator.Marvel`, no con los números. Está
+recortada: la tabla real tiene además la columna `#` y las clases de color de
+«Flight?» que se explican más abajo:
 
 ```html
 @for (hero of heroes(); track hero.id; let i = $index) {
@@ -2492,8 +2591,8 @@ sortedNumbers === numbers // true
 Por eso el pipe no ordena el array que recibe: primero hace una copia con
 `const sorted = [...value]` y ordena esa copia. `[...value]` crea un array
 nuevo con los mismos elementos; `sort` modifica la copia y el array de partida
-conserva su orden. El [Módulo PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda)
-explica qué pasaba en la tabla sin esa copia.
+conserva su orden. El [Módulo PP13](#módulo-pp13-filtrar-héroes-y-limpiar-la-búsqueda),
+el siguiente, explica qué pasaba en la tabla sin esa copia.
 
 ```ts
 const original = [10, 2, 5]
@@ -2729,9 +2828,10 @@ ya no hace falta asignar `searchInput.value`.
 
 ### Agrupar los imports con `index.ts`
 
-El nuevo `src/app/pipes/index.ts` importa y exporta los pipes de esa carpeta.
-Este archivo de entrada común se suele llamar *barrel*. El componente los
-importa así:
+El archivo `src/app/pipes/index.ts` importa y exporta los siete pipes de esa
+carpeta. Este archivo de entrada común se suele llamar *barrel* (barril). Así
+el componente los importa todos desde una sola ruta, `'../../pipes'`, en vez
+de un `import` por archivo:
 
 ```ts
 import {

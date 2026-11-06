@@ -1,7 +1,12 @@
 # Hoja de atajos de Angular
 
-Referencia rápida para consultar mientras escribes código. La teoría está en
-la [guía de estudio](study-guide).
+Esta página es una hoja de atajos (*cheat sheet*): la sintaxis de Angular
+resumida en tablas y ejemplos cortos, para mirar mientras escribes código, sin
+la explicación. La teoría, con los proyectos de ejemplo del repositorio de
+estudio `angular-ufh`, está en las partes de la
+[guía de estudio](study-guide); cuando una entrada de aquí se explica en un
+módulo concreto, el enlace lleva a él. **Legacy** marca la forma antigua de
+escribir lo mismo, para que la reconozcas en código ajeno sin copiarla.
 
 Cubre los mismos temas que la
 [hoja de atajos de Angular de Fernando Herrera](https://github.com/Klerith/mas-talento/blob/main/angular/angular-cheat-sheet.pdf),
@@ -79,7 +84,9 @@ Banderas útiles:
 >
 > **Legacy:** los proyectos anteriores a Angular 20 generan los archivos con
 > sufijo (`hero-card.component.ts`, `hero.service.ts`). Hoy el CLI los crea
-> sin sufijo (`hero-card.ts`).
+> sin sufijo (`hero-card.ts`). Los proyectos de `angular-ufh` conservan el
+> sufijo a propósito (`map.component.ts`, `country.service.ts`), como
+> convención del repositorio; las dos formas funcionan igual.
 
 ## Sintaxis de templates
 
@@ -247,6 +254,31 @@ export class HeroCard {
 
 Ojo: un `input()` es un signal, así que se lee con paréntesis (`this.hero()`).
 
+**Un elemento del propio template.** `viewChild` busca un elemento marcado con
+`#nombre` en el HTML del componente y lo entrega como signal. Del componente
+`app-map` de la Parte 8 (Maps App):
+
+```html
+<div #map class="h-full w-full"></div>
+```
+
+```ts
+private readonly mapContainer = viewChild.required<ElementRef<HTMLDivElement>>('map')
+
+ngAfterViewInit() {
+  const container = this.mapContainer().nativeElement   // el div real del navegador
+}
+```
+
+- `.required` avisa si el elemento no existe; sin él, el signal puede ser
+  `undefined` hasta que la vista se dibuja.
+- Se lee cuando la vista ya existe (`ngAfterViewInit` o `afterNextRender`),
+  nunca en el constructor.
+- Se explica al crear el mapa, en el
+  [Módulo MP2 de la Parte 8 (Maps App)](08-maps-app#módulo-mp2-el-mapa-en-pantalla),
+  y antes, para medir un `div` con scroll, en el
+  [Módulo G13 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g13-scroll-infinito-con-paginación-por-offset).
+
 > **Legacy:** los decoradores de propiedad. No están obsoletos, pero el código
 > nuevo usa las funciones.
 >
@@ -278,6 +310,21 @@ Ojo: un `input()` es un signal, así que se lee con paréntesis (`this.hero()`).
 export class HeroList {
   private heroService = inject(HeroService)
 }
+```
+
+El servicio que se pide se declara como una instancia única para toda la app:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class HeroService {}
+```
+
+Desde Angular 22 hay una forma corta que significa exactamente lo mismo,
+`@Service()`; así están escritos los servicios de la Parte 8 (Maps App):
+
+```ts
+@Service()
+export class AppTitleStrategy extends TitleStrategy {}
 ```
 
 > **Legacy:** pedir la dependencia como parámetro del constructor. No está
@@ -316,6 +363,21 @@ con signals, varios se necesitan menos:
 | `ngOnChanges` para reaccionar a un `@Input` | `computed()` o `effect()` sobre un `input()`         |
 | `ngOnDestroy` para cerrar suscripciones    | `takeUntilDestroyed()`: corta la suscripción sola cuando el componente se destruye |
 | `ngAfterViewInit` para tocar el DOM        | `afterNextRender()`: corre una vez, cuando lo que dibujó el componente ya está en pantalla |
+| `ngAfterViewChecked` para repetir algo tras cada dibujo | `afterEveryRender()`: corre después de cada dibujo; conviene que sea liviano |
+
+`afterNextRender` y `afterEveryRender` no son métodos que se implementan: son
+funciones que reciben una callback y se llaman en una propiedad o en el
+constructor. De la Parte 7 (Lifecycle Hooks):
+
+```ts
+afterNextRenderEffect = afterNextRender(() => {
+  // runs once, the next time the page is rendered to the DOM
+})
+```
+
+El orden completo de los hooks, con un ejemplo que los escribe en la consola a
+medida que ocurren, está en el
+[Módulo LH1 de la Parte 7 (Lifecycle Hooks)](07-lifecycle-hooks#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida).
 
 ## Rutas
 
@@ -358,6 +420,59 @@ Enlaces:
 
 `routerLinkActive` agrega la clase indicada cuando esa ruta es la actual; se
 usa para resaltar el menú. Los enlaces no cambiaron: no hay forma legacy.
+
+**El parámetro de la ruta como `input()`.** Con `withComponentInputBinding()`
+el enrutador pasa `:code` al componente como si fuera un dato del padre, sin
+`ActivatedRoute`. De la pantalla de detalle de la Parte 4 (Country App):
+
+```ts
+providers: [provideRouter(routes, withComponentInputBinding())]
+```
+
+```ts
+// La ruta es 'by/:code'; el nombre del input tiene que ser el del parámetro
+code = input.required<string>()
+```
+
+Se explica en el
+[Módulo C14 de la Parte 4 (Country App)](04-country-app#módulo-c14-una-pantalla-de-detalle-con-parámetros-de-ruta).
+
+**El título de la pestaña.** Cada ruta puede llevar un `title`, y el enrutador
+lo escribe en la pestaña del navegador en cada navegación:
+
+```ts
+{ path: 'fullscreen', loadComponent: () => import('./maps/pages/fullscreen-map-page/fullscreen-map-page.component'), title: 'Fullscreen Map' }
+```
+
+Un componente lo lee con `this.route.snapshot.title` (así lo hace la Parte 5,
+en el
+[Módulo PP1 de Pipes App](05-pipes-app#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta)).
+Para cambiar cómo se arma el título, o leerlo desde un componente que no es la
+página (el navbar), se reemplaza `TitleStrategy`, la clase del enrutador que
+lo decide. De la Parte 8 (Maps App):
+
+```ts
+@Service()
+export class AppTitleStrategy extends TitleStrategy {
+  private readonly title = inject(Title)
+  readonly pageTitle = signal(DEFAULT_TITLE)
+
+  override updateTitle(snapshot: RouterStateSnapshot) {
+    const routeTitle = this.buildTitle(snapshot) ?? DEFAULT_TITLE
+    this.pageTitle.set(routeTitle)
+    this.title.setTitle(`${DEFAULT_TITLE} - ${routeTitle}`)
+  }
+}
+```
+
+```ts
+providers: [provideRouter(routes), { provide: TitleStrategy, useExisting: AppTitleStrategy }]
+```
+
+`buildTitle` devuelve el `title` de la ruta activa; `useExisting` hace que el
+enrutador y el navbar compartan la misma instancia (y su signal `pageTitle`).
+Está explicado en el
+[Módulo MP4 de la Parte 8 (Maps App)](08-maps-app#módulo-mp4-el-título-de-la-página-con-titlestrategy).
 
 > **Legacy:** registrar las rutas dentro de un `NgModule` y hacer *lazy
 > loading* de módulos enteros. No está obsoleto, pero pertenece a los
@@ -526,6 +641,7 @@ export class Counter {
 | `count.set(10)`            | Reemplaza el valor                                              |
 | `count.update(v => v + 1)` | Calcula el valor nuevo a partir del anterior                    |
 | `computed(() => ...)`      | Signal de sólo lectura que depende de otros y se recalcula solo |
+| `linkedSignal(() => ...)`  | Como `computed`, pero se puede escribir: vuelve al valor calculado cuando cambia su fuente. Para una opción elegida que se reinicia cuando cambia la lista |
 | `effect(() => ...)`        | Código que se vuelve a ejecutar cuando cambia un signal que lee |
 
 Ojo con los objetos y arrays: no los modifiques por dentro. Si la referencia
@@ -577,6 +693,78 @@ constructor() {
 > tiempo (peticiones HTTP, búsquedas con espera, WebSockets). Lo que pasó a
 > signals es el estado que se muestra en pantalla. Para pasar de uno a otro
 > existen `toSignal()` y `toObservable()`.
+
+## Datos asíncronos con `resource` y `rxResource`
+
+Un *resource* pide datos cada vez que cambia un signal de entrada y expone el
+resultado, el error y el estado de carga como signals. Reemplaza las tres
+señales a mano (`isLoading`, `error`, `data`) y el `subscribe`.
+
+| Qué | Para qué |
+| --- | --- |
+| `resource({ params, loader })` | El `loader` devuelve una **promesa** |
+| `rxResource({ params, stream })` | El `stream` devuelve un **observable**: encaja con un servicio que usa `HttpClient` |
+| `params: () => ...` | Lee el signal de entrada; si devuelve `undefined`, el resource queda quieto y no pide nada |
+| `value()`, `error()`, `isLoading()`, `hasValue()` | Las señales del estado. Leer `value()` mientras hay error lanza: comprueba `hasValue()` antes |
+
+De la Parte 4 (Country App), la búsqueda por capital con `resource`:
+
+```ts
+countryResource = resource({
+  params: () => this.query() || undefined,
+  loader: ({ params: query }) =>
+    firstValueFrom(this.countryService.searchByCapital(query)).then((countries) => {
+      if (!countries || countries.length === 0) {
+        throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${query}`)
+      }
+      return countries
+    }),
+})
+```
+
+Y la pantalla de detalle con `rxResource`, que toma el observable del servicio
+tal cual:
+
+```ts
+countryResource = rxResource({
+  params: () => this.code(),
+  stream: ({ params: code }) =>
+    this.countryService.searchByRequest(code, PROPERTY_CODE).pipe(
+      map(([country]) => {
+        if (!country) {
+          throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${code}`)
+        }
+        return country
+      }),
+    ),
+})
+```
+
+```html
+@if (countryResource.isLoading()) {
+  <app-loader />
+}
+@if (countryResource.error()) {
+  <app-not-found [message]="countryResource.error()?.message" />
+}
+@if (countryResource.hasValue()) {
+  @let country = countryResource.value();
+  <h1>{{ country.name }}</h1>
+}
+```
+
+- `rxResource` se importa de `@angular/core/rxjs-interop`; `resource`, de
+  `@angular/core`.
+- Si `params` cambia mientras una petición está en vuelo, la anterior se
+  cancela sola.
+- El paso de las señales a mano a `resource` está en el
+  [Módulo C12 de la Parte 4 (Country App)](04-country-app#módulo-c12-pedir-los-datos-con-resource),
+  y el cambio a `rxResource`, dentro de una función de búsqueda reutilizable,
+  en el [Módulo C13](04-country-app#módulo-c13-una-búsqueda-genérica-con-rxresource)
+  de esa misma parte.
+
+No hay forma legacy: antes se hacía a mano con un `subscribe` y señales (o
+propiedades) para la carga y el error, como en el Módulo C11 de esa parte.
 
 ## Vistas aplazables (`@defer`)
 
@@ -641,10 +829,12 @@ podía cargar más tarde era una ruta completa.
 | Signal                         | Caja con un valor que avisa cuando cambia                           |
 | Módulo (`NgModule`)            | **Legacy.** Agrupador de componentes relacionados. Opcional desde los componentes *standalone* |
 | Detección de cambios           | El mecanismo que mantiene la pantalla igual al estado de la aplicación |
-| Decorador                      | Etiqueta con `@` que le dice a Angular qué es una clase. Ver [Qué es Angular](02-bases#qué-es-angular) en la Parte 2 |
+| Decorador                      | Etiqueta con `@` que le dice a Angular qué es una clase. La sección [«Qué es Angular» de la Parte 2 (Angular)](02-bases#qué-es-angular) explica de dónde salen y qué hace `@Component` |
+| Resource                       | Signal que pide datos solo cuando cambia su entrada y expone valor, error y carga. Ver [`resource` y `rxResource`](#datos-asíncronos-con-resource-y-rxresource), más arriba |
 | Polyfill                       | Código que agrega a un navegador una función que no trae            |
 
-Convenciones de nombres: las de TypeScript están en el
-[Módulo 4](01-typescript-intro#módulo-4-interfaces-anidadas-tarea) de la
-Parte 1. Angular suma una: *kebab-case* (`hero-card`)
-para nombres de archivo y selectores de componentes.
+Convenciones de nombres: las de TypeScript (PascalCase para tipos y clases,
+camelCase para variables y funciones) están en la sección
+[«Convenciones de nombres» del Módulo 4 de la Parte 1 (TypeScript)](01-typescript-intro#convenciones-de-nombres).
+Angular suma una: *kebab-case* (`hero-card`) para nombres de archivo y
+selectores de componentes.

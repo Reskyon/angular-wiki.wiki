@@ -1,18 +1,32 @@
 # Parte 8: Maps App
 
-Una aplicación para dibujar mapas con **Mapbox GL JS**, una librería que pinta
-el mapa dentro de la página usando WebGL (el motor gráfico del navegador). Es
-una aplicación Angular 22 creada con `ng new`, con Tailwind CSS y daisyUI (tema
-`cyberpunk`), igual que la [Parte 5: Pipes App](05-pipes-app) y la
-[Parte 7: Lifecycle Hooks](07-lifecycle-hooks). Es la primera que usa una
-librería de afuera que no es de Angular: no hay un componente listo, así que
-hay que **conectarla a mano** con el ciclo de vida del componente y con las
-señales. Tiene tres rutas: `fullscreen` (un mapa a pantalla completa con un
-pin, un control de zoom, las coordenadas del centro y un botón para volver al
-inicio), `markers` (un clic en el mapa agrega un pin arrastrable; un panel
-los lista con su color y sus coordenadas, y permite volar hasta uno o
-borrarlo) y `houses` (una grilla de tarjetas, cada una con su propio mini
-mapa centrado en la casa).
+Esta parte construye una aplicación de **mapas** con Angular. Es la octava parte
+de `angular-ufh`, un repositorio de estudio de un curso de Angular: cada carpeta
+numerada (`01-typescript-intro`, `02-bases`, … `08-maps-app`) es un proyecto
+independiente, y cada una tiene su página en esta wiki. Lo que se explica aquí
+sirve para cualquier proyecto de Angular que quiera dibujar un mapa, no sólo
+para el del repositorio.
+
+El mapa lo dibuja **Mapbox GL JS**, una librería de JavaScript que pinta el
+mapa dentro de la página usando WebGL (el motor gráfico del navegador). Es la
+primera parte que usa una librería de afuera que no es de Angular: no hay un
+componente listo, así que hay que **conectarla a mano** con el ciclo de vida
+del componente y con las señales. La app es Angular 22 creada con `ng new`, con
+Tailwind CSS y daisyUI (tema `cyberpunk`), igual que la
+[Parte 5: Pipes App](05-pipes-app) y la
+[Parte 7: Lifecycle Hooks](07-lifecycle-hooks). Tiene tres rutas: `fullscreen`
+(un mapa a pantalla completa con un pin, un control de zoom, las coordenadas del
+centro y un botón para volver al inicio), `markers` (un clic en el mapa agrega un
+pin arrastrable; un panel los lista con su color y sus coordenadas, y permite
+volar hasta uno o borrarlo) y `houses` (una grilla de tarjetas, cada una con su
+propio mini mapa centrado en la casa).
+
+**Qué necesitas para seguirla en tu propio proyecto.** Una cuenta en
+[mapbox.com](https://www.mapbox.com/) (el plan gratuito alcanza para estudiar) y
+un **token público** de Mapbox: un texto largo que empieza por `pk.` y que se
+crea desde el panel de la cuenta. Sin token, el mapa no carga. Qué token usar,
+por qué este sí viaja al navegador y cómo guardarlo sin subirlo a git es el
+primer módulo.
 
 **Proyecto:** `08-maps-app/`. **Sitio publicado:**
 [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen).
@@ -21,70 +35,83 @@ mapa centrado en la casa).
 `.env` con la clave de Mapbox (se explica en el
 [Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)).
 
+**Esta app tuvo un refactor.** Los Módulos MP1 a MP8 construyen la app pieza
+por pieza y muestran el código **tal como estaba en ese momento**; los Módulos
+MP9 a MP17 lo reordenan (un componente `app-map`, un servicio para los
+marcadores, `localStorage`, un pipe). Por eso algunos fragmentos de los primeros
+módulos ya no coinciden con los archivos del repositorio: llevan una nota
+«**Versión antes del refactor**» que dice en qué archivo está el código actual y
+en qué módulo se explica el cambio. Lo que esos módulos explican sigue siendo
+cierto; sólo cambió de lugar. El
+[Resumen del refactor](#resumen-del-refactor-cómo-estaba-y-cómo-quedó), al
+final, junta el antes y el después en una sola tabla.
+
 Esta página va creciendo: cada módulo nuevo se agrega al final.
 
 **Qué vas a aprender:**
 
-- **La clave de Mapbox.** Por qué aquí no sirve el proxy de las partes
-  anteriores, qué token usar y cómo llega al navegador sin subirlo a git
-  ([Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)).
-- **El mapa en pantalla.** Cargar el CSS de la librería, crear el mapa cuando el
-  `div` ya existe, poner un pin, liberar el mapa al salir y los dos tropiezos del
-  build de producción
-  ([Módulo MP2](#módulo-mp2-el-mapa-en-pantalla)).
-- **El zoom, las coordenadas y los controles.** Una sola señal que mantiene de
-  acuerdo al deslizador y al mapa
-  ([Módulo MP3](#módulo-mp3-el-zoom-una-señal-un-effect-y-los-eventos-del-mapa)),
-  el centro del mapa en pantalla, los controles que trae Mapbox y un botón para
-  volver al inicio
-  ([Módulo MP5](#módulo-mp5-coordenadas-controles-nativos-y-volver-al-inicio)).
-- **El título de la página.** Mostrar el título de la ruta en un navbar que
-  vive fuera del `router-outlet`, con `TitleStrategy`
-  ([Módulo MP4](#módulo-mp4-el-título-de-la-página-con-titlestrategy)).
-- **Marcadores.** Un pin que el usuario arrastra, el evento que avisa dónde lo
-  soltó y un pin con imagen propia
-  ([Módulo MP6](#módulo-mp6-marcadores-arrastrar-el-pin-y-un-pin-propio)).
-- **Una lista de marcadores.** Agregar pines con un clic, guardarlos en una
-  señal con un color en orden, volar hasta uno, borrarlo, y por qué Tailwind
-  no pinta una clase armada en tiempo de ejecución
-  ([Módulo MP7](#módulo-mp7-una-lista-de-marcadores-agregar-con-clic-volar-borrar)).
-- **Un mini mapa reutilizable.** El mapa como componente con `input.required`,
-  una vista previa sin interacción, un mapa por tarjeta y por qué en la
-  plantilla sólo van funciones puras
-  ([Módulo MP8](#módulo-mp8-casas-un-mini-mapa-reutilizable-con-input)).
-- **Limpieza antes del refactor.** Textos en constantes, el panel con clases
-  del tema, el pin propio como fábrica y lo que sobraba
-  ([Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor)).
-- **El mapa como componente.** `app-map` posee el mapa; inputs de una vez,
-  un `model()` para el zoom y un `output` que entrega el mapa
-  ([Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map)).
-- **`fullscreen` sobre `app-map`.** Enlazar una señal con un `model()` con
-  `[(zoom)]`, recibir el centro por un `output` y el mapa por `mapReady`
-  ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
-- **`markers` sobre `app-map`.** El mapa crudo por `mapReady` como vía de
-  escape para lo que sólo una página necesita (el clic que agrega pines)
-  ([Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape)).
-- **Los marcadores en un servicio.** Datos planos en una señal raíz que
-  sobrevive a la navegación, y un `effect` que dibuja los pines a partir de ella
-  ([Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección)).
-- **Guardar en `localStorage`.** Una función que devuelve una señal que lee al
-  crearse y escribe con un `effect`; qué se persiste y qué no
-  ([Módulo MP14](#módulo-mp14-persistedsignal-guardar-en-localstorage-sin-pensar-en-ello)).
-- **La última vista de cada mapa.** Zoom y centro persistidos por página, y el
-  centro guardado como `[center]` inicial de `app-map`
-  ([Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada)).
-- **Las clases de los badges con una sola fuente.** Un `Record<ColorKey, string>`
-  con las clases escritas enteras, `[class]` en la plantilla y adiós al `@source`
-  ([Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente)).
-- **Un pipe propio.** `lngLat` formatea un punto como «lng, lat» en las dos
-  páginas, con el mismo formato que `number` y puro por defecto
-  ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)).
-- **Resumen del refactor.** Antes y después de cada cambio de MP9 a MP17, con su
-  justificación, y el orden para repetirlo en otro proyecto ([al final](#resumen-del-refactor-cómo-estaba-y-cómo-quedó)).
-- **Despliegue.** Qué cambia respecto de las otras apps (token público en el
-  build, el worker sin hash, rutas perezosas), la configuración para que el mapa
-  se vea, cómo proteger la URL del token y la documentación de Mapbox
-  ([Despliegue de la app](#despliegue-de-la-app-qué-tiene-de-diferente)).
+- [Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs): **La clave
+  de Mapbox.** Por qué aquí no sirve el proxy de las partes anteriores, qué token
+  usar y cómo llega al navegador sin subirlo a git, con un script que genera los
+  `environments`.
+- [Módulo MP2](#módulo-mp2-el-mapa-en-pantalla): **El mapa en pantalla.** Cargar
+  el CSS de la librería, crear el mapa cuando el `div` ya existe, poner un pin,
+  liberar el mapa al salir y los dos tropiezos del build de producción.
+- [Módulo MP3](#módulo-mp3-el-zoom-una-señal-un-effect-y-los-eventos-del-mapa):
+  **El zoom.** Una sola señal que mantiene de acuerdo al deslizador y al mapa,
+  con un `effect` hacia el mapa y el evento `zoomend` hacia la señal, sin bucle.
+- [Módulo MP4](#módulo-mp4-el-título-de-la-página-con-titlestrategy): **El
+  título de la página.** Mostrar el título de la ruta en un navbar que vive fuera
+  del `router-outlet`, con `TitleStrategy`.
+- [Módulo MP5](#módulo-mp5-coordenadas-controles-nativos-y-volver-al-inicio):
+  **Coordenadas, controles y volver al inicio.** El centro del mapa en pantalla
+  con `moveend`, los controles que trae Mapbox y un botón que vuela al punto de
+  partida con `flyTo`.
+- [Módulo MP6](#módulo-mp6-marcadores-arrastrar-el-pin-y-un-pin-propio):
+  **Marcadores.** Un pin que el usuario arrastra, el evento que avisa dónde lo
+  soltó y un pin con imagen propia.
+- [Módulo MP7](#módulo-mp7-una-lista-de-marcadores-agregar-con-clic-volar-borrar):
+  **Una lista de marcadores.** Agregar pines con un clic, guardarlos en una
+  señal con un color en orden, volar hasta uno, borrarlo, y por qué Tailwind no
+  pinta una clase armada en tiempo de ejecución.
+- [Módulo MP8](#módulo-mp8-casas-un-mini-mapa-reutilizable-con-input): **Un
+  mini mapa reutilizable.** El mapa como componente con `input.required`, una
+  vista previa sin interacción, un mapa por tarjeta y por qué en la plantilla
+  sólo van funciones puras.
+- [Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor): **Limpieza antes del
+  refactor.** Textos en constantes, el panel con clases del tema, el pin propio
+  como fábrica y lo que sobraba.
+- [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map): **El mapa como
+  componente.** `app-map` posee el mapa; inputs de una vez, un `model()` para el
+  zoom y un `output` que entrega el mapa.
+- [Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready):
+  **`fullscreen` sobre `app-map`.** Enlazar una señal con un `model()` con
+  `[(zoom)]`, recibir el centro por un `output` y el mapa por `mapReady`.
+- [Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape):
+  **`markers` sobre `app-map`.** El mapa crudo por `mapReady` como vía de escape
+  para lo que sólo una página necesita (el clic que agrega pines).
+- [Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección):
+  **Los marcadores en un servicio.** Datos planos en una señal raíz que
+  sobrevive a la navegación, y un `effect` que dibuja los pines a partir de ella.
+- [Módulo MP14](#módulo-mp14-persistedsignal-guardar-en-localstorage-sin-pensar-en-ello):
+  **Guardar en `localStorage`.** Una función que devuelve una señal que lee al
+  crearse y escribe con un `effect`; qué se persiste y qué no.
+- [Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada): **La
+  última vista de cada mapa.** Zoom y centro persistidos por página, y el centro
+  guardado como `[center]` inicial de `app-map`.
+- [Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente):
+  **Las clases de los badges con una sola fuente.** Un `Record<ColorKey, string>`
+  con las clases escritas enteras, `[class]` en la plantilla y adiós al `@source`.
+- [Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat): **Un pipe propio.**
+  `lngLat` formatea un punto como «lng, lat» en las dos páginas, con el mismo
+  formato que `number` y puro por defecto.
+- [Resumen del refactor](#resumen-del-refactor-cómo-estaba-y-cómo-quedó):
+  **Cómo estaba y cómo quedó.** Antes y después de cada cambio de MP9 a MP17, con
+  su justificación, y el orden para repetirlo en otro proyecto.
+- [Despliegue de la app](#despliegue-de-la-app-qué-tiene-de-diferente): **Qué
+  tiene de diferente.** Qué cambia respecto de las otras apps (token público en
+  el build, el worker sin hash, rutas perezosas), la configuración para que el
+  mapa se vea, cómo proteger la URL del token y la documentación de Mapbox.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -93,8 +120,10 @@ entrevista con su respuesta.
 Esta página es una parte de la [guía de estudio](study-guide); allí están el
 mapa general y la ruta recomendada. Conviene haber visto antes la
 [Parte 7: Lifecycle Hooks](07-lifecycle-hooks) (`ngAfterViewInit` y `effect`) y
-el [Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)
-sobre cómo proteger las claves.
+el [Módulo P5 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy),
+que explica cómo las otras apps guardan una clave en `.env` y la agregan con un
+proxy para que nunca llegue al navegador: aquí se verá por qué con Mapbox no se
+puede hacer eso.
 
 ---
 
@@ -110,8 +139,9 @@ que el token **no se suba a git** y que **llegue al navegador**, porque Mapbox l
 necesita allí.
 
 En las partes anteriores la clave nunca llegaba al navegador: un proxy la
-agregaba en el servidor (se explica en el
-[Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
+agregaba en el servidor (la receta completa, con `.env`, variables de entorno y
+el proxy de Nginx, está en el
+[Módulo P5 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
 Aquí no se puede: Mapbox GL JS pide los pedazos del mapa (los *tiles*) **directo
 desde el navegador**, con el token en cada petición. Si pasara por un proxy,
 habría que reenviar también el estilo, las fuentes y los íconos.
@@ -201,8 +231,12 @@ los comandos de siempre:
 "watch": "ng build --watch --configuration development",
 ```
 
-Y el `Dockerfile` recibe la variable para que el build en Coolify también pueda
-generar los archivos:
+Y el `Dockerfile` recibe la variable para que el build en **Coolify** también
+pueda generar los archivos. Coolify es el panel que el autor usa para compilar y
+publicar cada app en un dominio propio: con cada push construye la imagen de
+Docker y la pone a servir. Cualquier otro hosting que construya una imagen de
+Docker hace lo mismo; lo que importa es que la variable exista cuando corre el
+build:
 
 ```dockerfile
 # The build generates src/environments/ from this variable (see scripts/set-envs.mjs).
@@ -230,10 +264,15 @@ RUN npm run build
 - **El script falla a propósito** si no hay `MAPBOX_KEY`: es mejor que se corte
   el build a publicar un mapa sin token.
 - **En Coolify** la variable `MAPBOX_KEY` se crea con la opción *Available at
-  Buildtime*. En las partes 3, 4 y 6 es al revés (**sin** esa opción), porque
-  allí la usa Nginx al arrancar; aquí la usa el build.
+  Buildtime* («disponible en el build»): sin ella, Coolify sólo pasa la variable
+  al contenedor ya construido, y aquí hace falta **antes**, cuando `npm run build`
+  genera los `environments`. En la [Parte 3 (GIFs App)](03-gifs-app), la
+  [Parte 4 (Country App)](04-country-app) y la
+  [Parte 6 (Reactive Forms App)](06-reactive-forms-app) es al revés (**sin** esa
+  opción), porque allí la clave la lee Nginx al arrancar el contenedor; aquí la
+  usa el build.
 
-Esta app es la excepción a la regla de las otras: en 03, 04 y 06 los
+Esta app es la excepción a la regla de las otras: en las partes 3, 4 y 6 los
 `environment*.ts` **sí** van en git, porque no llevan ninguna clave.
 
 ### Errores comunes
@@ -269,7 +308,9 @@ Esta app es la excepción a la regla de las otras: en 03, 04 y 06 los
 **Respuesta:**
 
 Porque Mapbox GL JS pide los tiles directo desde el navegador con el token en
-cada petición, así que el token tiene que estar en el navegador de todos modos.
+cada petición, así que el token tiene que estar en el navegador de todos modos
+(en GIFs App y Country App la clave la agregaba un proxy en el servidor y nunca
+salía de ahí).
 Un proxy obligaría a reenviar también estilos, fuentes e íconos. Lo que protege
 aquí es usar un token público (`pk.`) restringido por dirección, no esconderlo.
 
@@ -322,10 +363,14 @@ mapa cuando el usuario se va?
 
 ### El código del repositorio
 
-> **Etapa anterior.** Los fragmentos de `fullscreen-map-page.component.ts` de este
-> módulo son la primera versión de la página, que creaba el mapa a mano. Desde el
-> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, con el mismo código, y la
-> página sólo enlaza `[(zoom)]`, `(centerChange)` y `(mapReady)` ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
+> **Versión antes del refactor.** Los fragmentos de
+> `fullscreen-map-page.component.ts` y de su plantilla de este módulo son la
+> primera versión de la página, que creaba el mapa a mano. El código actual está
+> en `src/app/maps/components/map/map.component.ts` (`app-map`), con las mismas
+> líneas; el cambio se explica en el
+> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map), más adelante. La
+> página de hoy sólo pone `<app-map>` y enlaza `[(zoom)]`, `(centerChange)` y
+> `(mapReady)` ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
 > Lo que se explica acá es lo que sigue pasando adentro del componente.
 
 Primero, el CSS de la librería. Sin él, los controles y los pines se ven rotos.
@@ -421,11 +466,13 @@ con sus tipos en
 export type Location = [number, number]
 
 // Base map shared by the pages: Mapbox streets style, centered on COORDINATES;
-// zoom goes from 0 (the world) to 22 (a building)
+// zoom goes from 0 (the world) to 22 (a building); pitch is the tilt in degrees,
+// 0 = seen from above (the houses page passes its own)
 export const MAP_CONFIG: MapOptions = {
   style: 'mapbox://styles/mapbox/streets-v12',
   center: COORDINATES,
   zoom: 15,
+  pitch: 0,
 }
 
 // Base marker: the default Mapbox pin, red and fixed
@@ -450,7 +497,9 @@ export const FS_MARKER_CONFIG: MarkerOptions = { ...MARKER_CONFIG, position: FS_
 
 `LOCATIONS` es un diccionario de lugares (`FKH`, `BTO`, `HTX`, `SMO`) que vive
 en `map.constants.ts`; los tres puntos (`...MAP_CONFIG`) copian la base y lo
-que viene después la pisa.
+que viene después la pisa. El `pitch` (la inclinación del mapa en grados) se
+explica en el [Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor), más
+adelante; por ahora, 0 es «visto desde arriba».
 
 ### Cómo funciona por dentro
 
@@ -462,8 +511,8 @@ esperar a que exista.
 | Pieza | Para qué sirve |
 | ----- | -------------- |
 | `#map` y `viewChild.required` | Angular te entrega el `div` de la plantilla. `.required` avisa si no existe, y `.nativeElement` es el elemento real del navegador |
-| `ngAfterViewInit` | Es el momento en que la vista ya está dibujada y el `div` existe (el orden de los hooks está en el [Módulo LH1](07-lifecycle-hooks#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida)). En el constructor todavía no |
-| `mapboxgl.accessToken` | Le dice a la librería con qué token pedir los datos |
+| `ngAfterViewInit` | Es el momento en que la vista ya está dibujada y el `div` existe (el orden de todos los hooks, con un ejemplo que los imprime, está en el [Módulo LH1 de la Parte 7 (Lifecycle Hooks)](07-lifecycle-hooks#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida)). En el constructor todavía no |
+| `mapboxgl.accessToken` | Le dice a la librería con qué token pedir los datos (hoy se pone una sola vez en `mapbox.utils.ts`, [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map)) |
 | `new mapboxgl.Map({...})` | Crea el mapa dentro de `container`, con un estilo, un centro y un zoom |
 | `new mapboxgl.Marker(...)` | Crea el pin; no se ve hasta que le haces `.addTo(map)` |
 | `map.remove()` | Destruye el mapa y libera su memoria gráfica |
@@ -595,11 +644,18 @@ mapa (zoomend) ──► zoomLevel (señal) ──► el deslizador y el número
 
 ### El código del repositorio
 
-> **Etapa anterior.** Los fragmentos de `fullscreen-map-page.component.ts` de este
-> módulo son la primera versión de la página, que creaba el mapa a mano. Desde el
-> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, con el mismo código, y la
-> página sólo enlaza `[(zoom)]`, `(centerChange)` y `(mapReady)` ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
-> Lo que se explica acá es lo que sigue pasando adentro del componente.
+> **Versión antes del refactor.** Los fragmentos de
+> `fullscreen-map-page.component.ts` de este módulo son la primera versión de la
+> página, que creaba el mapa a mano. El código actual está repartido: la señal
+> `map`, el `effect` y el listener `zoomend` viven en
+> `src/app/maps/components/map/map.component.ts` (`app-map`), con las mismas
+> líneas, y el cambio se explica en el
+> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map), más adelante; la
+> página conserva `zoomLevel` y `zoomLevelHandler`, enlaza el zoom con `[(zoom)]`
+> ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)) y, desde el
+> [Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada), `zoomLevel`
+> es una señal persistida. Lo que se explica acá es lo que sigue pasando adentro
+> del componente.
 
 En
 [`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts),
@@ -673,8 +729,9 @@ el pipe `number` lo muestra sin decimales (con la rueda el zoom puede valer 15,3
 **¿Por qué el mapa va dentro de una señal?** Porque un `effect` sólo se entera de
 lo que cambia si lee una señal. El mapa no existe hasta `ngAfterViewInit`, así
 que empieza en `null`; cuando `mapListeners` hace `this.map.set(map)`, el
-`effect` se vuelve a ejecutar y ya puede usarlo. (Los `effect` se explican en el
-[Módulo LH1](07-lifecycle-hooks#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida).)
+`effect` se vuelve a ejecutar y ya puede usarlo. (Qué es un `effect` y en qué
+momento corre respecto de los hooks se explica en el
+[Módulo LH1 de la Parte 7 (Lifecycle Hooks)](07-lifecycle-hooks#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida).)
 
 **Qué lee el `effect` cada vez.** La primera vez, `this.map()` es `null` y el
 `effect` sale con el `return`: sólo se suscribió a `map`. Cuando el mapa llega,
@@ -768,10 +825,10 @@ Map»…). Cada ruta ya lo trae en `app.routes.ts`:
 },
 ```
 
-La pregunta es cómo leerlo **desde el navbar**. En la
-[Parte 5](05-pipes-app#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta) un
-componente de página lo leía con `this.route.snapshot.title`. En el navbar eso
-no funciona.
+La pregunta es cómo leerlo **desde el navbar**. En el
+[Módulo PP1 de la Parte 5 (Pipes App)](05-pipes-app#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta)
+un componente de página lo leía con `this.route.snapshot.title` y lo mostraba
+en su propio encabezado. En el navbar eso no funciona.
 
 Piensa en un edificio. Las páginas son las **salas** y el `<router-outlet>` es
 la puerta por donde se cambia de sala. El navbar está en el **vestíbulo**, fuera
@@ -947,11 +1004,17 @@ método de Mapbox.
 
 ### El código del repositorio
 
-> **Etapa anterior.** Los fragmentos de `fullscreen-map-page.component.ts` de este
-> módulo son la primera versión de la página, que creaba el mapa a mano. Desde el
-> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, con el mismo código, y la
-> página sólo enlaza `[(zoom)]`, `(centerChange)` y `(mapReady)` ([Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready)).
-> Lo que se explica acá es lo que sigue pasando adentro del componente.
+> **Versión antes del refactor.** Los fragmentos de
+> `fullscreen-map-page.component.ts` y de su plantilla de este módulo son la
+> primera versión de la página, que creaba el mapa a mano. El código actual: el
+> listener `moveend`, el `load` y los cuatro controles están en
+> `src/app/maps/components/map/map.component.ts` (`app-map`), que emite el centro
+> por `(centerChange)` ([Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map)
+> y [Módulo MP11](#módulo-mp11-fullscreen-sobre-app-map-zoom-y-mapready), más
+> adelante); `coordinates` es hoy una señal persistida sin `null`
+> ([Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada)); y las dos
+> líneas de `Lng` y `Lat` de la plantilla son una sola con el pipe `lngLat`
+> ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)). `reset()` no cambió.
 
 En
 [`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts),
@@ -1026,12 +1089,8 @@ Y la parte nueva del panel en la plantilla:
 ```
 
 Los textos (`FS_TEXTS`) viven en `fullscreen.constants.ts` y las clases del panel
-son de daisyUI; desde el [Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat) las dos líneas de `Lng` y `Lat`
-son una sola con el pipe `lngLat` (el porqué de las clases, en el
-[Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor)).
-
-```html
-```
+son de daisyUI (el porqué de esas clases, y de los textos en constantes, está en
+el [Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor), más adelante).
 
 ### Cómo funciona por dentro
 
@@ -1134,18 +1193,26 @@ gota de Mapbox?
 
 ### El código del repositorio
 
-> **Etapa anterior.** Los fragmentos de `markers-page.component.ts` de este módulo
-> son la versión de la página que creaba el mapa a mano. Desde el
-> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, y la página recibe el mapa
-> por `mapReady` ([Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape)). Lo que se explica acá sigue valiendo:
-> el marcador, sus eventos y la lista no cambiaron.
+> **Versión antes del refactor.** Los fragmentos de `markers-page.component.ts`
+> de este módulo son la versión de la página que creaba el mapa a mano y los
+> pines en `addMarker`. El código actual: el mapa está en
+> `src/app/maps/components/map/map.component.ts` (`app-map`) y la página lo
+> recibe por `mapReady` ([Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map)
+> y [Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape),
+> más adelante); `addMarker` y `markerListeners` son hoy `createPin` en la misma
+> página, llamado desde un `effect` que dibuja los pines a partir de un servicio
+> ([Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección)).
+> Lo que se explica acá sigue valiendo: cómo se crea un marcador, cómo se
+> arrastra y qué evento dispara no cambiaron. Las constantes y `createPinElement`
+> sí son el código actual.
 
 La página,
 [`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
 monta el mapa igual que `fullscreen` (contenedor, señales, listeners, controles
 y limpieza). Lo distinto es el marcador, que se crea en `addMarker` (la lista
 de marcadores en la que termina se explica en el
-[Módulo MP7](#módulo-mp7-una-lista-de-marcadores-agregar-con-clic-volar-borrar)):
+[Módulo MP7](#módulo-mp7-una-lista-de-marcadores-agregar-con-clic-volar-borrar),
+más adelante):
 
 ```ts
 // The whole config object goes to Marker: it reads color, draggable and element and ignores
@@ -1279,7 +1346,7 @@ y cambian sólo el centro y el marcador. Así cada página elige su lugar en
   el servidor (SSR) no habría `document`, y un solo elemento no puede estar en
   dos marcadores. Por eso `createPinElement` es una función y
   `mkMarkerConfigPin()` también
-  ([Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor)).
+  ([Módulo MP9](#módulo-mp9-limpieza-antes-del-refactor), más adelante).
 
 ### Resumen
 
@@ -1343,18 +1410,27 @@ qué daisyUI no pinta un badge cuyo color se arma en tiempo de ejecución?
 
 ### El código del repositorio
 
-> **Etapa anterior.** Los fragmentos de `markers-page.component.ts` de este módulo
-> son la versión de la página que creaba el mapa a mano. Desde el
-> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) esa parte vive en `app-map`, y la página recibe el mapa
-> por `mapReady` ([Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape)). Lo que se explica acá sigue valiendo:
-> el marcador, sus eventos y la lista no cambiaron.
+> **Versión antes del refactor.** Este módulo es el que más cambió después. Los
+> fragmentos de `markers-page.component.ts` son la versión que creaba el mapa a
+> mano (hoy lo hace `app-map`,
+> [Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) y
+> [Módulo MP12](#módulo-mp12-markers-sobre-app-map-mapready-como-vía-de-escape),
+> más adelante) y guardaba la lista en la página con el objeto de Mapbox adentro.
+> El código actual tiene la lista como datos planos en
+> `src/app/maps/services/markers.service.ts` y la página sólo dibuja los pines;
+> el cambio se explica en el
+> [Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección).
+> Cada fragmento que ya no coincide lleva su nota abajo. Lo que se explica sobre
+> señales, `track`, el color en orden y `type="button"` sigue valiendo.
 
-> **Etapa anterior (2).** El `badge-{{ ... }}` de la plantilla y la línea
-> `@source inline(...)` de `tailwind.css` que se ven abajo fueron la primera
+> **Versión antes del refactor (2).** El `badge-{{ ... }}` de la plantilla y la
+> línea `@source inline(...)` de `tailwind.css` que se ven abajo fueron la primera
 > solución al color del badge. Desde el
-> [Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente) las clases están escritas enteras en `BADGE_CLASS` y la
-> plantilla usa `[class]`; el `@source` ya no existe. Lo que se explica sobre cómo
-> Tailwind busca las clases sigue siendo cierto.
+> [Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente), más
+> adelante, las clases están escritas enteras en `BADGE_CLASS`
+> (`src/app/shared/constants/shared.constants.ts`) y la plantilla usa `[class]`;
+> el `@source` ya no existe. Lo que se explica sobre cómo Tailwind busca las
+> clases sigue siendo cierto.
 
 **La forma de cada marcador.** En
 [`mapbox.interfaces.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/interfaces/mapbox.interfaces.ts):
@@ -1369,6 +1445,12 @@ export interface Marker {
   mapboxMarker: mapboxgl.Marker
 }
 ```
+
+> **Versión antes del refactor.** Hoy `Marker` es `{ id, color, lngLat }`, sin
+> el objeto de Mapbox (`src/app/maps/interfaces/mapbox.interfaces.ts`); el cambio
+> se explica en el
+> [Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección),
+> más adelante.
 
 **Los colores.** En
 [`shared.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/shared/constants/shared.constants.ts)
@@ -1420,6 +1502,13 @@ static colorKeyByName(hexColor: string): keyof typeof COLOR_LIST | null {
   return entry ? (entry[0] as keyof typeof COLOR_LIST) : null
 }
 ```
+
+> **Versión antes del refactor.** Los comentarios de `COLOR_LIST` y de
+> `colorKeyByName` hablan del `@source` de `tailwind.css`, que ya no existe; hoy
+> `colorKeyByName` devuelve `ColorKey | null` (el tipo vive en
+> `shared.constants.ts`) y lo acompaña `badgeClassByName`. El cambio se explica
+> en el [Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente),
+> más adelante. `colorKeyFromList` y `colorFromList` son el código actual.
 
 **La página.** En
 [`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
@@ -1481,6 +1570,15 @@ markerRemoveAll() {
 El primer pin, el del centro, también entra por `addMarker` desde
 `ngAfterViewInit` con la posición y el color de `MK_MARKER_CONFIG`.
 
+> **Versión antes del refactor.** Nada de esto está hoy en la página: la lista
+> y sus operaciones (`add`, `move`, `remove`, `removeAll`) viven en
+> `src/app/maps/services/markers.service.ts`, y en
+> `markers-page.component.ts` quedan `createPin` (lo que era `addMarker` más
+> `markerListeners`), un `effect` que concilia los pines con la lista y
+> `flyToMarker`, que recibe el `Marker` de datos. El cambio se explica en el
+> [Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección),
+> más adelante.
+
 **El panel.** En
 [`markers-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.html),
 un `fieldset` de daisyUI (sin lógica de formulario: sólo la apariencia):
@@ -1523,6 +1621,18 @@ un `fieldset` de daisyUI (sin lógica de formulario: sólo la apariencia):
   </form>
 }
 ```
+
+> **Versión antes del refactor.** La plantilla actual
+> (`src/app/maps/pages/markers-page/markers-page.component.html`) tiene cuatro
+> diferencias: los botones llaman al servicio (`markersService.remove(marker.id)`,
+> `markersService.removeAll()`) y la fila lee `marker.lngLat`
+> ([Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección));
+> el badge usa `[class]="ColorizationUtils.badgeClassByName(marker.color)"`
+> ([Módulo MP16](#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente)); las
+> coordenadas se formatean con `{{ marker.lngLat | lngLat }}`
+> ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)); y el panel lleva clases
+> responsive (abajo y a todo el ancho en un celular, flotando arriba a la
+> izquierda desde `md`), que no tienen módulo propio. Todo, más adelante.
 
 Los textos (`MARKERS_TEXTS`) viven en `markers.constants.ts`, y la clase expone
 `MARKERS_TEXTS` y `ColorizationUtils` como propiedades para que la plantilla pueda
@@ -1717,7 +1827,9 @@ export const HOUSES_PITCH = 60
 **El mini mapa.** En
 [`mini-map.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/components/mini-map/mini-map.component.ts).
 El mapa en sí lo pone `app-map`, el componente compartido del
-[Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map); este sólo dice dónde y agrega el pin:
+[Módulo MP10](#módulo-mp10-el-mapa-como-componente-app-map) (más adelante; este
+módulo ya muestra la versión final del mini mapa, que es la que está en el
+repositorio); este sólo dice dónde y agrega el pin:
 
 ```ts
 // A small, static preview of one place: the map centered on it and a pin on top.
@@ -2419,6 +2531,13 @@ deslizador), y el botón de volver necesita **el mapa** para hacer `flyTo`.
 
 ### El código del repositorio
 
+> **Versión de este módulo.** Así quedó la página al migrarla a `app-map`. El
+> archivo actual tiene dos cambios más, que se explican más adelante: `zoomLevel`
+> y `coordinates` son señales persistidas y `[center]` recibe `coordinates()`
+> ([Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada)), y el panel
+> usa el pipe `lngLat`, así que `imports` es `[DecimalPipe, LngLatPipe, MapComponent]`
+> ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)). El resto es igual.
+
 La página entera, en
 [`fullscreen-map-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/fullscreen-map-page/fullscreen-map-page.component.ts):
 
@@ -2492,9 +2611,7 @@ Y el principio de la plantilla, donde antes estaba el `<div #map>`
 ```
 
 El panel de abajo no cambió: el deslizador sigue llamando a `zoomLevelHandler`
-y las coordenadas siguen leyendo `coordinates()`. (Desde el
-[Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada) `zoomLevel` y `coordinates` son señales persistidas y
-`[center]` recibe `coordinates()`; el resto es igual.)
+y las coordenadas siguen leyendo `coordinates()`.
 
 Desapareció todo lo demás: `viewChild`, `DestroyRef`, `ngAfterViewInit`,
 `zoomEffect`, `mapListeners` con sus cuatro listeners y sus cuatro controles.
@@ -2618,9 +2735,16 @@ suyo** con un mapa que no creó.
 
 ### El código del repositorio
 
-> **Etapa anterior.** En este módulo la página todavía crea los pines ella misma
-> (`addMarker`). Desde el [Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección) los datos están en un servicio y
-> un `effect` dibuja los pines; `onMapReady` y el `click` siguen igual.
+> **Versión de este módulo.** Aquí la página todavía crea los pines ella misma
+> (`addMarker`). En el archivo actual los datos están en un servicio y un
+> `effect` dibuja los pines
+> ([Módulo MP13](#módulo-mp13-markersservice-los-datos-en-un-servicio-los-pines-como-proyección),
+> más adelante); `zoomLevel` es una señal persistida y vuelve `coordinates`, que
+> alimenta `[center]` y recibe `(centerChange)`
+> ([Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada)); y la
+> página importa `LngLatPipe` en vez de `DecimalPipe`
+> ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)). `onMapReady` y el `click`
+> siguen igual.
 
 En
 [`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts),
@@ -2827,6 +2951,12 @@ export interface Marker {
 **El servicio.** Nuevo, en
 [`markers.service.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/services/markers.service.ts):
 
+> **Versión de este módulo.** En el archivo actual `markers` es
+> `persistedSignal<Marker[]>('markers', [...])`, con la misma forma y los mismos
+> métodos; el cambio se explica en el
+> [Módulo MP14](#módulo-mp14-persistedsignal-guardar-en-localstorage-sin-pensar-en-ello),
+> más adelante.
+
 ```ts
 // The markers as data: id, color and position, nothing from Mapbox. A root service lives for
 // the whole session, so the list survives leaving the markers page and coming back; the page
@@ -2835,7 +2965,6 @@ export interface Marker {
 @Service()
 export class MarkersService {
   // The first marker, at the center of the markers page, is there from the start
-  // (since Módulo MP14 this is persistedSignal(...), with the same shape)
   readonly markers = signal<Marker[]>([
     {
       id: uuidv4(),
@@ -2872,6 +3001,14 @@ export class MarkersService {
 
 **La página como puente.** En
 [`markers-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/08-maps-app/src/app/maps/pages/markers-page/markers-page.component.ts):
+
+> **Versión de este módulo.** El archivo actual suma dos cosas que vienen
+> después: `zoomLevel` es `persistedSignal('markers.zoom', ...)` y hay una señal
+> `coordinates` persistida para `[center]`
+> ([Módulo MP15](#módulo-mp15-la-última-vista-de-cada-mapa-guardada)), y
+> `imports` es `[LngLatPipe, MapComponent]` en vez de `[DecimalPipe, MapComponent]`
+> ([Módulo MP17](#módulo-mp17-un-pipe-propio-lnglat)). El `effect`, `onMapReady`,
+> `createPin` y `flyToMarker` son el código actual.
 
 ```ts
 // The map comes from app-map and the markers come from MarkersService (plain data that
@@ -3969,7 +4106,9 @@ El orden importa: cada paso deja la app funcionando y el siguiente se apoya en
 
 Y una regla para todo el camino: lo que se explica en un módulo sigue siendo
 cierto después del refactor; sólo cambió de lugar. Por eso los módulos
-anteriores llevan una nota de «etapa anterior» en vez de reescribirse.
+anteriores llevan una nota «Versión antes del refactor» (y los del refactor,
+«Versión de este módulo» cuando un paso posterior los retocó) en vez de
+reescribirse.
 
 <!-- /study-guide:section:maps-refactor-summary -->
 
@@ -3977,11 +4116,18 @@ anteriores llevan una nota de «etapa anterior» en vez de reescribirse.
 
 ## Despliegue de la app: qué tiene de diferente
 
-La receta general (Coolify, `Dockerfile` en dos etapas, Nginx con el fallback de
-SPA, DNS en Cloudflare) es la misma de las otras partes y está en el
-[Módulo A5](02-bases#módulo-a5-desplegar-en-coolify) y
-en [CI/CD y despliegue](ci-cd-y-despliegue). Esta sección junta sólo lo que
-cambia en Maps App y por qué. La app está publicada en
+La receta general es la misma de las otras partes: **Coolify** (el panel con el
+que el autor compila y publica cada app en su dominio; ya apareció en el
+[Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)), un
+`Dockerfile` en dos etapas (Node compila, Nginx sirve), Nginx con el fallback de
+SPA (cualquier ruta devuelve `index.html`) y el DNS en **Cloudflare** (el
+servicio que resuelve el dominio y hace de proxy delante del servidor). Está
+explicada paso a paso en el
+[Módulo A5 de la Parte 2 (Angular)](02-bases#módulo-a5-desplegar-en-coolify) y
+en la página [CI/CD y despliegue](ci-cd-y-despliegue). Si usas otro hosting, lo
+que sigue vale igual: lo que importa es cuándo entra el token y cómo se sirve
+el worker de Mapbox. Esta sección junta sólo lo que cambia en Maps App y por
+qué. La app está publicada en
 [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen).
 
 ### Cuatro diferencias
@@ -3993,9 +4139,9 @@ cambia en Maps App y por qué. La app está publicada en
 | Un archivo sin hash | Todo lo que sirve Nginx lleva hash y cache larga | `mapbox-gl-csp-worker.js` se copia tal cual a la raíz y Nginx lo sirve con `no-cache` | El build CSP de Mapbox carga su worker por URL fija; con cache larga, un visitante podría correr un worker viejo con un Mapbox nuevo ([Módulo MP2](#módulo-mp2-el-mapa-en-pantalla)) |
 | El tamaño | Un bundle inicial chico | Las tres páginas cargan con `loadComponent` | Mapbox pesa ~1,9 MB; dentro del bundle inicial `ng build` falla por el presupuesto |
 
-Y un detalle de Coolify: *Ports Exposes* tiene que ser `80` (el puerto de
-Nginx). Con el 3000 por defecto el sitio responde 502 aunque el contenedor
-esté sano.
+Y un detalle de Coolify: *Ports Exposes* (el puerto del contenedor al que
+Coolify manda el tráfico del dominio) tiene que ser `80`, el puerto de Nginx.
+Con el 3000 por defecto el sitio responde 502 aunque el contenedor esté sano.
 
 ### La configuración para que el mapa se vea
 

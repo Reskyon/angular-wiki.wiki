@@ -1,57 +1,113 @@
 # Parte 3: GIFs App
 
-Primera aplicación completa del curso: un buscador de GIFs que usa la API de
-Giphy. Tiene un dashboard con menú lateral, una página de tendencias, una
-búsqueda, un historial que sobrevive a la recarga, una galería en columnas y
-scroll infinito. Es una aplicación Angular 22 creada con `ng new`, con SCSS
-para los estilos de cada componente y Tailwind CSS para las clases de
-utilidad. Casi todo lo que hace una aplicación real (pedir datos, guardarlos
-en señales, mostrarlos, reaccionar a lo que escribe la persona) aparece aquí
-por primera vez.
+Un buscador de GIFs que usa la API de Giphy: un dashboard con menú lateral,
+una página de tendencias, una búsqueda, un historial que sobrevive a la
+recarga, una galería en columnas y scroll infinito. Es la primera aplicación
+completa de la guía: casi todo lo que hace una aplicación real (pedir datos a
+una API, guardarlos en señales, mostrarlos, reaccionar a lo que escribe la
+persona) aparece aquí por primera vez. Es una aplicación Angular 22 creada
+con `ng new`, con SCSS para los estilos de cada componente y Tailwind CSS
+para las clases de utilidad.
+
+Esta página es la tercera parte de una guía de estudio de Angular que sigue
+el repositorio `angular-ufh`: un repositorio de estudio de un curso de
+Angular, con un proyecto independiente por parte (`01-typescript-intro`,
+`02-bases`, `03-gifs-app`…) y una página de wiki por proyecto. Lo que enseña
+cada módulo sirve para cualquier proyecto de Angular, no sólo para este.
 
 **Proyecto:** `03-gifs-app/`. **Sitio publicado:**
 [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/). Ábrelo mientras
 lees: cada módulo describe algo que se puede ver ahí.
 
+**Qué necesitas para seguirla en tu propio proyecto:**
+
+- Node 24 (Angular 22 pide `>= 22.22.3` o `>= 24.15.0`) y Angular CLI
+  (`npm install -g @angular/cli`). Si vienes de la
+  [Parte 2: Angular](02-bases), ya los tienes.
+- Una clave de la API de Giphy. Es gratis: creas una app en el
+  [panel de desarrolladores de Giphy](https://developers.giphy.com/dashboard/)
+  y copias su clave. Va en un archivo `.env` como `GIPHY_API_KEY=...`, y
+  nunca en el código: cómo se usa sin que llegue al navegador lo explica el
+  [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy).
+- Para correr el proyecto del repositorio: dentro de `03-gifs-app/`,
+  `npm install`, copiar `.env.template` a `.env` con la clave y `npm start`
+  (`http://localhost:4200/`, que lleva a `/dashboard/trending`). Sin el
+  `.env`, `npm start` se detiene con un aviso.
+- Para publicarla ([Módulo G8](#módulo-g8-desplegar-en-coolify)) hace falta
+  un hosting que acepte un `Dockerfile` y variables de entorno. El autor usa
+  Coolify, un panel instalado en su propio servidor; cualquier otro sirve.
+
 **Qué vas a aprender:**
 
-- **Montar la base.** Tailwind CSS conviviendo con SCSS
-  ([Módulo G1](#módulo-g1-instalar-tailwind-css-en-un-proyecto-con-scss)),
-  rutas que se descargan al visitarlas
-  ([Módulo G2](#módulo-g2-rutas-con-carga-perezosa)), un dashboard partido en
-  componentes ([Módulo G3](#módulo-g3-dashboard-modular-con-componentes-anidados)),
-  un menú generado desde datos
-  ([Módulo G4](#módulo-g4-menú-dinámico-con-for-y-routerlink)) y los valores
-  que cambian por modo con environments y un alias
-  ([Módulo G5](#módulo-g5-environments-y-path-alias)).
-- **De la API a la pantalla.** Pasar datos de padre a hijo con
-  `input.required` ([Módulo G6](#módulo-g6-lista-de-gifs-con-inputrequired-y-signal)),
-  por qué Angular usa `HttpClient` y no `fetch` ni Axios
-  ([Módulo G7](#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient)),
-  el recorrido completo servicio → señal → página → lista
-  ([Módulo G9](#módulo-g9-del-servicio-a-la-pantalla-con-signals)) y la
-  búsqueda reutilizando ese mismo servicio
-  ([Módulo G10](#módulo-g10-buscar-gifs-reutilizando-el-servicio)).
-- **Funcionalidades de aplicación real.** Historial con menú, ruta con
-  parámetro y persistencia
-  ([Módulo G11](#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia)),
-  galería masonry ([Módulo G12](#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos))
-  y scroll infinito con paginación
-  ([Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset)).
-- **Herramientas.** Publicar en Coolify
-  ([Módulo G8](#módulo-g8-desplegar-en-coolify)), depurar con breakpoints en
-  VS Code ([Módulo G14](#módulo-g14-depurar-con-vs-code)) y esconder la clave
-  de la API detrás de un proxy para que nunca llegue al navegador
-  ([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
+- [Módulo G1](#módulo-g1-instalar-tailwind-css-en-un-proyecto-con-scss):
+  **Tailwind CSS conviviendo con SCSS.** Instalar Tailwind v4 como plugin de
+  PostCSS, por qué su import va en un `.css` aparte y cómo seguir usando SCSS
+  para lo propio de cada componente.
+- [Módulo G2](#módulo-g2-rutas-con-carga-perezosa): **Rutas que se descargan
+  al visitarlas.** `loadComponent` con `import()`, rutas hijas dentro de un
+  `router-outlet`, cuándo usar `export default` y por qué `**` va al final.
+- [Módulo G3](#módulo-g3-dashboard-modular-con-componentes-anidados): **Un
+  dashboard partido en componentes.** Un HTML largo convertido en piezas con
+  una sola responsabilidad, el `imports` de cada una y dónde van las imágenes
+  propias (`public/` y `ngSrc`).
+- [Módulo G4](#módulo-g4-menú-dinámico-con-for-y-routerlink): **Un menú
+  generado desde datos.** Un arreglo de opciones, `@for` con `track`,
+  `RouterLink` y `routerLinkActive`, y un enlace a otro sitio dentro del mismo
+  menú.
+- [Módulo G5](#módulo-g5-environments-y-path-alias): **Environments y path
+  alias.** Los valores que cambian por modo (desarrollo y producción),
+  `fileReplacements`, el alias `@environments/*` sin `baseUrl` y qué nunca va
+  en estos archivos.
+- [Módulo G6](#módulo-g6-lista-de-gifs-con-inputrequired-y-signal): **Pasar
+  datos de padre a hijo.** `input.required`, una página que guarda los datos y
+  componentes que sólo dibujan, y la cuadrícula responsive de Tailwind.
+- [Módulo G7](#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient):
+  **`fetch`, Axios y `HttpClient`.** La misma petición de tres formas, por qué
+  Angular prefiere `HttpClient` (interceptores, inyección, observables) y cómo
+  se activa con `provideHttpClient()`.
+- [Módulo G9](#módulo-g9-del-servicio-a-la-pantalla-con-signals): **Del
+  servicio a la pantalla con señales.** El servicio pide, mapea y guarda en
+  una `signal` que sólo él escribe; la página la lee y Angular redibuja solo.
+  `signal` contra `computed`, el estado de carga y el mapper.
+- [Módulo G10](#módulo-g10-buscar-gifs-reutilizando-el-servicio): **Buscar
+  reutilizando el servicio.** Una caja de texto sin formularios, una lista por
+  pantalla, `map` y `tap` antes de `subscribe`, y parámetros tipados con
+  `interface` y `extends`.
+- [Módulo G11](#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia):
+  **Historial de búsquedas.** Un `Record` con una clave por búsqueda, el menú
+  derivado con `computed`, la ruta con parámetro `history/:query` leída con
+  `toSignal` y la persistencia con `effect` y `localStorage`.
+- [Módulo G12](#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos):
+  **Galería masonry.** La lista plana partida en grupos de tres con un
+  `computed` y dos `@for` anidados, qué limitación tiene y cómo llevarla a
+  otro proyecto.
+- [Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset):
+  **Scroll infinito.** Paginación con `limit` y `offset`, una guarda contra
+  pedidos repetidos, un contenedor con scroll propio, `viewChild` para medirlo
+  y un servicio que recuerda la posición al volver.
+- [Módulo G14](#módulo-g14-depurar-con-vs-code): **Depurar con VS Code.** Por
+  qué un breakpoint no basta sin `launch.json`, el `webRoot` en un repositorio
+  con varios proyectos y cómo ver el valor de una señal en el panel Watch.
+- [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy): **La clave
+  de Giphy detrás de un proxy.** La clave nunca llega al navegador: en
+  desarrollo la agrega el proxy de `ng serve` (`proxy.conf.mjs`) y en
+  producción Nginx, con comprobación del `Referer` y límite de peticiones.
+- [Módulo G8](#módulo-g8-desplegar-en-coolify): **Publicar la app.** Lo que
+  cambia respecto a publicar la Parte 2: otra carpeta de salida, una plantilla
+  de Nginx y la clave como variable de ejecución. Va al final a propósito,
+  después del G15: el despliegue se cuenta con el proxy ya hecho.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
-entrevista con su respuesta.
+entrevista con su respuesta. Cuando un módulo cita a otro que todavía no
+leíste, lo dice («más adelante»): puedes saltar y volver.
 
-Esta página es una parte de la [guía de estudio](study-guide); allí están el
-mapa general y la ruta recomendada. Conviene haber visto antes la
-[Parte 2: Angular](02-bases). Cuando termines, sigue con la
-[Parte 4: Country App](04-country-app).
+Esta página es una parte de la [guía de estudio](study-guide), el índice con
+el mapa general y la ruta recomendada. Conviene haber visto antes la
+[Parte 2: Angular](02-bases), donde se crea el primer proyecto con `ng new` y
+se presentan componentes, señales y rutas. Cuando termines, sigue con la
+[Parte 4: Country App](04-country-app), que repite esta misma estructura
+(servicio, señales y proxy de la clave) con otra API.
 
 ---
 
@@ -225,7 +281,8 @@ export const routes: Routes = [
 ```
 
 (Es la versión de esta etapa: la ruta `history/:query` se agrega en el
-[Módulo G11](#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia).)
+[Módulo G11](#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia),
+más adelante.)
 
 - `loadComponent` recibe una función que hace un `import()`: le dice a Angular
   "descarga este archivo sólo cuando se visite esta ruta".
@@ -435,9 +492,11 @@ el mensaje de bienvenida, y el componente la expone con `profileImageUrl`.
 - **El tamaño en pantalla** lo dan las clases (`w-8 h-8`). La foto es cuadrada,
   así que entra justo en el círculo. Si fuera rectangular, la clase `object-cover`
   la recortaría al centro en vez de estirarla.
-- **Caché en producción:** Nginx guarda las imágenes un año. Si reemplazas la
-  foto con el mismo nombre, quien ya la tenía sigue viendo la vieja. Para
-  cambiarla, usa un nombre nuevo.
+- **Caché en producción:** Nginx (el servidor web que sirve la app publicada;
+  se presenta en el [Módulo G8](#módulo-g8-desplegar-en-coolify), al final de
+  esta página) guarda las imágenes un año. Si reemplazas la foto con el mismo
+  nombre, quien ya la tenía sigue viendo la vieja. Para cambiarla, usa un
+  nombre nuevo.
 
 ### Errores comunes
 
@@ -516,7 +575,8 @@ arreglo y dejar que la plantilla dibuje un enlace por cada una.
 ### Los datos
 
 ```ts
-interface MenuOption {
+// interfaces/ui.interfaces.ts
+export interface MenuOption {
   icon: string
   label: string
   route: string
@@ -638,8 +698,9 @@ arreglo iría dentro de un `signal` para que la plantilla se actualice sola.
 ### Resumen
 
 Datos en un arreglo + `@for` + `[routerLink]` = un menú que crece agregando una
-línea, no copiando HTML. Más sobre `@for` y navegación en el
-[Módulo A4](02-bases#módulo-a4-temas-puntuales).
+línea, no copiando HTML. Más sobre `@for` y la navegación con `RouterLink` en
+el [Módulo A4 de la Parte 2 (Angular)](02-bases#módulo-a4-temas-puntuales),
+que repasa esos temas uno por uno sobre un proyecto más simple.
 
 ### Preguntas de entrevista
 
@@ -790,7 +851,8 @@ si puede ser pública:
 La clave de Giphy no va en ningún environment. Lo que sí va es la URL del
 proxy, `giphyApiUrl: '/api/giphy/v1'`, que es relativa: el servidor que sirve
 la página agrega la clave y reenvía a Giphy. Cómo se hace, en el
-[Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy).
+[Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy), más adelante
+en esta página.
 
 ### Cómo se hacía antes
 
@@ -914,9 +976,9 @@ public readonly imageUrl = input.required<string>()
 
 En este punto la lista usa doce imágenes de prueba escritas en el propio
 archivo. En el
-[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals) se
-sustituyen por los GIFs de una API, y la página deja de guardar los datos: los
-lee de un servicio.
+[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals), más
+adelante, se sustituyen por los GIFs de una API, y la página deja de guardar
+los datos: los lee de un servicio.
 
 ### `input.required`
 
@@ -956,7 +1018,9 @@ será mejor usarlo (por qué, en el
 
 La página guarda los datos en un `signal`; `gif-list` y `gif-list-item` sólo
 reciben y dibujan, cada uno con una entrada obligatoria. Más sobre `input()` y
-señales en el [Módulo A4](02-bases#módulo-a4-temas-puntuales).
+señales en el
+[Módulo A4 de la Parte 2 (Angular)](02-bases#módulo-a4-temas-puntuales), que
+los presenta con ejemplos mínimos.
 
 ### Preguntas de entrevista
 
@@ -1148,8 +1212,8 @@ export class GifsService {
 
 En el código actual el servicio ya no devuelve el `Observable`: se suscribe él
 mismo, guarda el resultado en una señal y la página sólo la lee. El
-[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals) explica
-por qué conviene ese cambio.
+[Módulo G9](03-gifs-app#módulo-g9-del-servicio-a-la-pantalla-con-signals), más
+adelante, explica por qué conviene ese cambio.
 
 Así la página sigue sin saber de dónde vienen los datos, igual que en el
 [Módulo G6](03-gifs-app#módulo-g6-lista-de-gifs-con-inputrequired-y-signal), y
@@ -1321,7 +1385,8 @@ son la forma en que responde Giphy. Están simplificados: el `GiphyItem` real
 tiene decenas de campos más y `GiphyResponse` trae también un `meta` que la app
 no usa. Aquí sólo lo que usa el mapper, más `pagination`, cuyo `total_count`
 (el total de resultados) aparece en el
-[Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset).
+[Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset), más
+adelante.
 
 ### El servicio: guarda el dato y es el único que lo escribe
 
@@ -1364,7 +1429,8 @@ export class GifsService {
 
 Fíjate en que la clave de Giphy no aparece: la petición va a
 `/api/giphy/v1/...`, nuestro propio servidor, y es él quien la agrega
-([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
+([Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy), casi al
+final de esta página).
 
 Este es el servicio **en esta etapa** del curso, cuando carga las tendencias
 una sola vez. La versión final, la que está hoy en el repositorio, cambia
@@ -1387,7 +1453,8 @@ método lo usa como candado contra pedidos repetidos.
 
 La búsqueda (`searchGifs`) también vive en este servicio y reutiliza
 `handleError`; se explica en el
-[Módulo G10](03-gifs-app#módulo-g10-buscar-gifs-reutilizando-el-servicio).
+[Módulo G10](03-gifs-app#módulo-g10-buscar-gifs-reutilizando-el-servicio), el
+siguiente.
 
 Más adelante, la pantalla *Trending* se convierte en una galería **masonry**
 ([Módulo G12](03-gifs-app#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos)) con
@@ -1429,6 +1496,12 @@ export default class TrendingPageComponent {
 <!-- trending-page.component.html -->
 <gif-list [gifs]="gifService.trendingGifs()" />
 ```
+
+(Son la página y la plantilla de esta etapa. En el repositorio, la página de
+hoy dibuja por sí misma la galería del
+[Módulo G12](#módulo-g12-galería-masonry-con-una-cuadrícula-y-grupos) y lleva
+el scroll infinito del Módulo G13; `gif-list` sigue en uso en *Search* y en el
+historial.)
 
 La página **no declara nada**: inyecta el servicio y la plantilla lee su señal
 con paréntesis. La lista casi no cambia respecto al
@@ -1739,7 +1812,8 @@ listas se llenan en momentos distintos:
   en `true`. En la versión final `loadTrendingGifs` arranca con una guarda,
   `if (this.trendingGifsLoading()) return`, para no repetir pedidos cuando
   llega el scroll infinito
-  ([Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset)). Si
+  ([Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset), más
+  adelante). Si
   el indicador empezara en `true`, esa guarda cortaría la primera llamada y
   nunca se pediría nada. Por eso empieza en `false` y es el propio método quien
   lo pone en `true` al salir la petición.
@@ -1784,7 +1858,8 @@ Paso a paso:
    `GiphyResponse` a `Gif[]`.
 5. `tap(...)` hace algo "de paso" sin cambiar el dato: aquí, guardar la búsqueda
    en el historial. Se explica en el
-   [Módulo G11](03-gifs-app#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia).
+   [Módulo G11](03-gifs-app#módulo-g11-historial-de-búsquedas-menú-ruta-y-persistencia),
+   el siguiente.
 6. En `next` se escribe sólo `searchedGifs`: *Trending* no se entera.
 
 ### Tipar los parámetros: `interface` y `extends`
@@ -1808,6 +1883,9 @@ en el servicio:
 params: GifParams = { limit: '20' }
 searchParams: GifSearchParams = { ...this.params, q: '' }
 ```
+
+(En la versión final, `limit` sale de una constante: `PAGE_SIZE.toString()`.
+Es el cambio del Módulo G13; el tipo es el mismo.)
 
 #### Por qué `params: this.params` da error y `{ ...this.params }` no
 
@@ -1967,6 +2045,8 @@ la escribe; el menú, la persistencia y la página de historial la leen.
 ### Guardar en un `Record`
 
 ```ts
+// gifs.service.ts (initial value at this stage; the final version, further
+// down in this module, reads it from localStorage)
 searchHistory = signal<Record<string, Gif[]>>({})
 
 getHistoryGifs(query: string): Gif[] {
@@ -2353,6 +2433,11 @@ señal, como se vio en el
 
 </div>
 ```
+
+(Es la plantilla de esta etapa. El
+[Módulo G13](#módulo-g13-scroll-infinito-con-paginación-por-offset), el
+siguiente, agrega a este mismo `div` la altura fija, `overflow-y-scroll` y el
+evento `(scroll)`; en el repositorio ya está así.)
 
 Se lee de fuera hacia dentro:
 
@@ -2936,7 +3021,8 @@ repositorio con varios proyectos y dejas `webRoot` como `${workspaceFolder}`.
 1. Abre la carpeta correcta (o crea el `launch.json` de arriba si abres la raíz).
 2. Si abriste la raíz, levanta el servidor: en `03-gifs-app`, `npm start`
    (necesita el `.env` con `GIPHY_API_KEY`, porque el proxy de desarrollo la lee
-   al arrancar; ver el [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy)).
+   al arrancar; ver el [Módulo G15](#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy),
+   el siguiente).
 3. Abre **Run and Debug** (`Ctrl+Shift+D`), elige la configuración y pulsa `F5`.
    Se abre una ventana nueva de Chrome con la app.
 4. Pon un breakpoint: clic en el margen junto al número de línea, o `F9`.
@@ -3081,8 +3167,8 @@ Lo ideal sería decirle a Giphy «esta clave sólo vale desde mi dominio», como
 permite Google con sus claves. Giphy no ofrece esa opción. Entonces la
 protección se hace de nuestro lado.
 
-Este módulo cuenta el cambio; el [Módulo G8](#módulo-g8-desplegar-en-coolify) ya
-muestra el despliegue con esta forma nueva.
+Este módulo cuenta el cambio; el [Módulo G8](#módulo-g8-desplegar-en-coolify),
+al final de esta página, muestra el despliegue ya con esta forma nueva.
 
 ### Definición simple
 
@@ -3162,9 +3248,10 @@ queda ahí. Si falta, el proxy detiene el arranque con un mensaje.
 
 ### En producción: Nginx como proxy
 
-En el contenedor, el servidor es Nginx, y Nginx sabe hacer de proxy. La
-configuración pasa a ser una plantilla, `nginx.conf.template`, con un bloque
-nuevo:
+En producción la app corre en un contenedor de Docker (una imagen que se
+construye con el `Dockerfile` del proyecto; el Módulo G8 la explica) y el
+servidor es Nginx, que sabe hacer de proxy. La configuración pasa a ser una
+plantilla, `nginx.conf.template`, con un bloque nuevo:
 
 ```nginx
 location ^~ /api/giphy/ {
@@ -3204,12 +3291,16 @@ deja el resultado en `/etc/nginx/conf.d/`. Por eso el `Dockerfile` copia la
 plantilla ahí y no a `conf.d/` directamente. Las variables propias de Nginx
 (`$args`, `$uri`) no se tocan, porque no son variables de entorno.
 
-En Coolify la clave se crea como variable **de ejecución** (sin marcar
+En Coolify (el panel con el que el autor compila y publica cada app en su
+dominio; en cualquier otro hosting es lo mismo: una variable de entorno del
+contenedor) la clave se crea como variable **de ejecución** (sin marcar
 *Available at Buildtime*): la usa Nginx cuando el contenedor arranca, no el
 build. De hecho, el build ya no necesita ninguna clave. La receta general,
 para repetirla en otro proyecto, está en el
-[Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)
-de CI/CD.
+[Módulo P5 de la página CI/CD y despliegue](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy),
+que cuenta paso a paso cómo proteger una clave con `.env`, variables de
+entorno y un proxy. La misma receta aplicada a otra API está en el
+[Módulo C10 de la Parte 4 (Country App)](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy).
 
 ### Lo que desaparece
 
@@ -3317,11 +3408,17 @@ ejemplo a las variables que empiezan por `GIPHY_`.
 ## Módulo G8: Desplegar en Coolify
 
 Este módulo cuenta cómo se publicó `03-gifs-app` en
-**https://angular-gifs.reskyon.com**. La receta es la misma que la de
-`02-bases`, y está explicada con calma en el
-[Módulo A5](02-bases#módulo-a5-desplegar-en-coolify): qué se publica, el
-`Dockerfile` en dos etapas, Nginx y el DNS. Aquí sólo va lo que cambia en esta
-app.
+**https://angular-gifs.reskyon.com** con Coolify: el panel que el autor tiene
+instalado en su propio servidor y que, con cada push a `main`, construye la
+imagen de Docker del proyecto y la publica en un dominio. No hace falta
+Coolify para seguir el módulo: cualquier hosting que acepte un `Dockerfile` y
+variables de entorno hace lo mismo, y lo que importa es la idea. La receta es
+la misma que la de `02-bases`, y está explicada con calma en el
+[Módulo A5 de la Parte 2 (Angular)](02-bases#módulo-a5-desplegar-en-coolify):
+qué se publica, el `Dockerfile` en dos etapas, Nginx (el servidor web que
+sirve los archivos compilados) y el DNS con Cloudflare (el servicio que apunta
+el dominio al servidor y pone el certificado HTTPS). Aquí sólo va lo que
+cambia en esta app.
 
 ### Lo que es igual
 

@@ -2,35 +2,68 @@
 
 Una aplicación pequeña para ver **cuándo** hace Angular cada cosa con un
 componente: cuándo lo crea, cuándo lo revisa y cuándo lo destruye. Esos
-momentos se llaman **hooks del ciclo de vida** (*lifecycle hooks*): métodos que
-Angular llama por ti y donde puedes enganchar tu código. Es una aplicación
-Angular 22 creada con `ng new`, con Tailwind CSS y daisyUI, igual que la
-[Parte 5: Pipes App](05-pipes-app). Tiene dos páginas (`Home` y
-`About`) y un navbar para pasar de una a otra. La página de inicio muestra una
-tabla con cada hook y su descripción, y además escribe en la consola del
-navegador una línea de color por cada uno cuando se ejecuta.
+momentos se llaman **hooks del ciclo de vida** (*lifecycle hooks*): métodos con
+un nombre fijo (`ngOnInit`, `ngOnDestroy`…) que Angular llama por ti en cada
+momento y donde puedes enganchar tu código. La app no tiene ninguna
+funcionalidad «de verdad»: la lección está en la **consola del navegador**,
+donde cada hook escribe una línea de color cuando se ejecuta. Tiene dos páginas
+(`Home` y `About`) y un navbar para pasar de una a otra; la segunda existe sólo
+para que, al salir de `Home`, se vea cuándo Angular destruye un componente.
+
+Esta es la séptima parte de una guía que sigue un curso de Angular. El código
+está en `angular-ufh`, un repositorio de estudio con una carpeta numerada por
+parte (`01-typescript-intro`, `02-bases`… `08-maps-app`), cada una un proyecto
+independiente; esta parte es la carpeta `07-lifecycle-hooks/`. Es una
+aplicación Angular 22 creada con `ng new` (el comando que arma un proyecto
+nuevo, explicado pregunta por pregunta en el
+[Módulo A2 de la Parte 2 (Angular)](02-bases#módulo-a2-crear-un-proyecto-con-ng-new)),
+**sin `zone.js`** (*zoneless*): Angular no vigila el navegador por su cuenta y
+sólo vuelve a revisar la pantalla cuando algo se lo pide. Qué es `zone.js` y
+qué cambia al quitarlo está en la
+[sección «Zoneless» del Módulo A3 de la Parte 2](02-bases#zoneless-angular-sin-zonejs);
+aquí se nota en el [Módulo LH3](#módulo-lh3-propiedad-normal-y-señal). El
+aspecto lo dan Tailwind CSS (clases de utilidad para los estilos) y daisyUI
+(componentes ya diseñados sobre Tailwind), igual que en la
+[Parte 5: Pipes App](05-pipes-app); cómo se instalan está en el
+[Módulo C1 de la Parte 4 (Country App)](04-country-app#módulo-c1-instalar-tailwind-css-y-daisyui).
 
 **Proyecto:** `07-lifecycle-hooks/`. **Sitio publicado:**
 [angular-lifecycle.reskyon.com](https://angular-lifecycle.reskyon.com/). Ábrelo
-con la consola del navegador a la vista. Para correrlo en local usa `npm start`
-dentro de la carpeta (`http://localhost:4200/`).
+con la consola del navegador a la vista (`F12`, pestaña *Console*). Para
+correrlo en local, clona el repositorio y usa `npm install` y `npm start`
+dentro de la carpeta (`http://localhost:4200/`); no necesita claves ni
+archivos de configuración.
+
+**Para seguirlo en tu propio proyecto.** Nada de esta parte depende del
+repositorio: en cualquier proyecto de Angular reciente creado sin `zone.js`
+(`ng new` lo pregunta) puedes copiar los tres archivos que se muestran —la constante con
+los textos, la clase que escribe en la consola y el componente que implementa
+los hooks— y verás el mismo orden en tu consola. Tailwind y daisyUI son sólo
+para el aspecto; sin ellos la tabla se ve sin estilo, pero la lección es la
+misma. Las rutas cortas de los imports (`@shared/...`) son un alias de
+`tsconfig.json`; si no lo tienes, usa la ruta relativa.
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 el orden de los hooks, de los `effect` y de los callbacks de render, cómo se
 entera un componente de que cambió un input y la diferencia entre una propiedad
-normal y una señal.
+normal y una señal. Si sólo quieres la lista de hooks de un vistazo, la
+[sección «Ciclo de vida» de la hoja de atajos](cheatsheet#ciclo-de-vida) la
+tiene; esta página explica el porqué de cada uno.
 
 **Qué vas a aprender:**
 
-- **El orden de los hooks.** Qué se ejecuta primero, qué se ejecuta una sola vez
-  y qué se repite en cada revisión
-  ([Módulo LH1](#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida)).
-- **Los inputs y `ngOnChanges`.** Qué recibe el hook, cuándo corre y qué valor
-  tenían el input antes y después
-  ([Módulo LH2](#módulo-lh2-ngonchanges-y-los-inputs)).
-- **Propiedad normal frente a señal.** Por qué sin `zone.js` un campo normal no
-  refresca la pantalla y una señal sí, y qué hooks se repiten
-  ([Módulo LH3](#módulo-lh3-propiedad-normal-y-señal)).
+- [Módulo LH1](#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida): **El
+  orden de los hooks.** Qué se ejecuta primero, qué se ejecuta una sola vez y
+  qué se repite en cada revisión; dónde entran `effect` con `onCleanup`,
+  `afterNextRender` y `afterEveryRender`, y una tabla con cada hook, cuándo
+  corre y cuántas veces.
+- [Módulo LH2](#módulo-lh2-ngonchanges-y-los-inputs): **Los inputs y
+  `ngOnChanges`.** Qué recibe el hook, cuándo corre, qué valor tenía el input
+  antes y después, y por qué no se dispara si cambias un objeto por dentro.
+- [Módulo LH3](#módulo-lh3-propiedad-normal-y-señal): **Propiedad normal
+  frente a señal.** Por qué sin `zone.js` un campo normal cambiado desde un
+  `setTimeout` no refresca la pantalla y una señal sí, y qué hooks se repiten
+  con cada cambio.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -38,7 +71,16 @@ entrevista con su respuesta.
 
 Esta página es una parte de la [guía de estudio](study-guide); allí están el
 mapa general y la ruta recomendada. Conviene haber visto antes la
-[Parte 6: Reactive Forms App](06-reactive-forms-app).
+[Parte 6: Reactive Forms App](06-reactive-forms-app) (sigue el orden del
+curso) y, sobre todo, lo que esta parte da por sabido: qué es una señal
+(*signal*), en la
+[sección «Signals» del Módulo A3 de la Parte 2](02-bases#signals-un-dato-que-avisa-cuando-cambia),
+cómo un hijo recibe datos con `input()`, en la
+[sección «Dividir una página en componentes» del Módulo A4](02-bases#dividir-una-página-en-componentes-input-y-output),
+y qué es un `effect`, en la
+[sección «Efectos y `localStorage`» del mismo Módulo A4](02-bases#efectos-y-localstorage-persistir-de-verdad).
+La parte siguiente, la [Parte 8: Maps App](08-maps-app), usa estos hooks
+para conectar una librería de mapas que necesita que el `div` ya exista.
 
 ---
 
@@ -83,8 +125,10 @@ export class ConsoleLogger {
 }
 ```
 
-El nombre sale como texto normal y el mensaje en color (verde por defecto). El
-color va al final para poder omitirlo.
+El nombre sale como texto normal y el mensaje en color (verde por defecto): en
+`console.log`, `%s` se reemplaza por el siguiente argumento como texto y `%c`
+aplica el CSS que viene a continuación a lo que sigue. El color va al final
+para poder omitirlo.
 
 Una página no puede abrir las herramientas del desarrollador (el navegador no lo
 permite), así que la app muestra el atajo en su lugar. Es un componente
@@ -143,13 +187,16 @@ export class HomePageComponent
 }
 ```
 
+`Object.entries` convierte el objeto en una lista de pares `[nombre, texto]`.
 La plantilla recorre `hooks` con `@for` y dibuja una fila por cada par
 nombre y descripción, así que la tabla y la consola nunca se contradicen.
 
 `implements` no hace falta para que Angular llame al método (lo busca por su
 nombre), pero así el compilador avisa si falta o si lo escribes mal.
 `effect`, `afterNextRender` y `afterEveryRender` no son interfaces: son
-funciones que registran un callback y se llaman al crear el componente.
+funciones que registran un *callback* (una función que se guarda para llamarla
+después) y se llaman al crear el componente, por eso van en un campo de la
+clase.
 
 ### El orden
 
@@ -171,9 +218,11 @@ afterEveryRender
 
 Después, cada vez que algo cambia en la página, se repiten `ngDoCheck`,
 `ngAfterContentChecked`, `ngAfterViewChecked` y `afterEveryRender`. Si no
-cambia nada, no se repiten (la app no usa `zone.js`, así que Angular no revisa
-por su cuenta). `onCleanup` y `ngOnDestroy` aparecen al salir de la página, y
-`onCleanup` también antes de que el `effect` vuelva a ejecutarse.
+cambia nada, no se repiten: la app no usa `zone.js`, así que Angular no revisa
+por su cuenta (qué cuenta como «algo cambia» es el tema del
+[Módulo LH3](#módulo-lh3-propiedad-normal-y-señal), más adelante). `onCleanup`
+y `ngOnDestroy` aparecen al salir de la página, y `onCleanup` también antes de
+que el `effect` vuelva a ejecutarse.
 
 El `ngOnChanges` de `HomePageComponent` no aparece, porque la página no tiene
 inputs. Los `ngOnChanges` que sí salen en la consola son los del componente del
@@ -196,6 +245,9 @@ título, que sí recibe inputs: se explican en el
 | `onCleanup`             | Antes de que el `effect` se repita y cuando se destruye    | Cada limpieza |
 | `ngOnDestroy`           | Justo antes de que Angular destruya el componente          | Una           |
 
+La [hoja de atajos](cheatsheet#ciclo-de-vida) tiene la misma lista en corto,
+con una tabla de qué hook se usaba antes y qué suele alcanzar hoy con señales.
+
 ### Cómo funciona por dentro
 
 Piensa en un restaurante. El **constructor** es abrir la mesa; **`ngOnInit`**
@@ -205,7 +257,7 @@ es cuando el mesero ya tiene tu pedido y puede empezar a trabajar;
 algo: el mesero pasa cuando él quiere, y Angular revisa la página cada vez que
 algo puede haber cambiado, sin que tú lo pidas.
 
-Tres ideas que conviene tener claras:
+Cinco ideas que conviene tener claras:
 
 1. **El constructor no es un hook.** Es de TypeScript, no de Angular. Corre
    primero y todavía no hay inputs asignados; por eso el trabajo que depende de
@@ -223,10 +275,16 @@ Tres ideas que conviene tener claras:
 4. **`effect` y `onCleanup` van juntos.** El `effect` se ejecuta cuando cambia
    una señal que lee. Lo que registres con `onCleanup` se ejecuta justo antes
    de la siguiente ejecución, así que sirve para cancelar lo que la anterior
-   dejó pendiente (un `setTimeout`, por ejemplo).
+   dejó pendiente (un `setTimeout`, por ejemplo). Un `effect` real que hace
+   justo eso, esperar antes de buscar y cancelar la espera si el usuario sigue
+   escribiendo, está en el
+   [Módulo C15 de la Parte 4 (Country App)](04-country-app#paso-2-un-effect-que-espera-y-se-cancela).
 5. **`afterNextRender` y `afterEveryRender` esperan al DOM.** Corren cuando la
    página ya está dibujada, por eso son el lugar para medir un elemento. La
    primera corre una vez; la segunda, en cada render, así que debe ser ligera.
+   Un caso real de «esperar a que el `div` exista» (ahí con `ngAfterViewInit`)
+   es crear un mapa de Mapbox, en el
+   [Módulo MP2 de la Parte 8 (Maps App)](08-maps-app#módulo-mp2-el-mapa-en-pantalla).
 
 ### Errores comunes
 
@@ -325,7 +383,10 @@ Para ampliar: [ciclo de vida de un componente](https://angular.dev/guide/compone
 
 ### El problema
 
-Un componente hijo recibe datos de su padre con un `input()`. Cuando el padre
+Un componente hijo recibe datos de su padre con un `input()` (la función con la
+que un componente declara un dato que le llega de afuera; cómo se usa está en la
+[sección «Dividir una página en componentes» del Módulo A4 de la Parte 2 (Angular)](02-bases#dividir-una-página-en-componentes-input-y-output)).
+Cuando el padre
 cambia ese dato, el hijo a veces necesita saber **qué cambió** y **cuál era el
 valor anterior**: para compararlos, para registrar el cambio o para reaccionar
 solo si de verdad es distinto. `ngOnChanges` es el hook que te lo cuenta.
@@ -358,8 +419,9 @@ export class TitleComponent {
 campo más: `titleFromRoute = inject(ActivatedRoute).snapshot.title`. Cuando un
 `<app-title>` no recibe `title`, la plantilla muestra ese valor en mayúsculas;
 es lo que pasa con el primer título de Home, que sale del `title: 'Home'` de
-`app.routes.ts`. Es el mismo truco del
-[Módulo PP1](05-pipes-app#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta).)
+`app.routes.ts`. Es el mismo truco de la
+[Parte 5 (Pipes App), Módulo PP1](05-pipes-app#módulo-pp1-pipes-de-texto-y-el-título-de-la-ruta),
+que explica cómo leer el `title` de la ruta con `ActivatedRoute`.)
 
 El padre, `HomePageComponent`, tiene una señal con un contador y un `computed`
 que arma el texto del subtítulo. Un botón sube el contador:
@@ -421,7 +483,8 @@ de revisar el hijo. Por eso:
 4. **Compara por referencia.** Si el padre pasa un objeto y luego lo modifica
    por dentro (sin crear uno nuevo), Angular ve el mismo objeto y no avisa.
 5. **Funciona también con `input()` de señales**, como aquí. Para reaccionar a
-   un input de señal, lo habitual hoy es leerlo en un `computed` o un `effect`;
+   un input de señal, lo habitual hoy es leerlo en un `computed` o un `effect`
+   (la [hoja de atajos](cheatsheet#ciclo-de-vida) resume qué reemplaza a qué);
    `ngOnChanges` sigue siendo útil cuando necesitas el valor anterior.
 
 ### Errores comunes
@@ -488,11 +551,15 @@ Para ampliar: [`ngOnChanges` en la documentación](https://angular.dev/api/core/
 
 ### El problema
 
-En una app con `zone.js`, casi cualquier cosa que cambie un campo (un clic, un
-`setTimeout`, una petición) hace que Angular vuelva a revisar la pantalla. Esta
-app **no usa `zone.js`** (*zoneless*): Angular solo revisa cuando algo se lo
-pide. Entonces surge una duda concreta: si cambio un campo normal desde un
-`setTimeout`, ¿se ve el cambio? ¿Y si cambio una señal?
+`zone.js` es la librería que, en las apps de Angular de antes, vigilaba el
+navegador: interceptaba los clics, los `setTimeout` y las peticiones, y cada
+vez que uno terminaba le pedía a Angular que revisara toda la pantalla (la
+historia completa está en la
+[sección «Zoneless» del Módulo A3 de la Parte 2 (Angular)](02-bases#zoneless-angular-sin-zonejs)).
+Con `zone.js`, casi cualquier cosa que cambie un campo hace que Angular vuelva
+a revisar. Esta app **no usa `zone.js`** (*zoneless*): Angular solo revisa
+cuando algo se lo pide. Entonces surge una duda concreta: si cambio un campo
+normal desde un `setTimeout`, ¿se ve el cambio? ¿Y si cambio una señal?
 
 ### El código del repositorio
 
@@ -576,7 +643,7 @@ redibuja, el cambio no se ve.
 ### Resumen
 
 - Sin `zone.js`, Angular revisa la pantalla por un evento de la plantilla, por
-  una señal o por otra señal de aviso explícita; un `setTimeout` no basta.
+  una señal o por una llamada explícita del código; un `setTimeout` no basta.
 - `signal.set()` marca la vista y la refresca; el refresco redibuja toda la
   plantilla.
 - Con cada cambio que se refleja se repiten `ngDoCheck`, `ngAfterContentChecked`,

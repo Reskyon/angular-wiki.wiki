@@ -2,9 +2,31 @@
 
 Esta página acompaña a la [guía de estudio](study-guide); allí están el
 mapa general y la ruta recomendada. Aquí no se estudia Angular: se explica
-**cómo llega todo lo que se escribe hasta internet** (las cuatro aplicaciones y
-esta misma wiki), cómo está montado y cómo se protegen las claves de API. Sirve para repasar y para contarlo en una
-entrevista o en una charla técnica.
+**cómo llega todo lo que se escribe hasta internet**, es decir, cómo las siete
+aplicaciones de ejemplo del repositorio de estudio `angular-ufh` (de `02-bases`
+a `08-maps-app`, una por parte de la guía) y esta misma wiki terminan publicadas
+en un dominio, cómo está montado todo y cómo se protegen las claves de API.
+Sirve para repasar y para contarlo en una entrevista o en una charla técnica.
+
+**Para quién es.** Para quien terminó una aplicación de Angular y quiere
+publicarla, y para quien quiere entender un flujo de despliegue de punta a
+punta con un caso real y pequeño. No hace falta conocer el repositorio: cada
+módulo explica las piezas que usa.
+
+**Qué puedes aplicar aunque tu hosting sea otro.** La infraestructura que se
+describe es la del autor: un servidor virtual (VPS) alquilado en Hetzner con
+Coolify (un panel que compila y publica cada app en un dominio), Cloudflare
+delante (DNS y HTTPS), una GitHub Action para la wiki y MkDocs para convertirla
+en sitio web. Cada pieza se puede reemplazar: Coolify por Vercel, Netlify, un
+Docker a mano o cualquier hosting que construya desde git; Cloudflare por el
+DNS de tu registrador; MkDocs por otro generador. Lo que vale para cualquier
+proyecto es la idea de cada módulo: un `Dockerfile` en dos etapas, un servidor
+que devuelve `index.html` para las rutas de Angular, una clave que nunca llega
+al navegador, un build estricto que no deja pasar errores.
+
+Los módulos van del dibujo general (P1) a los detalles: cómo se publica la wiki
+(P2), cómo se configura cada app en Coolify (P3), cómo contarlo (P4), cómo se
+protegen las claves (P5) y la GitHub Action línea por línea (P6).
 
 ---
 
@@ -13,7 +35,7 @@ entrevista o en una charla técnica.
 
 ### El problema que resuelve
 
-Hay dos repositorios, cuatro aplicaciones, una wiki privada, otra pública y un
+Hay dos repositorios, siete aplicaciones, una wiki privada, otra pública y un
 sitio web de la wiki. Si no ves el conjunto, parece magia: editas un archivo
 y minutos después cambia una página en internet. Este módulo pone todas las
 piezas en un solo dibujo.
@@ -27,11 +49,24 @@ piezas en un solo dibujo.
 - **MkDocs**: un programa que convierte páginas Markdown (las de la wiki) en un
   sitio web.
 
+Debajo de ellas hay tres piezas más, que son la infraestructura del autor y se
+pueden cambiar por otras sin que cambie la idea:
+
+- **El servidor**: un servidor virtual (VPS, *virtual private server*)
+  alquilado en Hetzner, con Linux y Docker. Coolify está instalado ahí. Podría
+  ser cualquier máquina con Docker.
+- **Cloudflare**: el DNS de los dominios `reskyon.com`. Además hace de
+  intermediario (*proxy*) con HTTPS entre el navegador y el servidor. Podría
+  ser el DNS de tu registrador.
+- **Traefik**: el proxy que Coolify instala en el servidor para repartir cada
+  dominio a su contenedor y pedir los certificados. No se configura a mano;
+  viene con Coolify.
+
 ### Los dos repositorios
 
 | Repositorio | Visibilidad | Qué contiene |
 | ----------- | ----------- | ------------ |
-| `Reskyon/angular-ufh` | Privado | El **código** de los proyectos (`01-…` a `05-…`), la GitHub Action `mirror-wiki.yml` y su **wiki privada**, que es la copia que manda (la *source of truth*): si las dos wikis difieren, vale esta |
+| `Reskyon/angular-ufh` | Privado | El **código** de los proyectos (`01-…` a `08-…`), la GitHub Action `mirror-wiki.yml` y su **wiki privada**, que es la copia que manda (la *source of truth*): si las dos wikis difieren, vale esta |
 | `Reskyon/angular-wiki` | Público | Una **copia de sólo lectura** de la wiki, más lo necesario para construir el sitio web: `Dockerfile`, `wiki-ref` y la carpeta `site/` |
 
 ```text
@@ -42,6 +77,8 @@ Reskyon/angular-ufh  (privado)
 ├── 04-country-app/               ──► angular-country.reskyon.com
 ├── 05-pipes-app/                 ──► angular-pipes.reskyon.com
 ├── 06-reactive-forms-app/        ──► angular-forms.reskyon.com
+├── 07-lifecycle-hooks/           ──► angular-lifecycle.reskyon.com
+├── 08-maps-app/                  ──► angular-maps.reskyon.com
 ├── .github/workflows/
 │   └── mirror-wiki.yml           copia la wiki y avisa al sitio
 └── (wiki privada)                Reskyon/angular-ufh.wiki   ← se edita aquí
@@ -68,7 +105,7 @@ Reskyon/angular-wiki  (público)
                                  ▼              ▼
                          ┌─────────────┐   ┌──────────────────────┐
                          │   Coolify   │   │  GitHub Action       │
-                         │ (4 apps)    │   │  mirror-wiki.yml     │
+                         │ (7 apps)    │   │  mirror-wiki.yml     │
                          └──────┬──────┘   └─────┬──────────┬─────┘
                                 │                │          │
                                 │                ▼          ▼
@@ -78,8 +115,8 @@ Reskyon/angular-wiki  (público)
                                 │                           │
                                 ▼                           ▼
                    angular-basics / -gifs /          ┌─────────────┐
-                   -country / -pipes .reskyon.com    │   Coolify   │
-                                                     │ (sitio wiki)│
+                   -country / -pipes / -forms /      │   Coolify   │
+                   -lifecycle / -maps .reskyon.com   │ (sitio wiki)│
                                                      └──────┬──────┘
                                                             ▼
                                                  angular-wiki.reskyon.com
@@ -190,7 +227,12 @@ sólo el resultado a una caja pequeña que sólo sabe servirlo (Nginx).
 
 El archivo del workflow, explicado línea por línea (qué es un YAML de
 Actions, dónde viven los secretos, qué hace cada comando), está en el
-[Módulo P6](ci-cd-y-despliegue#módulo-p6-la-action-mirror-wiki-línea-por-línea).
+[Módulo P6](#módulo-p6-la-action-mirror-wiki-línea-por-línea), al final de
+esta página.
+
+Si tu sitio no se publica con Coolify, la idea se traslada igual: la Action
+copia el contenido y deja una marca en el repositorio del sitio; lo que mira
+ese repositorio (Vercel, Netlify, un webhook propio) hace el resto.
 
 ### Por qué existe `wiki-ref`
 
@@ -206,8 +248,9 @@ Dos ventajas:
 - **Es reproducible:** el sitio siempre se construye desde un commit concreto
   de la wiki (`git checkout <wiki-ref>`), no desde "lo último que haya".
 
-Se puede ver funcionando: el `wiki-ref` actual de `Reskyon/angular-wiki`
-coincide con el último commit de la wiki privada.
+Se puede ver en el repositorio público: el archivo `wiki-ref` de
+`github.com/Reskyon/angular-wiki` contiene el mismo hash que el último commit
+de la wiki pública (que es la copia de la privada).
 
 ### Qué hace `prepare.py` y cómo se actualiza el menú
 
@@ -351,16 +394,25 @@ Coolify es la plataforma que construye y publica. Aunque se configura con
 formularios, cada campo tiene una razón. Entenderlas es lo que permite
 reproducir el montaje o arreglarlo cuando falla.
 
-### Seis aplicaciones, un mismo patrón
+### Todas las aplicaciones, un mismo patrón
 
-| Aplicación | Repositorio | *Base directory* | Dominio |
-| ---------- | ----------- | ---------------- | ------- |
-| `02-bases` | `Reskyon/angular-ufh` | `/02-bases` | `angular-basics.reskyon.com` |
-| `03-gifs-app` | `Reskyon/angular-ufh` | `/03-gifs-app` | `angular-gifs.reskyon.com` |
-| `04-country-app` | `Reskyon/angular-ufh` | `/04-country-app` | `angular-country.reskyon.com` |
-| `05-pipes-app` | `Reskyon/angular-ufh` | `/05-pipes-app` | `angular-pipes.reskyon.com` |
-| `06-reactive-forms-app` | `Reskyon/angular-ufh` | `/06-reactive-forms-app` | `angular-forms.reskyon.com` |
-| Sitio de la wiki | `Reskyon/angular-wiki` | raíz del repositorio | `angular-wiki.reskyon.com` |
+Hoy son ocho entradas en Coolify: siete aplicaciones de Angular (una por parte
+de la guía, de `02-bases` a `08-maps-app`) y el sitio de la wiki. Todas siguen
+el mismo patrón; la última columna dice qué variable de entorno necesita cada
+una y en qué momento (el porqué está en el
+[Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy), más
+adelante).
+
+| Aplicación | Repositorio | *Base directory* | Dominio | Variables en Coolify |
+| ---------- | ----------- | ---------------- | ------- | -------------------- |
+| `02-bases` | `Reskyon/angular-ufh` | `/02-bases` | `angular-basics.reskyon.com` | Ninguna |
+| `03-gifs-app` | `Reskyon/angular-ufh` | `/03-gifs-app` | `angular-gifs.reskyon.com` | `GIPHY_API_KEY`, de ejecución |
+| `04-country-app` | `Reskyon/angular-ufh` | `/04-country-app` | `angular-country.reskyon.com` | `REST_COUNTRIES_API_KEY`, de ejecución |
+| `05-pipes-app` | `Reskyon/angular-ufh` | `/05-pipes-app` | `angular-pipes.reskyon.com` | Ninguna |
+| `06-reactive-forms-app` | `Reskyon/angular-ufh` | `/06-reactive-forms-app` | `angular-forms.reskyon.com` | `REST_COUNTRIES_API_KEY`, de ejecución |
+| `07-lifecycle-hooks` | `Reskyon/angular-ufh` | `/07-lifecycle-hooks` | `angular-lifecycle.reskyon.com` | Ninguna |
+| `08-maps-app` | `Reskyon/angular-ufh` | `/08-maps-app` | `angular-maps.reskyon.com` | `MAPBOX_KEY`, de **build** (*Available at Buildtime*) |
+| Sitio de la wiki | `Reskyon/angular-wiki` | raíz del repositorio | `angular-wiki.reskyon.com` | Ninguna |
 
 Campos comunes de cada aplicación:
 
@@ -370,7 +422,7 @@ Campos comunes de cada aplicación:
 | *Build pack* | **Dockerfile** | Usa el `Dockerfile` del proyecto en vez de adivinar |
 | *Base directory* | La carpeta del proyecto | Hace que `COPY` y `npm ci` trabajen dentro de esa carpeta |
 | *Dockerfile location* | `/Dockerfile` | Relativa al *Base directory* |
-| Puerto expuesto | `80` | El de Nginx dentro del contenedor |
+| Puerto expuesto (*Ports Exposes*) | `80` | El de Nginx dentro del contenedor. Coolify propone `3000`; con ese valor el sitio responde 502 aunque el contenedor esté sano |
 | Dominio | `https://angular-….reskyon.com` | Coolify configura el proxy y el certificado |
 | *Watch paths* | Vacío | Cualquier `push` a `main` redespliega |
 
@@ -405,6 +457,10 @@ etapa 2  nginx:alpine
 - **Por qué `node:24-alpine` y no el modo por defecto de Coolify:** el
   generador automático (Nixpacks) instala un Node más viejo que el mínimo que
   pide Angular 22.
+- **La versión más sencilla, explicada con calma**, está en el
+  [Módulo A5 de la Parte 2 (Angular)](02-bases#módulo-a5-desplegar-en-coolify),
+  que cuenta cómo se publicó `02-bases`, la primera app: qué se publica en
+  realidad, el `Dockerfile`, Nginx y el DNS.
 
 ### Variables de entorno y claves (el caso de `03-gifs-app`)
 
@@ -412,16 +468,28 @@ La clave de Giphy no se sube a git ni llega al navegador. Se crea en Coolify
 como variable de **ejecución** (`GIPHY_API_KEY`), y Nginx, que hace de proxy
 dentro del contenedor, la agrega a cada petición que reenvía a Giphy. La
 receta completa está en el
-[Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy) y el
-despliegue de esa app en el
-[Módulo G8](03-gifs-app#módulo-g8-desplegar-en-coolify).
+[Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy), más
+adelante, y el despliegue de esa app, con lo que cambia respecto de `02-bases`,
+en el [Módulo G8 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g8-desplegar-en-coolify).
 
 `04-country-app` repite el mismo patrón con `REST_COUNTRIES_API_KEY`. La única
 diferencia es que REST Countries pide la clave en un encabezado y no en la URL,
-así que Nginx la agrega con `proxy_set_header` ([Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)).
+así que Nginx la agrega con `proxy_set_header`; el proxy de esa app está
+explicado en el
+[Módulo C10 de la Parte 4 (Country App)](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy).
 `06-reactive-forms-app` usa la misma API y el mismo `nginx.conf.template`, con
-su propia variable `REST_COUNTRIES_API_KEY` en Coolify. `05-pipes-app` no llama
-a ninguna API, así que no tiene variables.
+su propia variable `REST_COUNTRIES_API_KEY` en Coolify. `05-pipes-app` y
+`07-lifecycle-hooks` no llaman a ninguna API, así que no tienen variables.
+
+`08-maps-app` es la excepción: su clave es un token **público** de Mapbox, que
+tiene que viajar al navegador porque la librería del mapa pide los mapas desde
+ahí. Por eso `MAPBOX_KEY` se crea **con** *Available at Buildtime*: el
+`Dockerfile` la recibe como `ARG` y un script la escribe en
+`src/environments/` antes de `ng build`. Un token así no se esconde, se
+restringe (al dominio, en la cuenta de Mapbox). El detalle está en el
+[Módulo MP1 de la Parte 8 (Maps App)](08-maps-app#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)
+y en la sección
+[«Despliegue de la app» de esa misma parte](08-maps-app#despliegue-de-la-app-qué-tiene-de-diferente).
 
 ### Del dominio al contenedor
 
@@ -438,11 +506,19 @@ navegador ──► Cloudflare (DNS + proxy, HTTPS)
               contenedor de la app (Nginx, puerto 80)
 ```
 
-- **Cloudflare:** registro `A` con proxy hacia el servidor.
-- **Traefik:** lo gestiona Coolify; enruta cada dominio a su contenedor.
+- **Cloudflare:** el DNS del dominio. Un registro `A` con proxy apunta al
+  servidor: el navegador habla con Cloudflare y Cloudflare con el servidor,
+  las dos veces por HTTPS (*SSL Full (strict)*).
+- **El servidor:** un VPS con Docker, donde corre Coolify. Puede ser cualquier
+  máquina que tengas.
+- **Traefik:** el proxy que instala Coolify; enruta cada dominio a su
+  contenedor y pide el certificado a Let's Encrypt.
 - **Un error 526 de Cloudflare** casi siempre significa que el despliegue falló
   y no hay contenedor: el certificado que ve Cloudflare es el de Traefik por
   defecto. Se revisa el log de Coolify, no Cloudflare.
+
+Sin Cloudflare ni Coolify el dibujo se acorta, no cambia: el DNS apunta al
+servidor y algo en el servidor (Traefik, Nginx, Caddy) reparte los dominios.
 
 ### Qué ocurre en cada despliegue
 
@@ -465,22 +541,23 @@ Conocer los límites del montaje es parte de la respuesta:
 
 | Hoy | Mejora posible |
 | --- | -------------- |
-| Cualquier `push` a `main` redespliega las cuatro apps (*Watch paths* vacíos) | Poner *Watch paths* por carpeta (`03-gifs-app/**`) |
+| Cualquier `push` a `main` redespliega las siete apps (*Watch paths* vacíos) | Poner *Watch paths* por carpeta (`03-gifs-app/**`) |
 | No hay pruebas ni `lint` automáticos antes de publicar | Una GitHub Action en cada *pull request* con `ng test`, `npm run lint` y `npm run format:check` |
 | Se publica directo desde `main` | Ramas de *preview* o un entorno de *staging* |
 | Sin *health check* | Activarlo, para que Coolify sólo cambie al contenedor nuevo cuando responda |
-| La clave de Giphy va por un proxy en Nginx, sin autenticación | Para una API que cobre, un backend con usuarios autenticados (Módulo P5) |
+| La clave de Giphy va por un proxy en Nginx, sin autenticación | Para una API que cobre, un backend con usuarios autenticados ([Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy)) |
 
 ### Errores comunes
 
 - **Poner la URL con `tree/main/...`** como repositorio: es el repositorio
   completo; la subcarpeta se indica en *Base directory*.
-- **Olvidar el puerto:** Coolify no sabe a qué puerto del contenedor enviar
-  el tráfico.
+- **Olvidar el puerto:** Coolify propone `3000` y Nginx escucha en `80`. Con
+  el valor equivocado el sitio responde 502 aunque el contenedor esté sano.
 - **Marcar mal el momento de una variable:** una variable de *build* sólo
   existe mientras se compila; una de ejecución, sólo cuando el contenedor
-  corre. Un valor que usa `npm run build` va en *build*; una clave que usa
-  Nginx va en ejecución, nunca en *build* ([Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
+  corre. Un valor que usa `npm run build` va en *build* (`MAPBOX_KEY` en
+  `08-maps-app`); una clave que usa Nginx va en ejecución, nunca en *build*
+  ([Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
 - **Cambiar la carpeta de salida de `ng build`** (el nombre del proyecto de
   Angular) y no el `COPY` del `Dockerfile`: el build se corta porque no
   encuentra la carpeta.
@@ -559,7 +636,7 @@ niveles de detalle.
 
 ### La versión de 30 segundos
 
-> Tengo un repositorio privado con cuatro aplicaciones Angular y su teoría en una
+> Tengo un repositorio privado con siete aplicaciones Angular y su teoría en una
 > wiki. Cada `push` a `main` lo despliega Coolify con un Dockerfile por
 > proyecto. La wiki se publica sola: una GitHub Action la copia a un
 > repositorio público y deja anotado el commit en un archivo, lo que hace que
@@ -569,7 +646,8 @@ niveles de detalle.
 ### La versión de 2 minutos (con el dibujo)
 
 1. **Qué hay:** dos repositorios (privado con el código y la wiki fuente;
-   público con la copia y el sitio) y seis sitios publicados.
+   público con la copia y el sitio) y ocho sitios publicados: siete
+   aplicaciones y la wiki.
 2. **El código:** un `push` a `main` → Coolify clona, usa el `Dockerfile` de la
    carpeta (*Base directory*), construye en dos etapas y publica detrás de
    Traefik y Cloudflare.
@@ -596,7 +674,7 @@ Dentro del build  wiki @ wiki-ref ──► prepare.py ──► docs/ ──►
 | Pregunta | Idea de la respuesta |
 | -------- | -------------------- |
 | "¿Qué es CI/CD en tu proyecto?" | CD: Coolify publica en cada `push`. CI: el build falla si algo está mal; falta añadir pruebas automáticas |
-| "¿Cómo manejas los secretos?" | La app no conoce la clave: llama a `/api/...` y un proxy en el servidor (Nginx) la agrega. En local la lee de `.env`; en producción, de una variable de ejecución en Coolify. Una clave que cueste dinero necesita además un backend con usuarios (Módulo P5) |
+| "¿Cómo manejas los secretos?" | La app no conoce la clave: llama a `/api/...` y un proxy en el servidor (Nginx) la agrega. En local la lee de `.env`; en producción, de una variable de ejecución en Coolify. Una clave que cueste dinero necesita además un backend con usuarios ([Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy)). La excepción es un token hecho para el navegador, como el de Mapbox: ese viaja en el JavaScript y se protege restringiéndolo por dominio |
 | "¿Qué pasa si falla un despliegue?" | Coolify descarta el contenedor nuevo y sigue sirviendo el anterior; el log dice qué falló |
 | "¿Por qué Docker y no Nixpacks?" | Para fijar la versión de Node que exige Angular 22 y controlar cómo se construye |
 | "¿Cómo evitas que la copia de la wiki quede vieja?" | La Action se dispara con cada edición, y hay un cron diario como red de seguridad |
@@ -606,7 +684,8 @@ Dentro del build  wiki @ wiki-ref ──► prepare.py ──► docs/ ──►
 
 1. **Empieza por el problema**, no por las herramientas: «quería escribir la
    teoría en Markdown y que se publicara sola».
-2. **Enseña el dibujo del panorama** (Módulo P1) y deja que el público lo
+2. **Enseña el dibujo del panorama** (el «mapa de todo» del
+   [Módulo P1](#módulo-p1-el-panorama-completo)) y deja que el público lo
    mire unos segundos.
 3. **Haz una demostración corta:** editar una frase en la wiki y mostrar la
    Action y el despliegue en Coolify.
@@ -659,12 +738,14 @@ texto, y un texto puede terminar en tres lugares donde no debería: en git
 (cualquiera con acceso al repositorio la ve, para siempre, en el historial),
 en el navegador (cualquiera que abra las herramientas de desarrollo la ve) y
 en una imagen de Docker (cualquiera que descargue la imagen la ve). Este
-módulo explica cómo evitas los tres, con lo que cambiaste en `03-gifs-app` de
-ejemplo, y en qué casos hace falta cada parte.
+módulo explica cómo evitas los tres, con lo que se cambió en `03-gifs-app` (la
+app de GIFs de la Parte 3, que llama a la API de Giphy) de ejemplo, y en qué
+casos hace falta cada parte.
 
 Este es el módulo de referencia para reproducir la configuración. Los
-detalles de cómo quedó el código de la app están en el
-[Módulo G15](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy).
+detalles de cómo quedó el código de esa app (el servicio, el `environment`, el
+proxy de desarrollo) están en el
+[Módulo G15 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g15-la-clave-de-giphy-detrás-de-un-proxy).
 
 ### Definición simple
 
@@ -685,11 +766,14 @@ Una clave puede vivir en tres sitios, de menos a más seguro:
   servidor, y tu servidor, que es el único que conoce la clave, se los
   pide a la API.
 
-### Lo que cambiaste en `03-gifs-app`
+### Lo que se cambió en `03-gifs-app`
 
-`03-gifs-app` pasó del nivel 2 al nivel 3:
+`03-gifs-app` pasó del nivel 2 al nivel 3. La primera versión está contada en
+la sección
+[«Cómo se hacía antes» del Módulo G5 de la Parte 3](03-gifs-app#cómo-se-hacía-antes);
+la actual, en el Módulo G15 de esa misma parte:
 
-| | Antes (Módulo G8 original) | Después (Módulo G15) |
+| | Antes (primera versión) | Después (Módulo G15) |
 | --- | --- | --- |
 | Dónde está la clave en local | `.env` → script → `secrets.ts` → dentro del JavaScript | `.env`, leída por el proxy de `ng serve` |
 | Dónde está en producción | Variable de **build** en Coolify → dentro del JavaScript | Variable de **ejecución** en Coolify → Nginx, dentro del contenedor |
@@ -704,10 +788,19 @@ Para este proyecto, el nivel 2 alcanzaba: una clave de Giphy sólo gasta cuota.
 El nivel 3 se hizo para aprender la práctica correcta antes de necesitarla.
 Las dos reglas que conviene fijar para cuando la clave sí importe:
 
-- **Clave pública de cliente** (Giphy, Google Maps, Firebase): puede ir al
-  navegador. Protégela con lo que ofrece el proveedor: restricción por dominio
-  (*HTTP referrer*) y cuotas. Giphy, en el plan gratuito, no ofrece restricción
-  por dominio, y por eso la protección se hizo de tu lado.
+- **Clave pública de cliente** (Giphy, Google Maps, Mapbox, Firebase): puede
+  ir al navegador. Protégela con lo que ofrece el proveedor: restricción por
+  dominio (*HTTP referrer*) y cuotas. Giphy, en el plan gratuito, no ofrece
+  restricción por dominio, y por eso la protección se hizo de tu lado.
+  `08-maps-app` es el caso en que el nivel 2 no es una elección sino la única
+  opción: Mapbox GL JS pide los mapas desde el navegador con el token en cada
+  petición, así que un proxy no sirve. Ahí el token público (`pk.`) viaja en
+  el JavaScript, un script (`set-envs.mjs`) lo escribe en `src/environments/`
+  desde `MAPBOX_KEY` antes de cada build, y la protección es restringirlo a tu
+  dominio en la cuenta de Mapbox. Está explicado en el
+  [Módulo MP1 de la Parte 8 (Maps App)](08-maps-app#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs).
+  No contradice la regla: es una clave pública, y la regla de abajo sigue
+  valiendo para las secretas.
 - **Clave secreta** (OpenAI, Stripe, bases de datos, cualquier cosa que cobre
   o lea datos privados): **nunca** al front, ni siquiera por `.env`. Va en un
   backend pequeño que recibe la petición del navegador y la reenvía con la
@@ -907,9 +1000,11 @@ Y una cuarta, de una sola vez: buscar la clave en `dist/` después de
 - Creer que «fuera de git» es «protegida». Si la clave va en el JavaScript,
   está en el navegador.
 - Marcar la variable como *Available at Buildtime* en Coolify: Nginx no la ve
-  en ejecución y la API responde 401 a todo.
-- Dejar en Coolify la variable vieja (`NG_APP_…`) y la nueva a la vez: no
-  rompe nada, pero confunde. Se borra la que ya no se usa.
+  en ejecución y la API responde 401 a todo. La marca sólo va cuando el build
+  la necesita de verdad, como `MAPBOX_KEY` en `08-maps-app`.
+- Dejar en Coolify la variable vieja (el `NG_APP_…` de la primera versión) y
+  la nueva a la vez: no rompe nada, pero confunde. Se borra la que ya no se
+  usa.
 - Olvidar el `/` final en `proxy_pass https://api.nombre.com/`: Nginx manda la
   ruta completa con `/api/nombre/` y la API responde 404.
 - Probar con `curl` sin `Referer` y pensar que el proxy está roto: el 403 es
@@ -940,7 +1035,10 @@ o en el JavaScript. Una variable de ejecución se le entrega al
 contenedor al arrancar: no está en la imagen, y se puede cambiar sin
 reconstruir. Una clave de API va siempre en ejecución: la lee el proceso que
 hace la petición (Nginx o un backend), nunca el build. Si una clave se usa en
-el build de una SPA, termina en el navegador por definición.
+el build de una SPA, termina en el navegador por definición. La única vez que
+eso es aceptable es con una clave pública pensada para el navegador, como el
+token de Mapbox de la Parte 8: ahí sí va en el build, y se protege
+restringiéndola por dominio en el proveedor.
 
 #### 2. Explica cómo evitas que una clave de API llegue al navegador en una SPA, en local y en producción.
 
@@ -975,8 +1073,9 @@ pedir cada uno.
 
 ### El problema que resuelve
 
-El [Módulo P2](ci-cd-y-despliegue#módulo-p2-de-la-edición-de-la-wiki-al-sitio-web)
-cuenta **qué** hace la Action. Este módulo abre el archivo y explica **cómo**
+El [Módulo P2](#módulo-p2-de-la-edición-de-la-wiki-al-sitio-web), al
+principio de esta página, cuenta **qué** hace la Action. Este módulo abre el
+archivo y explica **cómo**
 lo hace, línea por línea: qué es un workflow, quién le da permiso para tocar
 cada repositorio, dónde viven los secretos (y por qué no están en el archivo)
 y qué hace cada comando de shell. Sirve para poder modificarlo sin miedo y
@@ -1196,8 +1295,8 @@ Es el paso menos obvio. El sitio `angular-wiki.reskyon.com` no lee la wiki en
 vivo: se construye desde el **repositorio** `Reskyon/angular-wiki` (el de
 código, no su wiki), y ese repositorio tiene un archivo `wiki-ref` con **un
 solo hash de commit**: la versión de la wiki con la que se tiene que
-construir el sitio (el porqué está en el
-[Módulo P2](ci-cd-y-despliegue#por-qué-existe-wiki-ref)).
+construir el sitio (el porqué está en la sección
+[«Por qué existe `wiki-ref`» del Módulo P2](#por-qué-existe-wiki-ref)).
 
 ```bash
 sha=$(git rev-parse HEAD)
@@ -1242,7 +1341,9 @@ siete caracteres del hash, para que se lea) y lo envía a `main`.
 
 Ese `push` a `main` es lo que Coolify está mirando. Ve un commit nuevo,
 reconstruye el sitio, y el `Dockerfile` lee `wiki-ref` para saber qué versión
-de la wiki mostrar.
+de la wiki mostrar. Si tu sitio lo publica otro servicio, este paso es el que
+cambia: en vez de un commit, puede ser el webhook o el comando que ese
+servicio entienda; los dos primeros pasos sirven igual.
 
 ### Dónde ver que funcionó
 

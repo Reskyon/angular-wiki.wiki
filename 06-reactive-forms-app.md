@@ -3,21 +3,53 @@
 Una aplicación pequeña para aprender **formularios reactivos** (*reactive
 forms*): la forma de Angular de construir un formulario **en el código del
 componente**, donde cada campo es un objeto que sabe su valor, si es válido y
-si el usuario ya lo tocó. La plantilla solo se conecta a ese objeto. Es una
-aplicación Angular 22 creada con `ng new`, standalone y *zoneless*, igual que
-las partes anteriores, pero aquí el aspecto lo da **Bootstrap**, no Tailwind CSS
-ni daisyUI. Viene después de la [Parte 5: Pipes App](05-pipes-app) porque usa
-el pipe `json` para mirar el estado del formulario
-([Módulo PP6](05-pipes-app#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue)).
+si el usuario ya lo tocó. La plantilla solo se conecta a ese objeto. Angular
+tiene otras dos maneras de hacer un formulario (por plantilla, con
+`[(ngModel)]`, y con señales); las tres, comparadas en un vistazo, están en la
+sección [Formularios de la hoja de atajos](cheatsheet#formularios). Aquí se usa
+la reactiva porque es la más extendida en los proyectos que ya existen y la que
+mejor lleva la validación compleja: reglas entre campos, listas que crecen y
+consultas al servidor.
+
+Esta página es una parte de la guía de estudio de `angular-ufh`, un
+repositorio de estudio de un curso de Angular: cada carpeta numerada es un
+proyecto independiente que se construye a lo largo de una parte de la guía, y
+cada parte tiene su propia página. No hace falta tener el repositorio para
+seguirla: cada módulo muestra el código completo, y lo que enseña sirve en
+cualquier proyecto de Angular. Si quieres reproducirlo en el tuyo, crea un
+proyecto con `ng new` (pregunta por pregunta, en el
+[Módulo A2 de la Parte 2 (Angular)](02-bases#módulo-a2-crear-un-proyecto-con-ng-new)),
+instala Bootstrap como se cuenta en el
+[Módulo RF1](#módulo-rf1-bootstrap-y-el-menú-lateral) y ve agregando las
+pantallas en el orden de los módulos.
+
+Es una aplicación Angular 22 creada con `ng new`, standalone y *zoneless*,
+igual que las partes anteriores, pero aquí el aspecto lo da **Bootstrap**, no
+Tailwind CSS ni daisyUI: su cuadrícula y sus clases de formulario dan el
+«etiqueta a la izquierda, campo a la derecha» sin escribir CSS. Viene después
+de la [Parte 5: Pipes App](05-pipes-app) porque usa el pipe `json` para mirar
+el estado del formulario en pantalla; ese pipe, que convierte un objeto en
+texto legible, se explica en el
+[Módulo PP6 de la Parte 5 (Pipes App)](05-pipes-app#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue).
 
 **Proyecto:** `06-reactive-forms-app/`. **Sitio publicado:**
-[angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic).
-Ábrelo mientras lees. Para correrlo en local, copia primero `.env.template` a
-`.env` y pon la clave de REST Countries en `REST_COUNTRIES_API_KEY` (la usa la
-pantalla del [Módulo RF11](#módulo-rf11-selectores-anidados-con-datos-del-servidor);
-sin el archivo, `ng serve` se detiene con `[proxy] REST_COUNTRIES_API_KEY is
-missing`), y después `npm start` dentro de la carpeta
-(`http://localhost:4200/reactive/basic`).
+[angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic),
+la copia que el autor tiene desplegada en su propio hosting. Ábrelo mientras
+lees: cada módulo describe una pantalla que se puede probar ahí.
+
+**Para correrlo en local:** dentro de la carpeta, `npm install` y `npm start`
+(`http://localhost:4200/reactive/basic`). Antes hace falta un paso más, como
+en la Parte 4: una clave de [REST Countries](https://restcountries.com/),
+la API de países que usa la última pantalla
+([Módulo RF11](#módulo-rf11-selectores-anidados-con-datos-del-servidor), al
+final de esta página). Copia `.env.template` a `.env` y pon la clave en
+`REST_COUNTRIES_API_KEY`. Sin ese archivo `ng serve` ni arranca: se detiene con
+`[proxy] REST_COUNTRIES_API_KEY is missing`, aunque las otras cuatro pantallas
+no usen la API. La clave nunca llega al navegador: un proxy del servidor de
+desarrollo (`proxy.conf.mjs`) la agrega a cada petición. Es el mismo mecanismo
+que se montó en la Parte 4, y ahí se explica paso a paso
+([Módulo C10 de la Parte 4 (Country App)](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)).
+`npm run build` no necesita la clave.
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora cubre
 las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`),
@@ -26,39 +58,45 @@ las pantallas **Basic** (`/reactive/basic`), **Dynamic** (`/reactive/dynamic`),
 
 **Qué vas a aprender:**
 
-- **La base de la pantalla.** Instalar Bootstrap, usar su grid y marcar la
-  página activa en un menú lateral
-  ([Módulo RF1](#módulo-rf1-bootstrap-y-el-menú-lateral)).
-- **Crear el formulario.** Armar un formulario con `FormGroup` y `FormControl`
-  y conectarlo a la plantilla con `[formGroup]` y `formControlName`
-  ([Módulo RF2](#módulo-rf2-formgroup-y-formcontrol)), y escribir menos con
-  `FormBuilder` y `Validators`
-  ([Módulo RF3](#módulo-rf3-formbuilder-y-validadores)).
-- **Leer el estado.** Mostrar `valid`, `pristine`, `touched`, `value` y
-  `errors`, y entender por qué pasar un `FormControl` completo al pipe `json`
-  falla ([Módulo RF4](#módulo-rf4-el-estado-del-formulario)).
-- **Mostrar errores y sus límites.** Sacar la lógica de los mensajes de la
-  plantilla con la clase `FormUtils`
-  ([Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils)),
-  y ver por qué este enfoque se complica cuando el formulario crece
-  ([Módulo RF6](#módulo-rf6-cuando-el-formulario-crece)).
-- **Listas que crecen.** Agregar y borrar campos mientras el usuario usa la
-  página con un `FormArray`
-  ([Módulo RF7](#módulo-rf7-listas-dinámicas-con-formarray)).
-- **Opciones para elegir.** Radios, switches y casillas de «acepto los
-  términos», con `Validators.requiredTrue`
-  ([Módulo RF8](#módulo-rf8-radios-switches-y-casillas)).
-- **Validar entre campos.** Patrones con `Validators.pattern`, un validador
-  propio que compara dos campos, otro para un solo campo, y por qué el error del
-  primero queda en el grupo y no en el campo
-  ([Módulo RF9](#módulo-rf9-validación-entre-campos-y-patrones)).
-- **Esperar al servidor.** Un validador asíncrono, el estado `PENDING` y por
-  qué comprobar solo `invalid` antes de enviar es un riesgo
-  ([Módulo RF10](#módulo-rf10-validadores-asíncronos)).
-- **Listas que dependen de otras.** Tres desplegables encadenados con datos de
-  una API: `valueChanges`, `switchMap`, un traductor (*mapper*) para la
-  respuesta y varias peticiones juntas con `combineLatest`
-  ([Módulo RF11](#módulo-rf11-selectores-anidados-con-datos-del-servidor)).
+- [Módulo RF1](#módulo-rf1-bootstrap-y-el-menú-lateral): **Bootstrap y el
+  menú lateral.** Instalar Bootstrap, usar su cuadrícula y marcar la página
+  activa en un menú que se arma a partir de las rutas.
+- [Módulo RF2](#módulo-rf2-formgroup-y-formcontrol): **`FormGroup` y
+  `FormControl`.** Armar un formulario con las dos piezas básicas y conectarlo a
+  la plantilla con `[formGroup]` y `formControlName`.
+- [Módulo RF3](#módulo-rf3-formbuilder-y-validadores): **`FormBuilder` y
+  validadores.** Escribir lo mismo con menos texto, los validadores `required`,
+  `minLength` y `min`, y qué se pierde al anotar `myForm: FormGroup`.
+- [Módulo RF4](#módulo-rf4-el-estado-del-formulario): **El estado del
+  formulario.** Mostrar `valid`, `pristine`, `touched`, `value` y `errors` en
+  un panel de depuración, y entender por qué pasar un `FormControl` completo al
+  pipe `json` falla.
+- [Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils): **Mensajes de
+  error con `FormUtils`.** Sacar la lógica de los mensajes de la plantilla a una
+  clase compartida que sirve igual para un campo y para un elemento de una
+  lista.
+- [Módulo RF6](#módulo-rf6-cuando-el-formulario-crece): **Cuando el
+  formulario crece.** Dónde se complica este enfoque, qué lo alivia y qué falta
+  todavía (enviar los datos).
+- [Módulo RF7](#módulo-rf7-listas-dinámicas-con-formarray): **Listas
+  dinámicas con `FormArray`.** Agregar y borrar campos mientras el usuario usa
+  la página, `track` por control, la tecla Enter y la diferencia entre
+  `[formControl]` y `formControlName`.
+- [Módulo RF8](#módulo-rf8-radios-switches-y-casillas): **Radios, switches y
+  casillas.** Opciones para elegir, el valor que guarda cada una y
+  `Validators.requiredTrue` para la casilla de «acepto los términos».
+- [Módulo RF9](#módulo-rf9-validación-entre-campos-y-patrones): **Validación
+  entre campos y patrones.** `Validators.pattern`, un validador propio que
+  compara dos campos, otro para un solo campo, y por qué el error del primero
+  queda en el grupo y no en el campo.
+- [Módulo RF10](#módulo-rf10-validadores-asíncronos): **Validadores
+  asíncronos.** Una regla que contesta después (¿este email ya existe?), el
+  estado `PENDING` y por qué comprobar solo `invalid` antes de enviar es un
+  riesgo.
+- [Módulo RF11](#módulo-rf11-selectores-anidados-con-datos-del-servidor):
+  **Selectores anidados con datos del servidor.** Tres desplegables
+  encadenados con datos de una API: `valueChanges`, `switchMap`, un traductor
+  (*mapper*) para la respuesta y varias peticiones juntas con `combineLatest`.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -181,7 +219,10 @@ La plantilla `side-menu.component.html` marca la página activa:
 
 El menú real tiene tres bloques como este: el de `reactive`, que se deriva de
 las rutas, y dos listas fijas, `authMenu` (Register) y `countryMenu` (Country),
-que llevan a las pantallas de los módulos RF9 a RF11.
+que llevan a la pantalla de registro y a la de países: los módulos
+[RF9](#módulo-rf9-validación-entre-campos-y-patrones) a
+[RF11](#módulo-rf11-selectores-anidados-con-datos-del-servidor), más adelante
+en esta página.
 
 `routerLinkActive="active"` agrega la clase `active` al elemento cuando su
 ruta coincide con la URL actual. La clase se agrega siempre; que **se vea
@@ -269,8 +310,9 @@ myForm = new FormGroup({
 })
 ```
 
-En el repositorio esta forma está comentada, porque el proyecto pasó a
-`FormBuilder` ([Módulo RF3](#módulo-rf3-formbuilder-y-validadores)). Se deja
+En el repositorio (`basic-page.component.ts`) esta forma está comentada,
+porque el proyecto pasó a `FormBuilder`
+([Módulo RF3](#módulo-rf3-formbuilder-y-validadores), a continuación). Se deja
 como referencia de «la forma tradicional».
 
 ### Los parámetros de `FormGroup`
@@ -429,7 +471,7 @@ formulario **tipado**: `myForm.controls.name` existe y
 `myForm.controls['nme']` no compila. Con la anotación, el tipo pasa a
 `FormGroup<any>`: se puede leer un control con un texto cualquiera
 (`controls[fieldName]`, que usan los métodos del
-[Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils)),
+[Módulo RF5](#módulo-rf5-mensajes-de-error-con-formutils), más adelante),
 pero TypeScript ya no revisa que el nombre exista. Es un intercambio:
 flexibilidad a cambio de seguridad.
 
@@ -486,7 +528,8 @@ elementos. Si `0` no debe ser válido, hay que sumar `Validators.min(1)`.
 Mientras desarrollas quieres **ver** qué piensa Angular de tu formulario: si es
 válido, si el usuario ya lo tocó, qué valor tiene. En la parte de abajo de
 `basic-page.component.html` hay un panel de depuración que lo muestra con el
-pipe `json` ([Módulo PP6](05-pipes-app#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue)).
+pipe `json`, que convierte cualquier valor en texto legible (se explica en el
+[Módulo PP6 de la Parte 5 (Pipes App)](05-pipes-app#módulo-pp6-pipes-poco-comunes-i18nselect-i18nplural-slice-json-y-keyvalue)).
 
 ### El código
 
@@ -700,7 +743,9 @@ tercer parámetro opcional
 ### Un campo suelto y un elemento de un array son lo mismo
 
 Un campo del formulario y un elemento de un `FormArray` (por ejemplo, la lista
-de juegos favoritos de la página `dynamic`) son los dos un `AbstractControl`:
+de juegos favoritos de la página `dynamic`, que se construye en el
+[Módulo RF7](#módulo-rf7-listas-dinámicas-con-formarray), más adelante) son
+los dos un `AbstractControl`:
 tienen `errors` y `touched`. La regla «hay errores **y** fue tocado» es
 idéntica, así que vive en un solo sitio, `hasControlError`, y el mensaje en
 `getControlError`. Los otros métodos solo **buscan** el control (por nombre o
@@ -1427,7 +1472,7 @@ opciones. En `validators` van los validadores del **grupo entero**.
 Dos cosas más que se ven en el código:
 
 - El tercer elemento del campo `email` es un validador asíncrono, que se explica
-  en el [Módulo RF10](#módulo-rf10-validadores-asíncronos).
+  en el [Módulo RF10](#módulo-rf10-validadores-asíncronos), a continuación.
 - El campo `username` lleva, junto a `required` y `pattern`, un validador propio
   de un solo campo: `FormUtils.checkForTakenValue`. Se explica más abajo.
 
@@ -2045,7 +2090,9 @@ Convierte la forma de la API (`RESTCountryItem`) en la que usa la app
 (`Country`). Si la API cambia un nombre, es el único archivo que se toca. El
 `?? []` cubre los países sin fronteras: el campo puede venir ausente, y así el
 resto del código siempre puede recorrer una lista. Es la misma idea del
-[Módulo C11](04-country-app#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error).
+[Módulo C11 de la Parte 4 (Country App)](04-country-app#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error),
+donde el servicio de países traduce la respuesta de esta misma API con un
+mapper y además maneja la carga y el error.
 
 La plantilla usa `country.name.common` (el nombre ya traducido) y envía
 `country.cca3` como valor: el código de tres letras (`CAN`, `USA`) es lo que
@@ -2053,16 +2100,27 @@ después le pedimos a la API.
 
 ### La clave no viaja al navegador
 
-El servicio llama a una URL relativa, `/api/countries/...`. Quien la reenvía a
-la API real y le agrega la clave es un proxy del servidor de desarrollo
-(`proxy.conf.mjs`), así la clave nunca llega al navegador. Para que `ng serve`
-lo use, tiene que estar registrado en `angular.json`, en
+REST Countries pide una clave en cada petición. Si la app la mandara desde el
+navegador, cualquiera la vería en la pestaña Red. Por eso el servicio llama a
+una URL relativa, `/api/countries/...` (`environment.restCountriesUrl`), y
+quien la reenvía a la API real y le agrega la clave es un **proxy** del
+servidor de desarrollo: `proxy.conf.mjs`, que lee `REST_COUNTRIES_API_KEY` del
+archivo `.env` (ignorado por git). Así la clave nunca llega al navegador. Para
+que `ng serve` lo use, tiene que estar registrado en `angular.json`, en
 `serve.options.proxyConfig`. Sin ese registro el servicio funciona, pero la
 petición no llega a la API.
 
-Eso solo ocurre con `ng serve`. En producción lo hace Nginx
-([Módulo C10](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy)
-y [Módulo P5](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
+Eso solo ocurre con `ng serve`. En el sitio publicado no hay servidor de
+desarrollo: el mismo trabajo lo hace **Nginx**, el servidor web que sirve la
+app compilada, con una regla equivalente en `nginx.conf.template` (reenvía
+`/api/countries` a la API, agrega la clave desde una variable de entorno del
+contenedor y limita las peticiones por segundo). Este proyecto copia la receta
+de la Parte 4 sin cambios: escribir el proxy, registrarlo y probarlo con una
+clave inventada está, paso a paso, en el
+[Módulo C10 de la Parte 4 (Country App)](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy);
+la versión general (`.env`, variables de entorno y proxy, en desarrollo y en
+producción, para cualquier hosting) está en el
+[Módulo P5 de la página de CI/CD y despliegue](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy).
 
 Además, `HttpClient` hay que ofrecerlo con `provideHttpClient()` en
 `app.config.ts`; sin ese proveedor, `inject(HttpClient)` falla.
