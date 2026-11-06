@@ -350,7 +350,85 @@ plantilla: `class="btn btn-primary"` tiene que verse como un botón del tema.
 VS Code marca `@plugin` como regla CSS desconocida: es un aviso del editor, no
 del build.
 
-**2.7. Opcional: cursores propios.** Si quieres reemplazar la flecha del
+**2.7. Opcional: una fuente propia (Montserrat como ejemplo).** Tailwind trae
+tres familias (`sans`, `serif` y `mono`) y la de `sans` es la que se aplica a
+toda la página. Para cambiarla por una fuente tuya se necesitan dos cosas, y las
+dos van en `src/tailwind.css`:
+
+1. Copia el archivo de la fuente a `public/fonts/` (por ejemplo,
+   `montserrat-medium.ttf`). Angular sirve `public/` desde la raíz del sitio,
+   así que en el CSS se nombra como `/fonts/montserrat-medium.ttf`.
+2. Declárala con `@font-face` (le dice al navegador de dónde bajar el archivo) y
+   con `@theme` (le dice a Tailwind que ese es su nombre de fuente):
+
+```css
+@font-face {
+  font-family: 'Montserrat';
+  src: url('/fonts/montserrat-medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Montserrat', sans-serif;
+}
+```
+
+- `font-family` del `@font-face` lleva **un solo nombre**, sin `sans-serif`: el
+  respaldo va en el `@theme`. El nombre tiene que ser idéntico en los dos.
+- `--font-sans` cambia la fuente de **toda** la página, sin tocar ninguna
+  plantilla (Tailwind la aplica a `<html>` y los componentes de daisyUI la
+  heredan). Si la quieres solo donde la pidas, usa otro nombre, por ejemplo
+  `--font-montserrat`: Tailwind crea la clase `font-montserrat`, igual que
+  existe `font-bold`.
+- `font-display: swap` muestra el texto con la fuente de respaldo mientras baja
+  la tuya, para que la página no quede en blanco.
+- Con un solo archivo (peso 500), el negrita (`font-bold`) lo inventa el
+  navegador y se ve peor. Para pesos reales, suma un `@font-face` por archivo
+  con su `font-weight`, o usa una fuente variable.
+- El `@font-face` y el `@theme` van en `tailwind.css`, **no** en un parcial de
+  Sass (`styles/_fonts.scss`): `tailwind.css` y `styles.scss` son dos archivos
+  distintos en `angular.json`, y Tailwind solo lee el `@theme` del archivo donde
+  hizo el `@import "tailwindcss"`. En otro archivo la clase no se genera.
+
+Si la fuente no cambia, abre las herramientas del navegador, pestaña *Network*,
+filtra por «font» y mira que el `.ttf` cargue con 200: casi siempre es un error
+de escritura en la ruta.
+
+**2.8. Opcional: clases que se arman en tiempo de ejecución (`@source inline`).**
+Tailwind no ejecuta tu código: lee los archivos como texto y genera solo las
+clases que encuentra escritas enteras. Si una plantilla arma la clase con una
+variable, Tailwind no la ve y no genera el CSS:
+
+```html
+<!-- Tailwind lee «{{ breakpoint() }}:flex», no «lg:flex»: no genera nada -->
+<div class="hidden {{ breakpoint() }}:flex">...</div>
+```
+
+Para esos casos, `@source inline(...)` en `tailwind.css` le dice qué clases
+generar aunque no las encuentre. Las llaves `{a,b}` se expanden solas:
+
+```css
+@source inline("{sm,md,lg,xl,2xl}:{hidden,flex,w-auto}");
+@source inline("max-{sm,md,lg,xl,2xl}:{collapse,peer-checked:block}");
+```
+
+La primera línea genera `sm:hidden`, `sm:flex`, `md:hidden`… (15 clases) y la
+segunda, `max-sm:collapse`, `max-sm:peer-checked:block`… (10 clases). El ejemplo
+es el de la barra de navegación de `09-teslo-shop`, donde un `input()` decide en
+qué tamaño de pantalla aparece el menú de escritorio.
+
+- **Cada valor nuevo exige su entrada.** Si el tipo `Breakpoint` suma `3xl` y la
+  lista no, la clase no existe y la barra se rompe sin ningún error.
+- Si los valores se conocen de antemano, suele ser mejor escribir las clases
+  enteras en un objeto tipado (`Record<Breakpoint, string>`) y no mantener una
+  lista aparte. Esa alternativa y cuándo conviene cada una están en el
+  [Módulo MP16 de la Parte 8 (Maps App)](08-maps-app#módulo-mp16-las-clases-de-los-badges-con-una-sola-fuente).
+- `@source` es una directiva de Tailwind 4: VS Code puede marcarla como
+  desconocida, y es un aviso del editor, no del build.
+
+**2.9. Opcional: cursores propios.** Si quieres reemplazar la flecha del
 sistema por un juego de cursores propio, está en la sección
 [7. Opcional: cursores propios](#7-opcional-cursores-propios), al final: no
 depende de Tailwind y vale para cualquier kit de UI.
