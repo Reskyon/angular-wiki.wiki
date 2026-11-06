@@ -4,8 +4,10 @@ Receta para dejar un proyecto de Angular nuevo igual que los demás de
 `angular-ufh`: mismo formato de código, Tailwind CSS con daisyUI, la clave de
 la API detrás de un proxy y el despliegue en Coolify con su subdominio. Son
 pasos mecánicos; el porqué de cada uno está en el módulo que se enlaza. Al
-final hay un paso opcional, los cursores propios, que no cambia cómo funciona
-el proyecto pero sí cómo se ve.
+final hay tres pasos opcionales: los cursores propios, que no cambian cómo
+funciona el proyecto pero sí cómo se ve, armar tu propia skill de
+configuración a partir de tu estructura de carpetas, y un script para crear
+la carpeta de un módulo.
 
 Para seguirla necesitas un proyecto recién creado con `ng new` (el
 [Módulo A2](02-bases#módulo-a2-crear-un-proyecto-con-ng-new) explica las
@@ -46,6 +48,8 @@ clave de la API llega cuando el proyecto ya está hecho, la skill `add-proxy-env
 (`/add-proxy-env <carpeta>`, mismas opciones `--api-*`) agrega sólo el paso 3 y
 la parte del proxy del paso 4: `.env`, `proxy.conf.mjs`, la URL en los
 `environments`, `nginx.conf.template`, y actualiza el README y el `AGENTS.md`.
+Cómo armar una skill parecida para tus propias carpetas está en la
+[sección 8](#8-opcional-arma-tu-propia-skill-de-configuración).
 
 ## Lista de control
 
@@ -58,6 +62,8 @@ la parte del proxy del paso 4: `.env`, `proxy.conf.mjs`, la URL en los
 | 5    | Coolify y el subdominio en Cloudflare                             | El proyecto no se publica                  |
 | 6    | README, AGENTS.md y la página de la wiki                          | Nunca                                      |
 | 7    | Cursores propios (SVG en `public/`, reglas en `src/styles/`)      | Siempre: es opcional                       |
+| 8    | Tu propia skill de configuración, según tus carpetas              | Siempre: es opcional                       |
+| 9    | Un script para crear la carpeta de un módulo                      | Siempre: es opcional                       |
 
 ## 1. Formato del código: Prettier y ESLint
 
@@ -754,3 +760,297 @@ párrafos y los campos. Si alguno no cambia, revisa que el archivo esté en
 
 Un ejemplo real está en `05-pipes-app/` (`public/` y `src/styles/`), y su
 README tiene la misma receta en inglés.
+
+## 8. Opcional: arma tu propia skill de configuración
+
+Este paso tampoco es obligatorio. Una **skill** (*skill*) es una carpeta con un
+archivo `SKILL.md` que le explica a Claude Code o a Codex una tarea que
+repites, y casi siempre un script que la hace. `ng-setup` es una: hace sola los
+pasos 1 a 4 y 6 de esta página. No se da para clonar, porque está escrita para
+la estructura de **este** repositorio (sus carpetas, sus dominios, su
+despliegue). Lo que sirve es el método, y aquí se arma una skill de cero a
+partir de **tu** estructura de carpetas: empieza con tres pasos de la receta y
+después se suma el resto con el mismo patrón. Cada paso se vuelve una función
+pequeña que primero mira si ya está hecho, para poder repetir la skill sin
+miedo.
+
+**8.1. Mira qué se repite en tu estructura.** Abre dos proyectos tuyos y
+compáralos: lo que está igual en todos es mecánico y entra en la skill; lo que
+cambia es una pregunta o una opción. En este repositorio, por ejemplo, todos
+tienen los mismos scripts de formato y las mismas seis carpetas en
+`src/app/shared/`; lo que cambia es el kit de UI y el subdominio. Haz tu propia
+lista, con tus carpetas y tus archivos, antes de escribir código. Así queda la
+de este repositorio, con el nombre que tiene cada paso en `ng-setup`:
+
+| Paso de la receta    | Qué hace la skill                             | Función en `ng-setup`                                            |
+| -------------------- | --------------------------------------------- | ---------------------------------------------------------------- |
+| 1. Prettier y ESLint | Borra el `.prettierrc` propio, agrega scripts | `remove_local_prettierrc`, `update_package_json`, `write_eslint` |
+| 2. Tailwind y daisyUI | Instala el kit elegido                       | `setup_ui`, `setup_tsconfig`                                     |
+| 3. Clave de API      | `.env`, proxy y URL en los `environments`     | `setup_environments`, `setup_api`                                |
+| 4. Docker y Nginx    | `Dockerfile`, Nginx, `.dockerignore`          | `setup_docker`, `setup_gitignore`                                |
+| Carpetas comunes     | Crea `src/app/shared/`                        | `setup_shared`                                                   |
+| 6. Documentar        | README y `AGENTS.md`                          | `setup_readme`, `setup_root_agents`                              |
+
+El paso 5 (Coolify y Cloudflare) se hace en sus paneles: la skill sólo imprime
+la lista de lo que falta.
+
+**8.2. Crea la carpeta de la skill.** Codex lee las skills de
+`~/.codex/skills/` y Claude Code de `~/.claude/skills/`. Se escribe en un solo
+lugar (aquí, el de Codex) y el otro apunta a él (8.9):
+
+```text
+~/.codex/skills/ng-setup/
+├── SKILL.md
+└── scripts/
+    └── setup.py
+```
+
+**8.3. Escribe el esqueleto de `scripts/setup.py`.** Primero lo que usarán todos
+los pasos: tres funciones para informar qué pasó, una para escribir un archivo
+sólo si cambió, y un `--dry-run` que muestra los cambios sin hacerlos. Las dos
+listas de arriba (`SCRIPTS` y `SHARED_DIRS`) son **tu** estructura: cámbialas
+por tus scripts y tus carpetas.
+
+```python
+"""Leaves a project created with `ng new` ready: Prettier scripts and the shared/ folders."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+SCRIPTS = {
+    'format': 'prettier --write "src/**/*.{ts,html,scss}"',
+    'format:check': 'prettier --check "src/**/*.{ts,html,scss}"',
+}
+SHARED_DIRS = ['components', 'interfaces', 'services', 'utils', 'pages', 'constants']
+
+DRY_RUN = False
+changes: list[str] = []
+
+# Windows consoles default to cp1252; the messages have accents.
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+
+def note(msg: str) -> None:
+    changes.append(msg)
+    print(f'  + {msg}')
+
+
+def skip(msg: str) -> None:
+    print(f'  = {msg}')
+
+
+def write(path: Path, content: str, label: str) -> None:
+    """Write `content` to `path` only when it differs."""
+    existed = path.exists()
+    if existed and path.read_text(encoding='utf-8') == content:
+        skip(f'{label} ya está')
+        return
+    if not DRY_RUN:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding='utf-8', newline='\n')
+    note(f'{label} {"actualizado" if existed else "creado"}')
+```
+
+`note` cuenta un cambio, `skip` avisa que ya estaba hecho y `write` es la que
+hace posible repetir la skill: si el archivo ya tiene ese contenido, no lo toca.
+
+**8.4. Primer paso: borrar el `.prettierrc` del proyecto.** `ng new` crea uno, y
+Prettier usa el archivo más cercano, así que reemplazaría al de la raíz y se
+perdería la regla de «sin punto y coma» (paso 1.1). Si en tu estructura no hay
+un `.prettierrc` común, salta este paso.
+
+```python
+def remove_local_prettierrc(project: Path) -> None:
+    f = project / '.prettierrc'
+    if not f.exists():
+        skip('no hay .prettierrc propio')
+        return
+    if not DRY_RUN:
+        f.unlink()
+    note('.prettierrc borrado (reemplazaría al de la raíz)')
+```
+
+**8.5. Segundo paso: los scripts de `package.json`.** Se agregan sólo los que
+faltan, así que un script que cambiaste a mano no se pisa:
+
+```python
+def add_scripts(project: Path) -> None:
+    path = project / 'package.json'
+    pkg = json.loads(path.read_text(encoding='utf-8-sig'))
+    scripts = pkg.setdefault('scripts', {})
+    missing = {k: v for k, v in SCRIPTS.items() if k not in scripts}
+    if not missing:
+        skip('los scripts de formato ya están')
+        return
+    scripts.update(missing)
+    write(path, json.dumps(pkg, indent=2, ensure_ascii=False) + '\n', 'package.json')
+```
+
+**8.6. Tercer paso: las carpetas comunes.** Una carpeta que ya existe se deja
+como está; las nuevas llevan un `.gitkeep`, un archivo vacío que hace que git
+guarde la carpeta aunque no tenga nada más:
+
+```python
+def add_shared(project: Path) -> None:
+    for name in SHARED_DIRS:
+        folder = project / 'src' / 'app' / 'shared' / name
+        if folder.exists():
+            skip(f'shared/{name} ya está')
+            continue
+        write(folder / '.gitkeep', '', f'shared/{name}')
+```
+
+**8.7. Júntalo en `main` y pruébalo.** La función `main` lee el argumento,
+comprueba que la carpeta sea un proyecto de `ng new` (que tenga `angular.json`)
+y llama a los pasos en orden. Agregar un paso nuevo será una función más y una
+línea aquí:
+
+```python
+def main() -> int:
+    global DRY_RUN
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('project', help='project folder (e.g. 07-lifecycle-hooks)')
+    p.add_argument('--dry-run', action='store_true', help='only print what would change')
+    args = p.parse_args()
+    DRY_RUN = args.dry_run
+
+    project = Path(args.project).resolve()
+    if not (project / 'angular.json').exists():
+        print(f'{project} no tiene angular.json: ¿es un proyecto de `ng new`?')
+        return 1
+
+    remove_local_prettierrc(project)
+    add_scripts(project)
+    add_shared(project)
+
+    print(f'\n{len(changes)} cambio(s).' if changes else '\nSin cambios: el proyecto ya estaba configurado.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+```
+
+Pruébalo en un proyecto recién creado, con `--dry-run` primero:
+
+```bash
+py ~/.codex/skills/ng-setup/scripts/setup.py 10-demo-app --dry-run   # sólo muestra
+py ~/.codex/skills/ng-setup/scripts/setup.py 10-demo-app             # lo hace
+py ~/.codex/skills/ng-setup/scripts/setup.py 10-demo-app             # no cambia nada
+```
+
+Cada cambio sale con un `+`; en la tercera ejecución todo sale con `=` y
+termina con «Sin cambios: el proyecto ya estaba configurado.». Si no, algún
+paso no comprueba su estado antes de escribir. (`py` es el lanzador de Python
+en Windows; en macOS y Linux es `python3`.)
+
+**8.8. Escribe `SKILL.md`.** Arriba, entre `---`, van el `name` y la
+`description`: el agente lee la descripción para decidir cuándo usar la skill,
+así que incluye las frases que tú dirías («deja el proyecto listo»). Abajo, lo
+que el agente hace en orden:
+
+````markdown
+---
+name: ng-setup
+description: Leave a project just created with `ng new` ready to run, with the same scripts and folders as my other projects. Use right after `ng new`, when the user says "deja el proyecto listo" or "ng-setup <carpeta>".
+---
+
+# ng-setup
+
+Runs `scripts/setup.py` on a folder created with `ng new`. Safe to run twice.
+
+```bash
+py ~/.codex/skills/ng-setup/scripts/setup.py <carpeta> [--dry-run]
+```
+
+## Steps
+
+1. Do not run `ng new`: the folder must already exist. If it does not, say so
+   and stop.
+2. Ask once, in one round, anything the request did not answer.
+3. Run the script, first with `--dry-run` if the user wants to see the changes.
+4. Verify inside the project: `npm run format`, `npm run lint`, `ng build`.
+5. Tell the user what is left to do by hand.
+````
+
+El paso de las preguntas es la diferencia con un script suelto: el agente
+pregunta lo que cambia entre proyectos (kit de UI, subdominio) y lo pasa al
+script como opciones (`--ui`, `--domain`).
+
+**8.9. Hazla visible para los dos agentes.** Con un enlace simbólico no hay dos
+copias que mantener:
+
+```bash
+ln -s ~/.codex/skills/ng-setup ~/.claude/skills/ng-setup
+```
+
+En Windows crear enlaces simbólicos exige el modo desarrollador; si no lo
+tienes, copia la carpeta y repite la copia cada vez que edites la skill. En
+Claude Code se usa como `/ng-setup 10-demo-app`; en Codex, pidiendo «deja listo
+el proyecto 10-demo-app». Si el agente no la encuentra, cierra y abre la sesión.
+
+**8.10. Suma el resto de la receta.** Cada paso que sigue repite el patrón de
+8.4 a 8.6: una función que mira el estado, hace el cambio con `write` y avisa
+con `note` o `skip`, y una línea en `main`. Lleva en este orden la lista de
+8.1: ESLint, el kit de UI, los `environments`, el proxy de la API, Docker y
+Nginx, el README. Reglas que te ahorran problemas:
+
+- Pregunta **una sola vez** lo que cambia entre proyectos y pásalo como
+  opciones del script, no como preguntas sueltas.
+- Cada paso comprueba si ya está hecho: es lo que permite repetir la skill.
+- Nunca pongas una clave dentro de la skill: el `.env` lleva un valor de
+  ejemplo y el valor real se escribe a mano.
+- Un script que borra archivos (como el de 8.4) sólo borra los que él mismo
+  conoce, dentro de la carpeta del proyecto.
+- Si más adelante la compartes, quita antes lo que sea tuyo: dominios, nombres
+  de repositorios privados y rutas de tu máquina.
+
+## 9. Opcional: un script para crear la carpeta de un módulo
+
+Cada módulo de la aplicación (`home`, `products`…) lleva las mismas seis
+carpetas que `src/app/shared/` del paso 8.6. Crearlas a mano es repetitivo, y
+no hace falta una skill para eso: un script de Bash de veinte líneas basta,
+también si ya tienes la skill del paso 8.
+
+Guarda esto como `mkmodule.sh` en una carpeta tuya (por ejemplo `~/scripts/`):
+
+```bash
+#!/usr/bin/env bash
+# Creates a feature module folder with the same subfolders as src/app/shared/,
+# each with an empty .gitkeep.
+#
+# Usage: mkmodule.sh <name>     # creates ./<name>/{components,...}/.gitkeep
+#   <name> can be a path: mkmodule.sh 08-maps-app/src/app/home
+# Idempotent: a subfolder that already has content is skipped, never touched.
+set -euo pipefail
+
+if [ $# -ne 1 ] || [ -z "$1" ]; then
+  echo "uso: mkmodule <nombre>   (crea <nombre>/ con components, constants, interfaces, pages, services y utils)" >&2
+  exit 1
+fi
+module="$1"
+
+for sub in components constants interfaces pages services utils; do
+  dir="$module/$sub"
+  if [ -d "$dir" ] && [ -n "$(ls -A "$dir")" ]; then
+    echo "skip  $dir (ya tiene contenido)"
+    continue
+  fi
+  mkdir -p "$dir"
+  : > "$dir/.gitkeep"
+  echo "ok    $dir/.gitkeep"
+done
+```
+
+La lista de `for sub in ...` es la de **tu** estructura: si en 8.3 cambiaste
+`SHARED_DIRS`, cámbiala también aquí. Para llamarlo corto, agrega un alias a
+`~/.bashrc` (Git Bash en Windows, Bash en macOS y Linux):
+
+```bash
+alias mkmodule='bash ~/scripts/mkmodule.sh'
+```
+
+Abre una terminal nueva, entra en `src/app` y ejecuta `mkmodule home`: aparece
+`home/` con sus seis carpetas. Ejecútalo otra vez y todo sale como `skip`.

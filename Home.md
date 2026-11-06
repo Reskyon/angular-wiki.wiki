@@ -55,7 +55,8 @@ que es pública y de sólo lectura. También está como sitio web en
   coma, con Prettier, ESLint y formateo al guardar en VS Code.
 - [Plantilla de un proyecto nuevo](nuevo-proyecto): los pasos para dejar un
   proyecto recién creado igual que los demás (formato, Tailwind y daisyUI,
-  clave de API con proxy, Docker, Coolify y subdominio).
+  clave de API con proxy, Docker, Coolify y subdominio) y cómo armar tu propia
+  skill con tus carpetas.
 
 ## Sitios publicados
 

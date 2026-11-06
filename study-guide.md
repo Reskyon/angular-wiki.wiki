@@ -41,7 +41,7 @@ curso.
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
-| [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Pasos para dejar un proyecto nuevo igual que los demás: formato, Tailwind y daisyUI, proxy, Coolify |
+| [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Pasos para dejar un proyecto nuevo igual que los demás: formato, Tailwind y daisyUI, proxy, Coolify, y cómo armar tu propia skill |
 
 ## Mapa general
 
