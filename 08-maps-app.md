@@ -351,7 +351,9 @@ tiene un `div` vacío (el control de zoom se explica en el
 
 La clase `map-container` está en `src/styles.scss` (es global porque la usan
 las dos páginas con mapa) y le da el tamaño: todo el ancho y el alto de la
-ventana menos el navbar de 64 px:
+ventana menos el navbar de 64 px. El `$header-height` vive en
+`src/styles/_tokens.scss` y `styles.scss` lo trae con
+`@use 'styles/tokens' as *;`:
 
 ```scss
 .map-container {
@@ -1218,9 +1220,9 @@ export function createPinElement(backgroundImage: string, size: string): HTMLDiv
 }
 ```
 
-`MARKER_BG_IMG` es `'url(/cursor.svg)'` en `map.constants.ts`: la misma imagen
-que la app usa como cursor del ratón, que está en `public/` y se sirve desde la
-raíz del sitio. `COLOR_LIST.neutral` es el hex del color *neutral* del tema
+`MARKER_BG_IMG` es `'url(/cursors/cursor.svg)'` en `map.constants.ts`: la misma imagen
+que la app usa como cursor del ratón, que está en `public/cursors/` y se sirve desde
+`/cursors/`. `COLOR_LIST.neutral` es el hex del color *neutral* del tema
 `cyberpunk` (`shared.constants.ts`). Los dos campos nuevos están en
 `mapbox.interfaces.ts`:
 
@@ -1256,9 +1258,8 @@ posición se ve en el
 **Un pin propio.** Si se pasa `element`, Mapbox no dibuja su gota: coloca ese
 elemento en la posición y lo mueve con el mapa. Aquí el elemento es un `div`
 vacío con la imagen de fondo; `backgroundSize: 'contain'` la escala al tamaño
-del `div`. Con `element`, `color` deja de tener efecto. El `cursor.svg` pinta
-con `currentColor`, pero como imagen de fondo no hereda ningún color, así que
-sale en negro.
+del `div`. Con `element`, `color` deja de tener efecto. El `cursor.svg` va relleno
+de `#111` con contorno blanco, porque como imagen de fondo no hereda ningún color.
 
 **Un archivo de constantes por página.** `fullscreen.constants.ts` y
 `markers.constants.ts` parten de la misma base (`MAP_CONFIG`, `MARKER_CONFIG`)
@@ -1510,7 +1511,7 @@ un `fieldset` de daisyUI (sin lógica de formulario: sólo la apariencia):
           </button>
           <button type="button" class="btn btn-ghost btn-xs"
             [attr.aria-label]="MARKERS_TEXTS.FLY_TO_MARKER" (click)="flyToMarker(marker.mapboxMarker)">
-            <img src="/cursor.svg" [attr.alt]="MARKERS_TEXTS.FLY_TO_MARKER" width="16" height="16" />
+            <img src="/cursors/cursor.svg" [attr.alt]="MARKERS_TEXTS.FLY_TO_MARKER" width="16" height="16" />
           </button>
         </li>
       }
@@ -1992,7 +1993,7 @@ panel de `markers`
 ```
 
 De `styles.scss` se fueron `.controls` y sus ocho variables; queda
-`.map-container` con `$header-height`.
+`.map-container`, con `$header-height` en `styles/_tokens.scss`.
 
 **El pin propio como fábrica.** `markers.constants.ts` creaba el `div` del pin
 con `document.createElement` al cargar el módulo y lo guardaba en una constante.

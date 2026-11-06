@@ -57,7 +57,7 @@ la parte del proxy del paso 4: `.env`, `proxy.conf.mjs`, la URL en los
 | 4    | `Dockerfile`, Nginx y `.dockerignore`                             | El proyecto no se publica                  |
 | 5    | Coolify y el subdominio en Cloudflare                             | El proyecto no se publica                  |
 | 6    | README, AGENTS.md y la página de la wiki                          | Nunca                                      |
-| 7    | Cursores propios (SVG en `public/` y reglas en `styles.scss`)     | Siempre: es opcional                       |
+| 7    | Cursores propios (SVG en `public/`, reglas en `src/styles/`)      | Siempre: es opcional                       |
 
 ## 1. Formato del código: Prettier y ESLint
 
@@ -600,7 +600,7 @@ simplemente quieres darle tu toque. CSS no puede cambiarle el color a esa
 flecha, pero sí reemplazarla por una imagen. El repositorio usa un juego de 12
 SVG de 32×32 px, uno por tipo de cursor:
 
-| Archivo en `public/`   | Cursor de respaldo | Cuándo sale                                  |
+| Archivo en `public/cursors/` | Cursor de respaldo | Cuándo sale                                  |
 | ---------------------- | ------------------ | -------------------------------------------- |
 | `cursor.svg`           | `auto`             | La flecha normal (todo el `body`)            |
 | `cursor-pointer.svg`   | `pointer`          | Enlaces y botones                            |
@@ -615,20 +615,41 @@ SVG de 32×32 px, uno por tipo de cursor:
 | `cursor-help.svg`      | `help`             | Clase `.cursor-help`                         |
 | `cursor-resize.svg`    | `nwse-resize`      | Clase `.cursor-resize`                       |
 
-**7.1. Copia los 12 archivos a `public/`** (por ejemplo, desde
-`05-pipes-app/public/`): Angular los sirve desde la raíz del sitio, así que en
-el CSS se nombran como `/cursor.svg`. Si dibujas los tuyos, ponles un color
-explícito, como `fill="#ef4444"`: con `currentColor` se ven negros, porque
-dentro de un cursor la imagen no hereda el color del texto. Y deja siempre
+**7.1. Copia los 12 archivos a `public/cursors/`** (por ejemplo, desde
+`05-pipes-app/public/cursors/`): Angular los sirve desde la raíz del sitio, así
+que en el CSS se nombran como `/cursors/cursor.svg`. Si dibujas los tuyos, ponles
+un color explícito, como `fill="#111"`, y un contorno blanco
+(`stroke="#fff" paint-order="stroke"`): con `currentColor` se ven negros, porque
+dentro de un cursor la imagen no hereda el color del texto, y un solo color se
+pierde sobre algún fondo (el contorno blanco los hace visibles en tema claro y
+oscuro). Y deja siempre
 `width="32" height="32"` en la etiqueta `<svg>`: sin tamaño, algunos
 navegadores ignoran la imagen.
 
-**7.2. Aplícalos en `src/styles.scss`:**
+**7.2. Guarda las rutas en `src/styles/_tokens.scss`.** Una variable por
+imagen, con el patrón `$cursor-<nombre>-url`: cada ruta se escribe una sola vez
+y las reglas de abajo no la repiten.
 
 ```scss
+$cursor-url: url('/cursors/cursor.svg');
+$cursor-pointer-url: url('/cursors/cursor-pointer.svg');
+$cursor-text-url: url('/cursors/cursor-text.svg');
+$cursor-not-allowed-url: url('/cursors/cursor-not-allowed.svg');
+$cursor-wait-url: url('/cursors/cursor-wait.svg');
+$cursor-grab-url: url('/cursors/cursor-grab.svg');
+$cursor-grabbing-url: url('/cursors/cursor-grabbing.svg');
+/* $cursor-move-url, $cursor-cross-url, $cursor-zoom-url, $cursor-help-url
+   y $cursor-resize-url siguen el mismo patrón */
+```
+
+**7.3. Escribe las reglas en `src/styles/_cursors.scss`:**
+
+```scss
+@use 'tokens' as *;
+
 body {
   cursor:
-    url('/cursor.svg') 4 2,
+    $cursor-url 4 2,
     auto;
 }
 
@@ -636,7 +657,7 @@ a,
 button,
 [role='button'] {
   cursor:
-    url('/cursor-pointer.svg') 13 2,
+    $cursor-pointer-url 13 2,
     pointer;
 }
 
@@ -647,69 +668,89 @@ h3,
 input,
 textarea {
   cursor:
-    url('/cursor-text.svg') 16 16,
+    $cursor-text-url 16 16,
     text;
 }
 
 :disabled,
 [aria-disabled='true'] {
   cursor:
-    url('/cursor-not-allowed.svg') 16 16,
+    $cursor-not-allowed-url 16 16,
     not-allowed;
 }
 
 [aria-busy='true'] {
   cursor:
-    url('/cursor-wait.svg') 16 16,
+    $cursor-wait-url 16 16,
     wait;
 }
 
 [draggable='true'] {
   cursor:
-    url('/cursor-grab.svg') 16 16,
+    $cursor-grab-url 16 16,
     grab;
 
   &:active {
     cursor:
-      url('/cursor-grabbing.svg') 16 16,
+      $cursor-grabbing-url 16 16,
       grabbing;
   }
 }
 
 .cursor-move {
   cursor:
-    url('/cursor-move.svg') 16 16,
+    $cursor-move-url 16 16,
     move;
 }
 
 /* .cursor-cross, .cursor-zoom, .cursor-help y .cursor-resize siguen el mismo patrón */
 ```
 
-- Cada `url(...)` lleva dos números, el punto activo (*hotspot*): el lugar de
-  la imagen que hace clic, en píxeles desde su esquina superior izquierda. En
-  la flecha es la punta (`4 2`), en la manita la punta del dedo (`13 2`) y en
-  los demás el centro de la imagen (`16 16`). Si el clic se siente
-  desplazado, es lo primero que hay que ajustar.
+- Cada cursor lleva dos números después de la imagen, el punto activo
+  (*hotspot*): el lugar de la imagen que hace clic, en píxeles desde su esquina
+  superior izquierda. En la flecha es la punta (`4 2`), en la manita la punta
+  del dedo (`13 2`) y en los demás el centro de la imagen (`16 16`). Si el clic
+  se siente desplazado, es lo primero que hay que ajustar.
 - El último valor (`auto`, `pointer`, `text`…) es el cursor de respaldo si la
   imagen no carga.
 - Los navegadores limitan la imagen a 128×128 px; 32×32 es lo seguro.
+- `@use 'tokens' as *;` trae las variables sin prefijo. Está en
+  `_tokens.scss` y no en cada regla porque Sass no puede leer constantes de
+  TypeScript: si el código también necesita la ruta (el pin de
+  `08-maps-app` usa `/cursors/cursor.svg` desde `map.constants.ts`), esa
+  constante es aparte.
 
-**7.3. Ajustes según el kit de UI.**
+**7.4. Impórtalo desde `src/styles.scss`**, con una línea al principio del
+archivo (un `@use` siempre va antes de cualquier regla):
+
+```scss
+@use 'styles/cursors';
+```
+
+`styles.scss` queda para lo propio de la aplicación y los cursores se
+mantienen en su archivo. Si otra regla de `styles.scss` necesita una variable
+de `_tokens.scss` (como `$header-height` en `08-maps-app`), suma antes
+`@use 'styles/tokens' as *;`.
+
+**7.5. Ajustes según el kit de UI.**
 
 - Con **Tailwind y daisyUI** no hace falta nada más: las clases de daisyUI
-  (`.btn`) viven en una capa de CSS (`@layer`) y los estilos de `styles.scss`,
-  que no tienen capa, les ganan.
-- Con **Bootstrap** hay que sumar dos selectores a la regla de la manita,
-  `.btn` y `button:not(:disabled)`, porque Bootstrap no usa capas y pone su
-  propio `cursor: pointer` en ellos (el ejemplo está en
+  (`.btn`) viven en una capa de CSS (`@layer`) y los estilos de `styles.scss`
+  y de sus parciales, que no tienen capa, les ganan.
+- Con **Bootstrap** hay que sumar dos selectores a la regla de la manita en
+  `_cursors.scss`, `.btn` y `button:not(:disabled)`, porque Bootstrap no usa
+  capas y pone su propio `cursor: pointer` en ellos. El `@use` de los cursores
+  va **después** del de Bootstrap (el ejemplo está en
   `06-reactive-forms-app/`).
-- Con **`styles.css`** (sin Sass) no se puede anidar `&:active`: se escribe
-  como una regla aparte, `[draggable='true']:active { ... }`.
+- Con **`styles.css`** (sin Sass) no hay `@use`, variables de Sass ni
+  anidación: las reglas van directo en `styles.css`, con la ruta escrita en
+  cada `url(...)`, y `&:active` se escribe como una regla aparte,
+  `[draggable='true']:active { ... }`.
 
-**7.4. Compruébalo** con `npm start`: la flecha cambia en toda la página, la
+**7.6. Compruébalo** con `npm start`: la flecha cambia en toda la página, la
 manita sale sobre los botones y los enlaces, y el cursor de texto sobre los
 párrafos y los campos. Si alguno no cambia, revisa que el archivo esté en
-`public/` y que la ruta del `url(...)` empiece con `/`.
+`public/` y que la ruta de la variable en `_tokens.scss` empiece con `/cursors/`.
 
-Un ejemplo real está en `05-pipes-app/` (`public/` y `styles.scss`), y su
+Un ejemplo real está en `05-pipes-app/` (`public/` y `src/styles/`), y su
 README tiene la misma receta en inglés.
