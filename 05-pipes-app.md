@@ -1730,9 +1730,8 @@ El pipe vive en `src/app/pipes/toggle-case.pipe.ts`:
   name: 'toggleCase',
 })
 export class ToggleCasePipe implements PipeTransform {
-  transform(value: any, CaseType: CaseType = 'uppercase'): string {
-    const name = signal(value)
-    return CaseType === 'uppercase' ? name().toUpperCase() : name().toLowerCase()
+  transform(value: string, caseType: CaseType = 'uppercase'): string {
+    return caseType === 'uppercase' ? value.toUpperCase() : value.toLowerCase()
   }
 }
 ```

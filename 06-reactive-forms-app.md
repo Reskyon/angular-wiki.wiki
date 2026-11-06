@@ -2006,14 +2006,14 @@ servicio `CountryService`). La API es REST Countries.
 ### Las piezas
 
 ```text
-region   --valueChanges-->  GET /region/{region}        -->  coutriesByRegion   (opciones de «country»)
+region   --valueChanges-->  GET /region/{region}        -->  countriesByRegion   (opciones de «country»)
 country  --valueChanges-->  GET /codes.alpha_3/{code}   -->  códigos de frontera
                             + un GET por cada código     -->  borders            (opciones de «border»)
 ```
 
 - **El formulario** guarda solo lo que el usuario eligió: un texto por
   desplegable.
-- **Las listas** (`regions`, `coutriesByRegion`, `borders`) son señales
+- **Las listas** (`regions`, `countriesByRegion`, `borders`) son señales
   (*signals*). La plantilla las recorre con `@for` y se redibuja sola cuando
   una cambia. Son datos, no estado del formulario, por eso no viven dentro de
   `myForm`.
@@ -2025,7 +2025,7 @@ country  --valueChanges-->  GET /codes.alpha_3/{code}   -->  códigos de fronter
 
 ```ts
 regions = signal<Region[]>(this.countryService.regions)
-coutriesByRegion = signal<Country[]>([])
+countriesByRegion = signal<Country[]>([])
 borders = signal<Country[]>([])
 
 myForm = this.fb.group({
@@ -2157,7 +2157,7 @@ onRegionChanged(): Subscription {
       tap(() => this.myForm.get('border')!.reset()),
       tap(() => {
         this.borders.set([])
-        this.coutriesByRegion.set([])
+        this.countriesByRegion.set([])
       }),
       switchMap((region) => {
         if (!region) {
@@ -2167,7 +2167,7 @@ onRegionChanged(): Subscription {
       }),
     )
     .subscribe((countries) => {
-      this.coutriesByRegion.set(countries)
+      this.countriesByRegion.set(countries)
     })
 }
 ```
@@ -2204,12 +2204,8 @@ onCountryChanged(): Subscription {
       tap(() => this.myForm.get('border')!.reset()),
       tap(() => this.borders.set([])),
       filter((value) => !!value),
-      switchMap((countryCode) => {
-        if (!countryCode) {
-          return []
-        }
-        return this.countryService.getCountryByCode(countryCode as string)
-      }),
+      // filter above already dropped the empty values, so the code is a string here
+      switchMap((countryCode) => this.countryService.getCountryByCode(countryCode as string)),
       switchMap((country) => this.countryService.getCountryNamesByCodes(country.borders || [])),
     )
     .subscribe((borders) => {
@@ -2263,7 +2259,7 @@ Con una API que acepte varios códigos en una sola petición, sería una.
 ```html
 <select formControlName="country" class="form-control">
   <option value="">-- Select a country --</option>
-  @for (country of coutriesByRegion(); track country) {
+  @for (country of countriesByRegion(); track country) {
     <option [value]="country.cca3">
       {{ country.name.common }}
     </option>
