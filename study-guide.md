@@ -84,7 +84,7 @@ falta.
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto, los módulos 1 a 11 y el repaso de tipos de datos |
 | [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, pedir datos a una API, historial de búsquedas, galería masonry, scroll infinito, depuración, la clave detrás de un proxy y el despliegue (G1 a G15, con G8 al final) |
-| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región y búsqueda en la URL (C1 a C18) |
+| [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región, búsqueda en la URL y la anatomía de un `rxResource` (C1 a C19) |
 | [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`), un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`), `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes, pipes con `enum`, ordenación de arrays, filtrado y reset (PP1 a PP13) |
 | [Parte 6: Reactive Forms App](06-reactive-forms-app)     | `06-reactive-forms-app/` | Bootstrap y su grid, un menú lateral con `routerLinkActive`, `FormGroup` y `FormControl`, `FormBuilder` y validadores, el estado del formulario (`valid`, `pristine`, `touched`), mensajes de error con la clase compartida `FormUtils`, los límites de este enfoque, listas dinámicas con `FormArray`, radios, switches y casillas, patrones y validadores propios (de un campo y de varios), validadores asíncronos y selectores anidados con datos de una API (RF1 a RF11) |
 | [Parte 7: Lifecycle Hooks](07-lifecycle-hooks)           | `07-lifecycle-hooks/`  | Los hooks del ciclo de vida de un componente (`ngOnInit`, `ngOnChanges`, `ngDoCheck`, `ngAfterContentInit`, `ngAfterViewInit` y sus versiones `Checked`, `ngOnDestroy`), más `effect` con `onCleanup` y `afterNextRender`/`afterEveryRender`, con una tabla y logs de color (LH1), `ngOnChanges` con un input que cambia desde el padre (LH2) y la diferencia entre una propiedad normal y una señal sin `zone.js` (LH3) |
@@ -168,6 +168,7 @@ angular-ufh/
 │                               Módulo C16: un caché en el servicio con Map
 │                               Módulo C17: botones de región con @for y un tipo de unión
 │                               Módulo C18: guardar la búsqueda en la URL con ActivatedRoute y Router
+│                               Módulo C19: anatomía de un rxResource (referencia)
 ├── 05-pipes-app/               Parte 5: Pipes App                 → página 05-pipes-app
 │                               Módulo PP1: pipes de texto y el título de la ruta
 │                               Módulo PP2: pipes de números: number, currency y percent
@@ -301,6 +302,7 @@ clave de la API ya está protegida.
 | C16   | Caché con `Map`                 | Guardar respuestas en el servicio y no repetir peticiones |
 | C17   | Botones de región               | Una lista cerrada con `@for`, un tipo de unión y el botón activo con `[class.x]` |
 | C18   | Búsqueda en la URL              | Leer y escribir `?query=` con `ActivatedRoute` y `Router` para recargar y compartir |
+| C19   | Anatomía de un `rxResource`     | Tener de referencia `params`, `stream`, `defaultValue`, las señales que devuelve, los seis estados y las buenas prácticas |
 
 **Parte 5: Pipes App** ([05-pipes-app](05-pipes-app))
 

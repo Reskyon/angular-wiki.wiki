@@ -762,6 +762,9 @@ countryResource = rxResource({
   y el cambio a `rxResource`, dentro de una función de búsqueda reutilizable,
   en el [Módulo C13](04-country-app#módulo-c13-una-búsqueda-genérica-con-rxresource)
   de esa misma parte.
+- La anatomía completa de un `rxResource` (opciones, señales que devuelve, los
+  seis estados y buenas prácticas) está en el
+  [Módulo C19 de la Parte 4](04-country-app#módulo-c19-anatomía-de-un-rxresource).
 
 No hay forma legacy: antes se hacía a mano con un `subscribe` y señales (o
 propiedades) para la carga y el error, como en el Módulo C11 de esa parte.

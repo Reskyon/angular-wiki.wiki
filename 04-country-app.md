@@ -42,8 +42,9 @@ Esta página va creciendo: cada módulo nuevo se agrega al final. Hoy cubre el
 armazón de la aplicación, los componentes de búsqueda y lista, la clave de la
 API detrás de un proxy, el servicio que pide los datos, `resource` y una
 búsqueda genérica con `rxResource`, la pantalla de detalle, la búsqueda
-mientras se escribe, un caché en el servicio, los botones de región y la
-búsqueda guardada en la URL.
+mientras se escribe, un caché en el servicio, los botones de región, la
+búsqueda guardada en la URL y, como cierre, la anatomía completa de un
+`rxResource`.
 
 **Qué vas a aprender:**
 
@@ -112,6 +113,10 @@ búsqueda guardada en la URL.
   **Guardar la búsqueda en la URL con `ActivatedRoute` y `Router`.** Leer
   `?query=` al entrar y escribirlo al buscar, para recargar o compartir el
   enlace.
+- [Módulo C19](#módulo-c19-anatomía-de-un-rxresource): **Anatomía de un
+  `rxResource`.** Módulo de referencia: qué es, qué problema resuelve, cómo
+  usarlo la primera vez, `params`, `stream`, `defaultValue`, las señales que
+  devuelve, los seis estados y las buenas prácticas.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -4555,3 +4560,438 @@ pantallas que la llaman. Es el beneficio de la abstracción, y el costo de
 `by-capital`, que no la usa, se ve claro: hubo que repetir el código a mano.
 
 <!-- /study-guide:section:country-c18-busqueda-en-la-url -->
+
+<!-- study-guide:section:country-c19-anatomia-rxresource -->
+
+## Módulo C19: Anatomía de un `rxResource`
+
+Los módulos [C12](#módulo-c12-pedir-los-datos-con-resource),
+[C13](#módulo-c13-una-búsqueda-genérica-con-rxresource) y
+[C14](#módulo-c14-una-pantalla-de-detalle-con-parámetros-de-ruta) usaron
+`resource` y `rxResource` dentro de un caso concreto: una búsqueda, una función
+reutilizable, una pantalla de detalle. Este módulo es de **referencia**: toma
+un `rxResource` y lo desarma pieza por pieza. Qué es, qué problema resuelve,
+cómo se escribe la primera vez, qué opciones acepta, qué señales devuelve y qué
+conviene hacer y qué no. Si llegas directo a esta página, alcanza para empezar;
+si ya leíste los módulos anteriores, es el repaso ordenado. La documentación
+oficial está en
+[Async reactivity with resources](https://angular.dev/guide/signals/resource) y
+en
+[Using rxResource for async data](https://angular.dev/ecosystem/rxjs-interop#using-rxresource-for-async-data).
+
+### Qué es
+
+Un `rxResource` es un objeto que **une una señal de entrada con un
+`Observable` que trae datos, y entrega lo que llega como señales**. Tú escribes
+dos funciones: una que dice *qué* se pide (`params`) y otra que dice *cómo* se
+pide (`stream`). Angular se encarga del resto: dispara la petición cuando
+cambia la entrada, cancela la anterior si todavía no terminó, guarda el
+resultado o el error, y avisa si está cargando.
+
+```text
+  entrada (señal)          qué se pide            cómo se pide                        salida (señales)
+code = input('ES')  ──►  params: () => code()  ──►  stream: ({ params }) => http.get(…)  ──►  value()
+                                                                                             error()
+                                                                                             isLoading()
+                                                                                             status()
+```
+
+Se importa de `@angular/core/rxjs-interop`, no de `@angular/core`. Esa ruta es
+la que junta señales con RxJS (también viven ahí `toSignal` y `toObservable`).
+
+### El problema que resuelve
+
+Antes de los recursos, pedir datos en un componente obligaba a escribir, en
+cada pantalla, lo mismo (es la forma del
+[Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error)):
+
+```ts
+isLoading = signal(false)
+error = signal<string | undefined>(undefined)
+countries = signal<Country[]>([])
+
+search(query: string) {
+  this.isLoading.set(true)
+  this.error.set(undefined)
+  this.countryService.search(query).subscribe({
+    next: (countries) => {
+      this.countries.set(countries)
+      this.isLoading.set(false)
+    },
+    error: (err) => {
+      this.error.set(err.message)
+      this.isLoading.set(false)
+    },
+  })
+}
+```
+
+Y eso todavía no cancela la petición anterior si el usuario busca otra cosa
+antes de que llegue la respuesta, ni se desuscribe al salir de la pantalla. Un
+`rxResource` hace todo eso con una sola declaración:
+
+| Lo que hacías a mano                                  | Lo que hace el recurso                                         |
+| ----------------------------------------------------- | -------------------------------------------------------------- |
+| Una señal `isLoading` que enciendes y apagas          | `isLoading()`                                                  |
+| Una señal de error que limpias antes de cada petición | `error()`                                                      |
+| Una señal con el resultado                            | `value()`                                                      |
+| Llamar al método cada vez que cambia la búsqueda      | `params` lee la señal y vuelve a pedir solo                    |
+| Cancelar la petición anterior                         | Se desuscribe del `Observable` anterior cuando cambia `params` |
+| Desuscribirse al destruir el componente               | Lo hace solo                                                   |
+
+El componente deja de ser quien **ordena** los pasos y pasa a **declarar** la
+relación: «mi lista depende de esta señal y se pide así».
+
+### Cómo usarlo la primera vez
+
+Tres piezas y una plantilla. El ejemplo es la pantalla de detalle del Módulo
+C14, recortada: sin la validación de la lista vacía, que se agrega más abajo.
+
+**1. Un servicio que devuelve el `Observable`, sin `subscribe`.** El recurso
+es quien se suscribe; el servicio sólo describe la petición. (Versión
+recortada de `country.service.ts`: la real agrega el caché del Módulo C16.)
+
+```ts
+searchByRequest(query: string, searchBy: string): Observable<Country[]> {
+  const url = `${this.apiUrl}/${searchBy}?q=${query}`
+  return this.http
+    .get<RESTCountryResponse>(url)
+    .pipe(map((response) => CountryMapper.mapToCountry(response.data.objects)))
+}
+```
+
+**2. Una señal con la entrada.** Puede ser un `signal()` que cambia con un
+formulario, o un `input()` que llega de la ruta, como aquí.
+
+**3. El recurso, en un campo de la clase.**
+
+```ts
+import { Component, inject, input } from '@angular/core'
+import { rxResource } from '@angular/core/rxjs-interop'
+
+export class SelectedCountryComponent {
+  code = input.required<string>()
+  private countryService = inject(CountryService)
+
+  countryResource = rxResource({
+    params: () => this.code(),
+    stream: ({ params: code }) => this.countryService.searchByRequest(code, PROPERTY_CODE),
+  })
+}
+```
+
+No hay `ngOnInit`, ni `subscribe`, ni llamada inicial: en cuanto Angular crea
+el componente y lee `code`, la petición sale sola. Si la ruta cambia de
+`/by/ES` a `/by/FR`, `code` cambia, `params` devuelve otro valor y el recurso
+pide de nuevo.
+
+**4. La plantilla lee las señales.** Tres estados, tres bloques:
+
+```html
+@if (countryResource.isLoading()) {
+  <app-loader />
+}
+@if (countryResource.error()) {
+  <app-not-found [message]="countryResource.error()?.message" />
+}
+@if (countryResource.hasValue()) {
+  @let country = countryResource.value();
+  <h1>{{ country.name }}</h1>
+}
+```
+
+Con eso ya funciona. Lo que sigue explica cada pieza y las opciones que no se
+ven en este ejemplo.
+
+### Pieza 1: `params`, la entrada
+
+`params` es una función **reactiva**: Angular anota qué señales lee y, cuando
+alguna cambia, la vuelve a evaluar. Si el valor que devuelve es distinto al
+anterior, llama a `stream` con ese valor.
+
+- **Puede leer varias señales** y devolver un objeto:
+  `params: () => ({ query: this.query(), page: this.page() })`. El `stream`
+  recibe el objeto entero. Cambia cualquiera de las dos y se vuelve a pedir.
+- **`undefined` deja el recurso quieto** (estado `idle`): no se llama a
+  `stream`, no hay petición, `value()` es `undefined` y no hay error. Es la
+  forma de decir «todavía no hay nada que pedir». Un texto vacío **no** es
+  `undefined` (Módulo C12).
+- **Sin `params`, se pide una vez** y nada más, hasta que alguien llame a
+  `reload()`. Sirve para una lista que se carga al entrar y no depende de
+  ninguna señal. Es lo que hace la portada de la tienda de `09-teslo-shop`,
+  que lo escribe como `params: () => ({})`: un objeto sin señales dentro, así
+  que nunca cambia.
+
+```ts
+productsResource = rxResource({
+  stream: () => this.productService.getProducts(),
+})
+```
+
+- Dentro de `params` no se hacen peticiones ni se crean otros recursos: sólo
+  se lee y se devuelve.
+
+### Pieza 2: `stream`, la petición
+
+`stream` recibe un objeto con tres cosas y devuelve un `Observable`:
+
+```ts
+stream: ({ params, abortSignal, previous }) => ...
+```
+
+- **`params`** es lo que devolvió la función anterior, ya sin `undefined` (si
+  fuera `undefined`, `stream` no se llama). Por eso se puede desestructurar
+  con otro nombre: `({ params: code })`.
+- **`abortSignal`** es la señal de cancelación del navegador. Con `HttpClient`
+  no hace falta tocarla: cuando `params` cambia, el recurso **se desuscribe**
+  del `Observable` anterior y `HttpClient` cancela la petición HTTP. Está ahí
+  por si usas `fetch` u otra API que la acepte.
+- **`previous.status`** dice en qué estado estaba el recurso antes de esta
+  petición. Casi nunca se usa.
+
+Lo que devuelve tiene reglas:
+
+- **Tiene que emitir al menos un valor o un error.** Si el `Observable` se
+  completa sin emitir nada, el recurso no tiene qué mostrar y Angular lo
+  marca como error («el recurso terminó sin producir un valor»). Pasa, por
+  ejemplo, con `catchError(() => EMPTY)`: para «tragarse» un error hay que
+  devolver un valor, `catchError(() => of([]))`.
+- **Cada emisión actualiza `value()`.** `HttpClient` emite una vez y se
+  completa, así que en la práctica es un valor. Pero si el `Observable` emite
+  varias veces (un `interval`, un WebSocket), `value()` va cambiando con cada
+  emisión.
+- **Un `throw` dentro del `pipe` termina en `error()`.** Así se convierte una
+  respuesta «técnicamente correcta» en un error para la pantalla, como la
+  lista vacía del Módulo C14:
+
+```ts
+stream: ({ params: code }) =>
+  this.countryService.searchByRequest(code, PROPERTY_CODE).pipe(
+    map(([country]) => {
+      if (!country) {
+        throw new Error(`${NO_COUNTRIES_FOUND_ERROR}: ${code}`)
+      }
+      return country
+    }),
+  ),
+```
+
+- **No se suscribe dentro.** `stream` devuelve el `Observable`; el recurso es
+  quien llama a `subscribe`. Un `subscribe` dentro de `stream` dispara la
+  petición dos veces o devuelve algo que no es un `Observable`.
+
+### Pieza 3: `defaultValue`, algo que mostrar mientras llega
+
+Sin `defaultValue`, `value()` es `undefined` mientras carga y el tipo del
+recurso es `Country[] | undefined`. Con `defaultValue: []`:
+
+```ts
+countriesResource = rxResource({
+  params: () => this.query(),
+  stream: ({ params: query }) => this.countryService.searchByRequest(query, PROPERTY_COUNTRY),
+  defaultValue: [] as Country[],
+})
+```
+
+- `value()` devuelve `[]` mientras carga y el tipo pasa a ser `Country[]`, así
+  que la plantilla puede hacer `@for (country of countriesResource.value(); …)`
+  sin comprobar nada.
+- **No quita el error.** Si el `Observable` falla, `value()` sigue lanzando
+  una excepción. `defaultValue` cubre «todavía no llegó», no «falló».
+- Cada vez que `params` cambia, `value()` vuelve a `defaultValue` hasta que
+  llegue la respuesta nueva. (Con `reload()` es distinto; ver «Los estados»,
+  más abajo.)
+
+Otras opciones del mismo objeto, para saber que existen: `equal`, una función
+de igualdad para que dos respuestas iguales no avisen a la plantilla;
+`injector`, para crear el recurso fuera del momento de construcción; e `id`,
+una clave para que el servidor (SSR) le pase al navegador el resultado y no se
+repita la petición.
+
+### Pieza 4: lo que devuelve
+
+Un `rxResource` devuelve un `ResourceRef`. Todo lo que tiene son señales o
+métodos cortos:
+
+| Qué                         | Para qué                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `value()`                   | El resultado. **Lanza una excepción si el recurso está en error.**                                         |
+| `hasValue()`                | `true` cuando hay un valor y no hay error. Es la comprobación segura antes de `value()`.                   |
+| `error()`                   | El `Error` de la última petición fallida, o `undefined`. Se puede leer siempre.                            |
+| `isLoading()`               | `true` mientras hay una petición en vuelo (`loading` o `reloading`).                                       |
+| `status()`                  | El estado exacto, como texto (tabla siguiente).                                                            |
+| `reload()`                  | Vuelve a ejecutar `stream` con los mismos `params`. Devuelve `false` si no había nada que recargar.        |
+| `set(valor)` / `update(fn)` | Escriben el valor a mano, sin pedir nada.                                                                  |
+| `destroy()`                 | Cancela lo que esté en vuelo y deja el recurso `idle`. Normalmente no hace falta: se va con el componente. |
+
+#### Los estados
+
+`status()` devuelve una de seis palabras. Saberlas explica por qué `value()` a
+veces tiene el valor viejo y a veces no:
+
+| `status()`  | Cuándo                              | `value()`                                                         |
+| ----------- | ----------------------------------- | ----------------------------------------------------------------- |
+| `idle`      | `params` devolvió `undefined`       | `undefined` (o `defaultValue`)                                    |
+| `loading`   | `params` cambió y la petición salió | `undefined` (o `defaultValue`): el valor anterior **se descarta** |
+| `reloading` | alguien llamó a `reload()`          | **conserva** el valor anterior mientras llega el nuevo            |
+| `resolved`  | llegó la respuesta                  | el valor                                                          |
+| `error`     | el `Observable` falló o lanzó       | lanza una excepción; leer `error()`                               |
+| `local`     | alguien hizo `set()` o `update()`   | lo que se escribió                                                |
+
+La diferencia entre `loading` y `reloading` es a propósito: si cambia la
+búsqueda, mostrar los países de la búsqueda anterior confundiría; si sólo se
+pide lo mismo otra vez, la lista vieja sigue siendo válida hasta que llegue la
+nueva.
+
+### Buenas prácticas
+
+1. **Crearlo en un campo de la clase**, nunca en `ngOnInit` ni en un método.
+   `rxResource` usa `inject()` por dentro y sólo funciona mientras Angular
+   construye el componente. Si de verdad hace falta crearlo después, se le
+   pasa la opción `injector`.
+2. **El servicio devuelve el `Observable` y no guarda estado.** Carga, error y
+   resultado viven en el recurso de cada pantalla (Módulo C13). El servicio
+   puede tener un caché privado, que es otra cosa (Módulo C16).
+3. **`params` decide cuándo no pedir.** Devolver `undefined` cuando no hay
+   nada que buscar ahorra una petición y deja el recurso limpio. Las
+   validaciones del formulario («el campo está vacío») van fuera del recurso
+   (Módulo C12).
+4. **Leer `value()` con red.** O detrás de `hasValue()`, o con `defaultValue`
+   y el error tratado antes en la plantilla. Nunca a secas.
+5. **Convertir en error lo que para la pantalla es un error.** Una lista vacía
+   o un `null` que la API devuelve con 200 se lanza como `Error` dentro del
+   `pipe`, y así llega a `error()` por el mismo camino que un 404.
+6. **No pasar por promesa.** `firstValueFrom` dentro de un `rxResource`
+   funciona, pero pierde la cancelación: la petición vieja sigue viva. Para
+   promesas existe `resource`; si tienes un `Observable`, `rxResource` lo toma
+   tal cual.
+7. **Un recurso lee; no envía.** Guardar un formulario, borrar, crear: eso
+   ocurre cuando el usuario hace clic, no cuando cambia una señal. Para esas
+   operaciones va un `subscribe` (o `firstValueFrom`) en el manejador del
+   evento y, después, si hace falta, `reload()` del recurso que muestra la
+   lista.
+8. **El retardo y el caché, fuera.** Esperar a que el usuario deje de teclear
+   se hace antes de la señal (Módulo C15) y recordar respuestas se hace en el
+   servicio (Módulo C16). El recurso se queda con una sola responsabilidad:
+   pedir cuando cambia la entrada.
+
+### `resource`, `rxResource` y `httpResource`: cuál elegir
+
+| Tienes…                                                     | Usa            | Por qué                                                                             |
+| ----------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------- |
+| Un `Observable` (`HttpClient`, un servicio que ya existe)   | `rxResource`   | Lo toma tal cual y cancela la petición anterior                                     |
+| Una promesa (`fetch`, `async/await`, una librería sin RxJS) | `resource`     | `loader` devuelve la promesa; no hace falta RxJS                                    |
+| Sólo una URL `GET` que depende de una señal, sin lógica     | `httpResource` | Es el atajo; comprueba en la documentación que ya no sea experimental en tu versión |
+
+Las tres devuelven el mismo `ResourceRef`: la plantilla no nota la diferencia.
+El Módulo C13 cuenta por qué Angular ofrece las tres.
+
+### Instructivo: añadir un `rxResource` a una pantalla
+
+1. En el servicio, un método que devuelva `Observable<T>` con `HttpClient`,
+   sin `subscribe`.
+2. En el componente, la señal de entrada: `signal()`, `input()` o nada si se
+   pide una sola vez.
+3. Un campo `xResource = rxResource({ params, stream })`, importado de
+   `@angular/core/rxjs-interop`. `params` lee la señal y devuelve `undefined`
+   cuando no hay que pedir.
+4. Si una respuesta «vacía» es un error para la pantalla, lanzarlo con `map` o
+   `tap` dentro del `pipe`.
+5. En la plantilla, tres bloques: `isLoading()`, `error()` y `hasValue()` +
+   `value()` (o `defaultValue` para listas).
+6. Para volver a pedir lo mismo, `reload()`; para que cambie la petición,
+   cambiar la señal.
+
+### Errores comunes
+
+- **`loader` en vez de `stream`.** `loader` es de `resource`; con `rxResource`
+  la opción es `stream`.
+- **Crearlo en `ngOnInit` o en un método.** Falla porque ya no es el momento
+  de construcción. Va en un campo de la clase.
+- **Leer `value()` sin `hasValue()`.** En error lanza una excepción y la
+  plantilla entera deja de dibujarse.
+- **`catchError(() => EMPTY)` o un `Observable` que termina sin emitir.** El
+  recurso queda en error. Devuelve un valor: `of([])`.
+- **`subscribe` dentro de `stream`.** `stream` devuelve el `Observable`;
+  suscribirse es trabajo del recurso.
+- **Devolver `''` en `params` esperando que no pida.** Sólo `undefined` deja
+  el recurso `idle`.
+- **Esperar que la lista vieja siga en pantalla mientras carga la nueva.** Al
+  cambiar `params`, `value()` vuelve a `defaultValue`. Sólo `reload()`
+  conserva el valor anterior.
+- **Usar un recurso para un `POST`.** Enviar datos es una acción del usuario,
+  no una dependencia de una señal.
+
+### Resumen
+
+- `rxResource({ params, stream })` une una señal de entrada con un
+  `Observable` y devuelve `value()`, `error()`, `isLoading()` y `status()`.
+- `params` decide qué y cuándo (`undefined` = quieto; sin `params` = una vez);
+  `stream` decide cómo, devuelve el `Observable` y debe emitir algo.
+- `defaultValue` cubre la espera, no el error; `value()` lanza en error, así
+  que se lee con `hasValue()`.
+- Seis estados: `idle`, `loading`, `reloading`, `resolved`, `error`, `local`.
+  Cambiar `params` descarta el valor viejo; `reload()` lo conserva.
+- Se crea en un campo de la clase, el servicio no guarda estado, y el recurso
+  lee pero no envía.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué es un `rxResource` y qué problema resuelve?
+
+**Respuesta:**
+
+Es un objeto que une una señal de entrada con un `Observable` que trae datos y
+expone el resultado, el error y el estado de carga como señales. Resuelve el
+código repetido de cada pantalla que pide datos: las señales de carga, error y
+resultado, el `subscribe`, cancelar la petición anterior cuando cambia la
+búsqueda y desuscribirse al destruir el componente. Con él, el componente
+declara la dependencia («esto se pide así cuando cambia esto») en lugar de
+ordenar los pasos.
+
+#### 2. ¿Qué hace cada opción: `params`, `stream` y `defaultValue`?
+
+**Respuesta:**
+
+`params` es una función reactiva que dice qué se pide: lee señales y, cuando
+cambian, dispara la petición; si devuelve `undefined`, el recurso queda quieto;
+si se omite, se pide una sola vez. `stream` recibe esos `params` y devuelve el
+`Observable` que trae los datos; el recurso se suscribe, actualiza `value()` con
+cada emisión y se desuscribe cuando `params` cambia. `defaultValue` es lo que
+`value()` devuelve mientras no hay respuesta, y quita el `undefined` del tipo;
+no cubre el caso de error.
+
+#### 3. ¿Qué estados tiene un recurso y qué pasa con `value()` en cada uno?
+
+**Respuesta:**
+
+Seis: `idle` (sin nada que pedir; `value()` es `undefined` o el valor por
+defecto), `loading` (cambió la entrada y se pide; el valor anterior se
+descarta), `reloading` (se llamó a `reload()`; el valor anterior se conserva
+hasta que llegue el nuevo), `resolved` (hay valor), `error` (`value()` lanza
+una excepción; hay que leer `error()`) y `local` (alguien escribió el valor con
+`set()` o `update()`). `isLoading()` es `true` en `loading` y en `reloading`.
+
+#### 4. ¿Por qué se crea en un campo de la clase y no en `ngOnInit`?
+
+**Respuesta:**
+
+Porque `rxResource` usa `inject()` por dentro para enterarse de cuándo se
+destruye el componente y poder cancelar la petición. `inject()` sólo funciona
+mientras Angular construye la clase, y los campos se inicializan en ese
+momento; `ngOnInit` y los métodos corren después, cuando ya no se puede. Si de
+verdad hace falta crearlo más tarde, se le pasa un `injector` en las opciones.
+
+#### 5. ¿Cuándo no conviene usar un `rxResource`?
+
+**Respuesta:**
+
+Cuando la operación es una acción del usuario y no una lectura que depende de
+una señal: enviar un formulario, borrar, crear. Un recurso se dispara al
+cambiar `params`, no al hacer clic, y está pensado para leer datos. Esas
+operaciones van con un `subscribe` o `firstValueFrom` en el manejador del
+evento y, si cambian lo que otra pantalla muestra, se llama a `reload()` del
+recurso correspondiente. Tampoco conviene si el `Observable` puede completarse
+sin emitir nada: el recurso lo marca como error.
+
+<!-- /study-guide:section:country-c19-anatomia-rxresource -->
