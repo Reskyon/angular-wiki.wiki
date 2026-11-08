@@ -14,7 +14,7 @@ funciona por dentro y cómo se ve en el código del curso. Esta página es el
 
 **Partes y páginas.** El curso está dividido en **partes**, y cada parte
 construye un proyecto de principio a fin: la Parte 1 son ejemplos de
-TypeScript, la Parte 3 una galería de GIFs, la Parte 8 un mapa. Cada parte
+TypeScript, la Parte 3 una galería de GIFs, la Parte 8 un mapa, la Parte 9 una tienda. Cada parte
 tiene **su propia página** en esta wiki, con el mismo nombre que la carpeta del
 proyecto en el repositorio (`01-typescript-intro/` →
 [01-typescript-intro](01-typescript-intro)). Además hay cuatro páginas que no
@@ -39,6 +39,7 @@ desde cualquier página sin confundirlo con otro:
 | RF      | Parte 6: Reactive Forms App (`06-reactive-forms-app`) | RF7: listas dinámicas con `FormArray` |
 | LH      | Parte 7: Lifecycle Hooks (`07-lifecycle-hooks`) | LH1: el orden de los hooks               |
 | MP      | Parte 8: Maps App (`08-maps-app`)             | MP10: el mapa como componente              |
+| T       | Parte 9: Teslo Shop (`09-teslo-shop`)         | T2: un navbar que se adapta al celular     |
 | P       | CI/CD y despliegue (la plataforma)            | P5: proteger las claves de API             |
 
 Cuando una página dice «el Módulo G15 de la Parte 3», es eso: la página
@@ -89,6 +90,7 @@ falta.
 | [Parte 6: Reactive Forms App](06-reactive-forms-app)     | `06-reactive-forms-app/` | Bootstrap y su grid, un menú lateral con `routerLinkActive`, `FormGroup` y `FormControl`, `FormBuilder` y validadores, el estado del formulario (`valid`, `pristine`, `touched`), mensajes de error con la clase compartida `FormUtils`, los límites de este enfoque, listas dinámicas con `FormArray`, radios, switches y casillas, patrones y validadores propios (de un campo y de varios), validadores asíncronos y selectores anidados con datos de una API (RF1 a RF11) |
 | [Parte 7: Lifecycle Hooks](07-lifecycle-hooks)           | `07-lifecycle-hooks/`  | Los hooks del ciclo de vida de un componente (`ngOnInit`, `ngOnChanges`, `ngDoCheck`, `ngAfterContentInit`, `ngAfterViewInit` y sus versiones `Checked`, `ngOnDestroy`), más `effect` con `onCleanup` y `afterNextRender`/`afterEveryRender`, con una tabla y logs de color (LH1), `ngOnChanges` con un input que cambia desde el padre (LH2) y la diferencia entre una propiedad normal y una señal sin `zone.js` (LH3) |
 | [Parte 8: Maps App](08-maps-app)                         | `08-maps-app/`         | Mapas con Mapbox GL JS: la clave de Mapbox con `.env` y el script `set-envs` (MP1), el mapa en pantalla con un pin y los tropiezos del build de producción (MP2), un control de zoom con una señal, un `effect` y los eventos del mapa (MP3), el título de la página en el navbar con `TitleStrategy` (MP4), las coordenadas del centro, los controles nativos y el botón de volver (MP5), marcadores arrastrables con un pin propio (MP6), una lista de marcadores que se agregan con un clic, con volar y borrar (MP7), un mini mapa reutilizable con `input.required` para las tarjetas de casas (MP8), una limpieza previa al refactor (MP9), el mapa como componente reutilizable `app-map` (MP10), `fullscreen` enlazada a él con `[(zoom)]` y `mapReady` (MP11), `markers` con el clic colgado del mapa de `mapReady` (MP12), los marcadores en un servicio raíz con un `effect` que dibuja los pines (MP13), una señal persistida en `localStorage` (MP14), la última vista de cada mapa guardada (MP15), las clases de los badges en un objeto tipado en vez de un `@source` (MP16) y un pipe propio `lngLat` (MP17); al final, un resumen del refactor y qué tiene de diferente el despliegue |
+| [Parte 9: Teslo Shop](09-teslo-shop)                     | `09-teslo-shop/`       | Una tienda en línea, en construcción: rutas con un layout compartido y carga perezosa (T1), un navbar que se adapta al celular con `input()`, `ng-template` y `@source inline` (T2), fuentes y una animación propias con `@font-face` y `@theme` (T3), y los tipos de la API, el servicio de productos y `rxResource` (T4) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista (P1 a P6) |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
@@ -199,26 +201,31 @@ angular-ufh/
 │                               Módulo LH1: el orden de los hooks del ciclo de vida
 │                               Módulo LH2: ngOnChanges y los inputs
 │                               Módulo LH3: propiedad normal y señal
-└── 08-maps-app/                Parte 8: Maps App                  → página 08-maps-app
-                                Módulo MP1: la clave de Mapbox y el script set-envs
-                                Módulo MP2: el mapa en pantalla
-                                Módulo MP3: el zoom: una señal, un effect y los eventos del mapa
-                                Módulo MP4: el título de la página con TitleStrategy
-                                Módulo MP5: coordenadas, controles nativos y volver al inicio
-                                Módulo MP6: marcadores: arrastrar el pin y un pin propio
-                                Módulo MP7: una lista de marcadores: agregar con clic, volar, borrar
-                                Módulo MP8: casas: un mini mapa reutilizable con input
-                                Módulo MP9: limpieza antes del refactor
-                                Módulo MP10: el mapa como componente: app-map
-                                Módulo MP11: fullscreen sobre app-map: [(zoom)] y mapReady
-                                Módulo MP12: markers sobre app-map: mapReady como vía de escape
-                                Módulo MP13: MarkersService: los datos en un servicio, los pines como proyección
-                                Módulo MP14: persistedSignal: guardar en localStorage sin pensar en ello
-                                Módulo MP15: la última vista de cada mapa, guardada
-                                Módulo MP16: las clases de los badges con una sola fuente
-                                Módulo MP17: un pipe propio: lngLat
-                                Resumen del refactor: cómo estaba y cómo quedó (MP9–MP17)
-                                Despliegue de la app: qué tiene de diferente
+├── 08-maps-app/                Parte 8: Maps App                  → página 08-maps-app
+│                               Módulo MP1: la clave de Mapbox y el script set-envs
+│                               Módulo MP2: el mapa en pantalla
+│                               Módulo MP3: el zoom: una señal, un effect y los eventos del mapa
+│                               Módulo MP4: el título de la página con TitleStrategy
+│                               Módulo MP5: coordenadas, controles nativos y volver al inicio
+│                               Módulo MP6: marcadores: arrastrar el pin y un pin propio
+│                               Módulo MP7: una lista de marcadores: agregar con clic, volar, borrar
+│                               Módulo MP8: casas: un mini mapa reutilizable con input
+│                               Módulo MP9: limpieza antes del refactor
+│                               Módulo MP10: el mapa como componente: app-map
+│                               Módulo MP11: fullscreen sobre app-map: [(zoom)] y mapReady
+│                               Módulo MP12: markers sobre app-map: mapReady como vía de escape
+│                               Módulo MP13: MarkersService: los datos en un servicio, los pines como proyección
+│                               Módulo MP14: persistedSignal: guardar en localStorage sin pensar en ello
+│                               Módulo MP15: la última vista de cada mapa, guardada
+│                               Módulo MP16: las clases de los badges con una sola fuente
+│                               Módulo MP17: un pipe propio: lngLat
+│                               Resumen del refactor: cómo estaba y cómo quedó (MP9–MP17)
+│                               Despliegue de la app: qué tiene de diferente
+└── 09-teslo-shop/              Parte 9: Teslo Shop                → página 09-teslo-shop
+                                Módulo T1: rutas con un layout compartido y carga perezosa
+                                Módulo T2: un navbar que se adapta al celular
+                                Módulo T3: fuentes y animación propias en Tailwind
+                                Módulo T4: los tipos de la API y el servicio de productos
 ```
 
 ## Ruta recomendada
@@ -368,6 +375,15 @@ clave de la API ya está protegida.
 | MP16  | Clases de badge con una fuente  | `BADGE_CLASS: Record<ColorKey, string>` con las clases escritas enteras (Tailwind las ve, el compilador exige una por color), `[class]` que se suma a las fijas, y cuándo sí usar `@source inline` |
 | MP17  | Un pipe propio: `lngLat`        | `@Pipe` + `transform(valor, decimales)`, `formatNumber` con `LOCALE_ID` para el mismo formato que `number`, puro por defecto (se reejecuta sólo si cambia la referencia) y `''` para `null` |
 | —     | Resumen del refactor y despliegue | Contar cómo estaba y cómo quedó el código (MP9 a MP17) y qué tiene de diferente publicar esta app (la clave en el build, no en Nginx) |
+
+**Parte 9: Teslo Shop** ([09-teslo-shop](09-teslo-shop))
+
+| Etapa | Tema                           | Resultado esperado                                |
+| ----- | ------------------------------ | ------------------------------------------------- |
+| T1    | Rutas con un layout compartido | Repartir un navbar entre varias páginas con rutas hijas y `<router-outlet />`, cargar rutas y páginas por pedido con `loadChildren` y `loadComponent`, y poner el comodín `'**'` al final |
+| T2    | Un navbar que se adapta        | Cambiar entre menú horizontal y desplegable con los prefijos `lg:` y `max-lg:`, elegir el tamaño con un `input()`, no repetir los enlaces con `ng-template` y listar con `@source inline` las clases armadas al ejecutar |
+| T3    | Fuentes y animación propias    | Cargar una fuente con `@font-face`, aplicarla a toda la página con `--font-sans` en `@theme` y crear una clase `animate-fade-in` con `@keyframes` |
+| T4    | Tipos de la API y servicio     | Describir la respuesta con interfaces y `enum`, pedirla con `HttpClient` desde un servicio, no olvidar `provideHttpClient()` y leerla con `rxResource` |
 
 **CI/CD y despliegue** ([ci-cd-y-despliegue](ci-cd-y-despliegue))
 

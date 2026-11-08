@@ -49,6 +49,10 @@ ejemplos están escritos con **Angular 22**, la versión actual.
     Mapbox, el mapa en pantalla, zoom con señales, marcadores arrastrables, una
     lista de marcadores guardada en `localStorage`, un mini mapa reutilizable y
     el mapa convertido en un componente propio.
+  - [Parte 9: Teslo Shop](09-teslo-shop): una tienda en línea en construcción.
+    Rutas con un layout compartido y carga perezosa, un navbar que se adapta al
+    celular, fuentes y animaciones propias en Tailwind y el servicio que pide
+    los productos a una API.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada
   aplicación y esta misma wiki, cómo se guardan las claves de API sin subirlas
   a git, y cómo contarlo en una entrevista.
@@ -65,8 +69,8 @@ ejemplos están escritos con **Angular 22**, la versión actual.
 
 ## Sitios publicados
 
-Cada parte termina con una aplicación publicada en internet. Ábrela mientras
-lees la página: cada módulo describe algo que se puede ver ahí.
+Cada parte termina con una aplicación publicada en internet (la Parte 9, que
+sigue en construcción, todavía no). Ábrela mientras lees la página: cada módulo describe algo que se puede ver ahí.
 
 | Parte                       | Proyecto                 | Sitio publicado                                                               |
 | --------------------------- | ------------------------ | ----------------------------------------------------------------------------- |
@@ -77,6 +81,7 @@ lees la página: cada módulo describe algo que se puede ver ahí.
 | Parte 6: Reactive Forms App | `06-reactive-forms-app/` | [angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic) |
 | Parte 7: Lifecycle Hooks    | `07-lifecycle-hooks/`    | [angular-lifecycle.reskyon.com](https://angular-lifecycle.reskyon.com/)       |
 | Parte 8: Maps App           | `08-maps-app/`           | [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen)       |
+| Parte 9: Teslo Shop         | `09-teslo-shop/`         | Todavía no está desplegado                                                    |
 
 La Parte 1 (`01-typescript-intro/`) no se publica: no es una página, sino una
 colección de ejemplos cuyo resultado se ve en la consola del navegador al
