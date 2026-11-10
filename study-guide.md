@@ -1,10 +1,13 @@
-# Guía de estudio: Angular UFH
+# Guía de estudio
 
-Guía para aprender TypeScript y Angular desde cero, siguiendo los proyectos de
-`angular-ufh`, el repositorio de estudio de este curso. No reemplaza la
-documentación oficial: explica qué problema resuelve cada concepto, cómo
-funciona por dentro y cómo se ve en el código del curso. Esta página es el
-índice: qué hay, en qué orden conviene leerlo y dónde está cada módulo.
+Índice de la **Guía de Angular: de básico a intermedio**, que se basa en los
+ejercicios del curso [Angular: De cero a experto](https://www.udemy.com/course/angular-fernando-herrera/)
+de Fernando Herrera en Udemy. La guía enseña TypeScript y Angular desde cero
+siguiendo los proyectos de `angular-ufh`, el repositorio de estudio del curso.
+No reemplaza la documentación oficial: explica qué problema resuelve cada
+concepto, cómo funciona por dentro y cómo se ve en el código del curso. Esta
+página es el índice: qué hay, en qué orden conviene leerlo y dónde está cada
+módulo.
 
 > Regla de lectura: primero mira el ejemplo (la aplicación publicada o el
 > código que muestra la página), después lee la teoría del módulo y al final

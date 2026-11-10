@@ -1,7 +1,11 @@
-# Angular UFH
+# Guía de Angular: de básico a intermedio
+
+> Esta guía se basa en los ejercicios del curso
+> [Angular: De cero a experto](https://www.udemy.com/course/angular-fernando-herrera/)
+> de Fernando Herrera en Udemy.
 
 Esta wiki es una guía para aprender **TypeScript y Angular desde cero**,
-escrita en español mientras se seguía un curso de Angular. Es para quien quiere
+escrita en español mientras se seguía ese curso. Es para quien quiere
 aprender Angular, repasar un concepto concreto o preparar una entrevista:
 cada tema se explica con un caso real, el código completo y preguntas de
 entrevista con su respuesta. **Si llegas por primera vez**, abre la
