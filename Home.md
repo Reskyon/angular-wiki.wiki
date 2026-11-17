@@ -60,6 +60,9 @@ ejemplos están escritos con **Angular 22**, la versión actual.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada
   aplicación y esta misma wiki, cómo se guardan las claves de API sin subirlas
   a git, y cómo contarlo en una entrevista.
+- [Angular: preguntas y respuestas de entrevista](entrevista-angular): cuarenta
+  preguntas generales de entrevista técnica, de principiante a experto, cada una
+  con su respuesta, ejemplos y, en los niveles altos, criterios de decisión.
 - [Hoja de atajos de Angular](cheatsheet): referencia rápida de sintaxis para
   consultar mientras escribes código, con la forma actual de cada cosa y la
   forma antigua marcada como *legacy*.

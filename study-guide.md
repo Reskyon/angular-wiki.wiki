@@ -20,10 +20,12 @@ construye un proyecto de principio a fin: la Parte 1 son ejemplos de
 TypeScript, la Parte 3 una galería de GIFs, la Parte 8 un mapa, la Parte 9 una tienda. Cada parte
 tiene **su propia página** en esta wiki, con el mismo nombre que la carpeta del
 proyecto en el repositorio (`01-typescript-intro/` →
-[01-typescript-intro](01-typescript-intro)). Además hay cuatro páginas que no
+[01-typescript-intro](01-typescript-intro)). Además hay cinco páginas que no
 son partes sino referencia: [CI/CD y despliegue](ci-cd-y-despliegue), la
-[hoja de atajos](cheatsheet), el [formato del código](formato-del-codigo) y la
-[plantilla de un proyecto nuevo](nuevo-proyecto).
+[hoja de atajos](cheatsheet), el [formato del código](formato-del-codigo), la
+[plantilla de un proyecto nuevo](nuevo-proyecto) y las
+[preguntas y respuestas de entrevista](entrevista-angular), que repasan todo el
+curso por nivel de experiencia.
 
 **Módulos.** Cada página se divide en **módulos**, y cada módulo es un paso del
 proyecto, que se lee en orden: el problema que resuelve, el código del
@@ -95,6 +97,7 @@ falta.
 | [Parte 8: Maps App](08-maps-app)                         | `08-maps-app/`         | Mapas con Mapbox GL JS: la clave de Mapbox con `.env` y el script `set-envs` (MP1), el mapa en pantalla con un pin y los tropiezos del build de producción (MP2), un control de zoom con una señal, un `effect` y los eventos del mapa (MP3), el título de la página en el navbar con `TitleStrategy` (MP4), las coordenadas del centro, los controles nativos y el botón de volver (MP5), marcadores arrastrables con un pin propio (MP6), una lista de marcadores que se agregan con un clic, con volar y borrar (MP7), un mini mapa reutilizable con `input.required` para las tarjetas de casas (MP8), una limpieza previa al refactor (MP9), el mapa como componente reutilizable `app-map` (MP10), `fullscreen` enlazada a él con `[(zoom)]` y `mapReady` (MP11), `markers` con el clic colgado del mapa de `mapReady` (MP12), los marcadores en un servicio raíz con un `effect` que dibuja los pines (MP13), una señal persistida en `localStorage` (MP14), la última vista de cada mapa guardada (MP15), las clases de los badges en un objeto tipado en vez de un `@source` (MP16) y un pipe propio `lngLat` (MP17); al final, un resumen del refactor y qué tiene de diferente el despliegue |
 | [Parte 9: Teslo Shop](09-teslo-shop)                     | `09-teslo-shop/`       | Una tienda en línea, en construcción: rutas con un layout compartido y carga perezosa (T1), un navbar que se adapta al celular con `input()`, `ng-template` y `@source inline` (T2), fuentes y una animación propias con `@font-face` y `@theme` (T3), y los tipos de la API, el servicio de productos y `rxResource` (T4) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista (P1 a P6) |
+| [Angular: preguntas y respuestas de entrevista](entrevista-angular) | — | Cuarenta preguntas generales de entrevista en cuatro niveles (principiante, intermedio, avanzado y experto), con su respuesta y ejemplos |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
 | [Plantilla de un proyecto nuevo](nuevo-proyecto)         | —                      | Receta para dejar un proyecto nuevo con las mismas herramientas que los del curso: formato, Tailwind y daisyUI, proxy, Docker y publicación, y cómo automatizarla |
