@@ -60,11 +60,46 @@ demás.
 
 Un componente es una pieza de la interfaz que combina una clase TypeScript, una plantilla y, cuando hacen falta, estilos. La clase guarda los datos y el comportamiento. La plantilla describe qué se muestra y cómo se responde a las acciones del usuario. Por ejemplo, una tarjeta de producto recibe un producto y muestra su nombre, su precio y un botón para agregarlo al carrito.
 
+```ts
+@Component({
+  selector: 'app-product-card',
+  template: `
+    <h3>{{ product().name }}</h3>
+    <p>{{ product().price | currency }}</p>
+    <button (click)="added.emit(product())">Add to cart</button>
+  `,
+  imports: [CurrencyPipe],
+})
+export class ProductCard {
+  readonly product = input.required<Product>();
+  readonly added = output<Product>();
+}
+```
+
 #### ¿Cómo funcionan por dentro decoradores como `@Component`?
 
 **Respuesta:**
 
 `@Component` le indica a Angular que una clase representa un componente y le aporta metadatos como el selector, la plantilla y sus dependencias de plantilla. Con la compilación AOT, Angular analiza esos metadatos durante el build y convierte la plantilla en instrucciones que el runtime usa para crear y actualizar la vista. Por ejemplo, el selector `app-product-card` permite referirse al componente mediante `<app-product-card />` en otra plantilla que lo haya importado. [Compilación AOT en Angular](https://angular.dev/tools/cli/aot-compiler)
+
+```ts
+// What you write: metadata attached to the class
+@Component({ selector: 'app-hello', template: '<h1>Hello {{ name }}</h1>' })
+export class Hello {
+  name = 'Ana';
+}
+
+// Simplified idea of what the AOT compiler generates at build time
+class Hello {
+  static ɵcmp = defineComponent({
+    selectors: [['app-hello']],
+    template: (flags, ctx) => {
+      if (flags & Create) { /* create <h1> and its text node */ }
+      if (flags & Update) { /* write ctx.name into the text node */ }
+    },
+  });
+}
+```
 
 #### ¿Para qué sirve el decorador `@NgModule`?
 
@@ -72,11 +107,39 @@ Un componente es una pieza de la interfaz que combina una clase TypeScript, una 
 
 `@NgModule` agrupa piezas de Angular en aplicaciones y bibliotecas que usan módulos. `declarations` reúne componentes, directivas y pipes declarables del módulo. `imports` incorpora dependencias, `exports` indica qué piezas se ofrecen a quienes lo importan y `providers` registra dependencias inyectables. Por ejemplo, un módulo puede exportar su componente de tarjeta para que otro módulo lo use. En una aplicación standalone, el componente declara sus dependencias de plantilla en sus propios `imports`. [Guía de NgModules](https://angular.dev/guide/ngmodules/overview)
 
+```ts
+// With modules
+@NgModule({
+  declarations: [ProductCardComponent],
+  imports: [CommonModule],
+  exports: [ProductCardComponent],
+})
+export class ProductsModule {}
+
+// Standalone: the component lists its own template dependencies
+@Component({
+  selector: 'app-product-card',
+  imports: [CurrencyPipe, RouterLink],
+  template: `...`,
+})
+export class ProductCard {}
+```
+
 #### ¿Cómo funciona el enlace de datos en Angular?
 
 **Respuesta:**
 
 El enlace de datos conecta la clase con la plantilla. La interpolación `{{ name }}` muestra texto y `[disabled]="isSaving"` asigna un valor a una propiedad del elemento. El enlace de eventos `(click)="save()"` llama a un método cuando ocurre el evento. El enlace bidireccional, como `[(ngModel)]="name"` con `FormsModule`, combina ambas direcciones para que el campo muestre el valor y las ediciones actualicen la propiedad.
+
+```html
+<h2>{{ title }}</h2>                          <!-- class → view, text -->
+<button [disabled]="isSaving">Save</button>   <!-- class → view, property -->
+<button (click)="save()">Save</button>        <!-- view → class, event -->
+<input [(ngModel)]="name" />                  <!-- both directions -->
+
+<!-- [(ngModel)] is shorthand for: -->
+<input [ngModel]="name" (ngModelChange)="name = $event" />
+```
 
 #### ¿Cómo pasas datos de un componente padre a uno hijo?
 
@@ -84,11 +147,47 @@ El enlace de datos conecta la clase con la plantilla. La interpolación `{{ name
 
 El hijo declara una entrada y el padre le asigna un valor con un enlace de propiedad. Por ejemplo, el hijo declara `product = input.required<Product>()` y el padre escribe `<app-product-card [product]="selectedProduct" />`. En la plantilla del hijo, `{{ product().name }}` muestra el nombre. Si el hijo necesita avisar que seleccionaron el producto, puede emitir un evento con una salida declarada mediante `output()`.
 
+```ts
+// Child
+@Component({
+  selector: 'app-product-card',
+  template: `
+    <h3>{{ product().name }}</h3>
+    <button (click)="selected.emit(product().id)">Choose</button>
+  `,
+})
+export class ProductCard {
+  readonly product = input.required<Product>();
+  readonly selected = output<number>();
+}
+```
+
+```html
+<!-- Parent template -->
+<app-product-card [product]="selectedProduct" (selected)="onSelect($event)" />
+```
+
 #### ¿Para qué sirven `*ngIf` y `*ngFor`?
 
 **Respuesta:**
 
 `*ngIf` crea o retira una vista según una condición. `*ngFor` repite una vista para cada elemento de una colección. En versiones que incluyen estas directivas, puedes encontrar `*ngIf="isLoggedIn"` para mostrar el menú de una sesión iniciada y `*ngFor="let product of products"` para pintar un catálogo. En Angular moderno se usan los bloques `@if` y `@for`. Con `track product.id` en el bucle, Angular puede reutilizar los elementos correspondientes aunque la lista se recargue. [Control de flujo en plantillas](https://angular.dev/guide/templates/control-flow)
+
+```html
+<!-- Legacy directives (need NgIf and NgFor, or CommonModule) -->
+<nav *ngIf="isLoggedIn">…</nav>
+<li *ngFor="let product of products; trackBy: trackById">{{ product.name }}</li>
+
+<!-- Built-in control flow -->
+@if (isLoggedIn) {
+  <nav>…</nav>
+}
+@for (product of products; track product.id) {
+  <li>{{ product.name }}</li>
+} @empty {
+  <li>No products yet</li>
+}
+```
 
 ### Rutas y formularios
 
@@ -98,11 +197,55 @@ El hijo declara una entrada y el padre le asigna un valor con un enlace de propi
 
 Una ruta vincula un segmento de la URL con el componente que se debe mostrar. En una aplicación standalone, puedes registrar `provideRouter([{ path: 'products', component: ProductsPage }])` en los proveedores de la aplicación. Al abrir `/products`, el router muestra `ProductsPage` en el `<router-outlet />` correspondiente. Para un detalle con identificador, puedes usar `path: 'products/:id'`.
 
+```ts
+// app.routes.ts
+export const routes: Routes = [
+  { path: 'products', component: ProductsPage },
+  { path: 'products/:id', component: ProductDetailPage },
+  { path: '', redirectTo: 'products', pathMatch: 'full' },
+  { path: '**', component: NotFoundPage },   // keep the wildcard last
+];
+
+// app.config.ts
+export const appConfig: ApplicationConfig = {
+  providers: [provideRouter(routes, withComponentInputBinding())],
+};
+
+// With withComponentInputBinding(), :id arrives as an input
+export class ProductDetailPage {
+  readonly id = input.required<string>();
+}
+```
+
 #### ¿Cuál es la diferencia entre los formularios dirigidos por plantilla y los reactivos?
 
 **Respuesta:**
 
 En un formulario dirigido por plantilla, declaras los campos y sus reglas principalmente en el HTML con directivas como `ngModel` y `required`. En uno reactivo, creas controles y grupos en TypeScript con `FormControl` o `FormGroup`, y los conectas a la plantilla. Un campo sencillo de búsqueda puede resolverse con `ngModel`. Si un formulario agrega campos según las respuestas del usuario o valida relaciones entre varios campos, el modelo reactivo facilita escribir y probar esas reglas.
+
+```html
+<!-- Template-driven: the model lives in the HTML -->
+<input name="search" [(ngModel)]="search" required minlength="2" />
+```
+
+```ts
+// Reactive: the model lives in TypeScript
+export class SignUp {
+  private readonly fb = inject(NonNullableFormBuilder);
+
+  readonly form = this.fb.group({
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(8)]],
+  });
+}
+```
+
+```html
+<form [formGroup]="form">
+  <input formControlName="email" />
+  <input type="password" formControlName="password" />
+</form>
+```
 
 ## Nivel 2: Intermedio
 
@@ -114,11 +257,45 @@ En un formulario dirigido por plantilla, declaras los campos y sus reglas princi
 
 Angular arranca la aplicación, configura sus proveedores y crea el componente raíz. Desde allí crea y actualiza las vistas según las condiciones de las plantillas y la navegación. Cada componente tiene su propio ciclo de vida. Si hay entradas enlazadas que cambian al crearlo, `ngOnChanges` se ejecuta antes de `ngOnInit`. `ngAfterViewInit` ocurre cuando se ha inicializado su vista y `ngOnDestroy` cuando Angular destruye la instancia. Por ejemplo, al salir de una ruta se suele destruir su componente, salvo que una estrategia de reutilización lo conserve.
 
+```ts
+// main.ts: the application starts here
+bootstrapApplication(App, appConfig);
+
+// Each component has its own lifecycle
+export class OrderDetail implements OnChanges, OnInit, AfterViewInit, OnDestroy {
+  readonly orderId = input.required<number>();
+
+  ngOnChanges(changes: SimpleChanges) { console.log('input changed', changes); }
+  ngOnInit() { console.log('first inputs are ready'); }
+  ngAfterViewInit() { console.log('view and children are rendered'); }
+  ngOnDestroy() { console.log('clean up before the instance goes away'); }
+}
+```
+
 #### ¿Por qué es importante la inyección de dependencias en Angular?
 
 **Respuesta:**
 
 La inyección de dependencias permite que una clase pida lo que necesita y que Angular resuelva qué instancia entregarle. Un componente puede declarar `private readonly products = inject(ProductsService)`. El inyector localiza un proveedor de ese servicio y crea o reutiliza la instancia del alcance correspondiente. En una prueba puedes sustituir el proveedor por un doble que devuelva datos controlados.
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class ProductsService {
+  private readonly http = inject(HttpClient);
+  getAll() {
+    return this.http.get<Product[]>('/api/products');
+  }
+}
+
+export class ProductsPage {
+  private readonly products = inject(ProductsService);
+}
+
+// In a test, the same component receives a fake
+TestBed.configureTestingModule({
+  providers: [{ provide: ProductsService, useValue: { getAll: () => of([]) } }],
+});
+```
 
 #### ¿Cuándo conviene usar un servicio y cuándo un componente?
 
@@ -126,11 +303,65 @@ La inyección de dependencias permite que una clase pida lo que necesita y que A
 
 Un componente se ocupa de mostrar una vista y responder a las acciones de esa vista. Un servicio es un buen lugar para lógica sin interfaz propia, como consultar una API, compartir estado o coordinar operaciones de un dominio. Por ejemplo, la pantalla de pedidos decide cómo presentar un error y `OrdersService` centraliza la consulta de pedidos que también utiliza el panel de cuenta.
 
+```ts
+// Service: no view, reusable by any screen
+@Injectable({ providedIn: 'root' })
+export class OrdersService {
+  private readonly http = inject(HttpClient);
+  getRecent() {
+    return this.http.get<Order[]>('/api/orders?limit=10');
+  }
+}
+
+// Component: decides how to show the data and the error
+@Component({
+  selector: 'app-orders-page',
+  template: `
+    @if (orders.error()) {
+      <p>Could not load your orders.</p>
+    } @else {
+      @for (order of orders.value(); track order.id) {
+        <app-order-row [order]="order" />
+      }
+    }
+  `,
+})
+export class OrdersPage {
+  private readonly service = inject(OrdersService);
+  readonly orders = rxResource({ stream: () => this.service.getRecent() });
+}
+```
+
 #### ¿Cómo compartes datos entre componentes que no tienen una relación directa?
 
 **Respuesta:**
 
 Ambos componentes pueden inyectar un servicio compartido que expone el estado mediante una señal de solo lectura o un Observable. Una lista y una barra lateral, por ejemplo, pueden leer el producto seleccionado y llamar a métodos del servicio para cambiarlo. Registra el servicio en el ancestro común más cercano o en la raíz si varios dominios comparten el dato. Si cada componente lo declara en sus propios `providers`, cada uno recibe una instancia independiente.
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class SelectionStore {
+  private readonly _selected = signal<Product | null>(null);
+  readonly selected = this._selected.asReadonly();
+
+  select(product: Product) {
+    this._selected.set(product);
+  }
+}
+
+// Product list
+export class ProductList {
+  private readonly store = inject(SelectionStore);
+  choose(product: Product) {
+    this.store.select(product);
+  }
+}
+
+// Sidebar: {{ selected()?.name }} updates by itself
+export class Sidebar {
+  readonly selected = inject(SelectionStore).selected;
+}
+```
 
 ### Plantillas y validación
 
@@ -140,11 +371,70 @@ Ambos componentes pueden inyectar un servicio compartido que expone el estado me
 
 Un pipe transforma un valor para usar el resultado en una expresión de plantilla, como `{{ total | currency }}`. Una directiva se aplica a un elemento o una plantilla y modifica su comportamiento o la forma en que se crean sus vistas. Por ejemplo, una directiva `appHighlight` puede resaltar un campo que recibe el foco, mientras un pipe puede formatear la fecha que aparece a su lado.
 
+```ts
+// Pipe: value in, value out
+@Pipe({ name: 'initials' })
+export class InitialsPipe implements PipeTransform {
+  transform(fullName: string): string {
+    return fullName.split(' ').map(word => word[0]).join('');
+  }
+}
+// {{ 'Ana Pérez' | initials }} → "AP"
+
+// Directive: changes the element where it is placed
+@Directive({
+  selector: '[appHighlight]',
+  host: {
+    '(focus)': 'active.set(true)',
+    '(blur)': 'active.set(false)',
+    '[class.highlighted]': 'active()',
+  },
+})
+export class Highlight {
+  readonly active = signal(false);
+}
+// <input appHighlight />
+```
+
 #### ¿Cómo organizas la validación de formularios de manera eficiente?
 
 **Respuesta:**
 
 Coloca cada regla en el nivel al que pertenece. Usa validadores de campo para condiciones como el formato del correo y un validador de grupo para comprobar que dos contraseñas coincidan. Muestra los errores tras tocar el campo o intentar enviar el formulario. Para comprobar en el servidor si un correo está disponible, un validador asíncrono con `updateOn: 'blur'` reduce las consultas mientras se escribe. Durante ese chequeo el control puede estar en estado `pending`. El servidor debe validar también los datos al recibir el envío.
+
+```ts
+const passwordsMatch: ValidatorFn = group => {
+  const { password, confirm } = group.value;
+  return password === confirm ? null : { passwordsMismatch: true };
+};
+
+export class SignUp {
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly users = inject(UsersService);
+
+  readonly form = this.fb.group(
+    {
+      email: this.fb.control('', {
+        validators: [Validators.required, Validators.email],
+        asyncValidators: [control => this.users.checkEmailTaken(control.value)],
+        updateOn: 'blur',   // ask the server once, when the field loses focus
+      }),
+      password: ['', [Validators.required, Validators.minLength(8)]],
+      confirm: [''],
+    },
+    { validators: passwordsMatch },
+  );
+}
+```
+
+```html
+@if (form.controls.email.touched && form.controls.email.hasError('email')) {
+  <small>Enter a valid email address.</small>
+}
+@if (form.hasError('passwordsMismatch')) {
+  <small>Passwords do not match.</small>
+}
+```
 
 ### Navegación y HTTP
 
@@ -154,11 +444,48 @@ Coloca cada regla en el nivel al que pertenece. Usa validadores de campo para co
 
 El router puede resolver un `import()` dinámico al necesitar una ruta. Usa `loadComponent` para traer un componente standalone y `loadChildren` para traer rutas hijas o un módulo de rutas. Por ejemplo, una pantalla de administración puede quedar en un chunk separado del JavaScript inicial. Si configuras precarga, el router puede descargar ciertas rutas en segundo plano después de la navegación inicial.
 
+```ts
+export const routes: Routes = [
+  { path: '', component: HomePage },
+  {
+    path: 'admin',
+    loadChildren: () => import('./admin/admin.routes').then(m => m.ADMIN_ROUTES),
+  },
+  {
+    path: 'about',
+    loadComponent: () => import('./about/about-page').then(m => m.AboutPage),
+  },
+];
+
+// Optional: download lazy routes in the background after the first navigation
+provideRouter(routes, withPreloading(PreloadAllModules));
+```
+
 #### ¿Qué son los guards y para qué se usan?
 
 **Respuesta:**
 
 Son funciones que participan en las decisiones de navegación. Un `CanActivateFn` puede dejar entrar a una pantalla o devolver un `UrlTree` para redirigir al inicio de sesión. `CanDeactivateFn` puede pedir confirmación al salir de un formulario con cambios. Si `CanMatchFn` devuelve `false`, el router puede intentar otra ruta compatible. La autorización de datos y operaciones se aplica también en el servidor. [Guía de guards](https://angular.dev/guide/routing/route-guards)
+
+```ts
+export const authGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.isLoggedIn() ? true : router.createUrlTree(['/login']);
+};
+
+export const unsavedChangesGuard: CanDeactivateFn<EditProductPage> = page =>
+  !page.form.dirty || confirm('Discard your changes?');
+
+export const routes: Routes = [
+  {
+    path: 'products/:id/edit',
+    component: EditProductPage,
+    canActivate: [authGuard],
+    canDeactivate: [unsavedChangesGuard],
+  },
+];
+```
 
 #### ¿Cómo usas interceptores en peticiones HTTP?
 
@@ -166,11 +493,48 @@ Son funciones que participan en las decisiones de navegación. Un `CanActivateFn
 
 Un interceptor añade comportamiento común a las peticiones que pasan por `HttpClient`. Registra interceptores funcionales con `provideHttpClient(withInterceptors([authInterceptor]))`. Según el orden configurado, cada interceptor recibe la petición y llama a `next`. Para agregar un encabezado de autorización a las peticiones de tu API, usa `request.clone({ setHeaders: { Authorization: token } })` con el valor de encabezado ya formado. También puedes observar las respuestas o sus errores antes de devolver el flujo. [Guía de interceptores](https://angular.dev/guide/http/interceptors)
 
+```ts
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);   // inject here, never inside the callback
+
+  const authorized = auth.isLoggedIn() && request.url.startsWith('/api')
+    ? request.clone({ setHeaders: { Authorization: auth.authorizationHeader() } })
+    : request;
+
+  return next(authorized).pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (error.status === 401) router.navigate(['/login']);
+      return throwError(() => error);
+    }),
+  );
+};
+
+// app.config.ts
+provideHttpClient(withInterceptors([authInterceptor]));
+```
+
 #### ¿En qué se diferencian una Promise y un Observable?
 
 **Respuesta:**
 
 Una Promise se resuelve o se rechaza una sola vez. El trabajo asociado, como una llamada a `fetch()`, normalmente empieza al iniciarlo. Un Observable puede emitir cero, uno o varios valores y después completar, fallar o seguir abierto. Un Observable frío, como el que devuelve `HttpClient.get()`, inicia su trabajo con cada suscripción. Cancelar esa suscripción puede abortar la petición pendiente. Para cancelar un `fetch()` se usa el mecanismo de la operación, como `AbortController`.
+
+```ts
+// Promise: starts at once, settles once
+const controller = new AbortController();
+const user = fetch('/api/user', { signal: controller.signal }).then(r => r.json());
+controller.abort();   // cancelling needs a separate mechanism
+
+// Observable: nothing happens until subscribe; it can emit many values
+const user$ = this.http.get<User>('/api/user');
+const subscription = user$.subscribe(value => console.log(value));
+subscription.unsubscribe();   // cancels the pending HTTP request
+
+// Converting between them
+const asPromise = firstValueFrom(user$);
+const asObservable = from(fetch('/api/user'));
+```
 
 ## Nivel 3: Avanzado
 
@@ -182,11 +546,55 @@ Una Promise se resuelve o se rechaza una sola vez. El trabajo asociado, como una
 
 La configuración de desarrollo busca recompilaciones rápidas y código fácil de depurar. Suele habilitar mapas de código fuente y reducir optimizaciones. La configuración de producción suele minificar JavaScript y CSS y eliminar código sin uso. También puede aplicar hashes en nombres de archivos para facilitar el manejo de caché. Revisa `angular.json` para saber qué opciones usa el proyecto con `ng build --configuration production`. AOT es una opción independiente y puede estar activa en ambas configuraciones. [Configuración del workspace](https://angular.dev/reference/configs/workspace-config)
 
+```json
+"configurations": {
+  "production": {
+    "optimization": true,
+    "outputHashing": "all",
+    "sourceMap": false,
+    "budgets": [{ "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" }]
+  },
+  "development": {
+    "optimization": false,
+    "extractLicenses": false,
+    "sourceMap": true
+  }
+},
+"defaultConfiguration": "production"
+```
+
+```bash
+ng serve                               # development configuration
+ng build                               # production, the default for build
+ng build --configuration development   # readable output for debugging
+```
+
 #### ¿Cómo reduces el tamaño del bundle en una aplicación empresarial?
 
 **Respuesta:**
 
 Mide primero el JavaScript inicial y los chunks de las rutas más usadas. Con un builder compatible, genera estadísticas con `ng build --configuration production --stats-json` para encontrar dependencias pesadas o duplicadas. Carga pantallas completas por ruta y difiere partes costosas de una pantalla con `@defer` cuando su contenido pueda esperar. Revisa importaciones que arrastren paquetes completos y añade presupuestos de tamaño en CI. Partir el código redistribuye la descarga. Si una biblioteca es pesada incluso cuando se carga más tarde, evalúa qué parte necesitas o si conviene sustituirla. [Build y presupuestos de tamaño](https://angular.dev/tools/cli/build) · [Vistas diferibles](https://angular.dev/guide/templates/defer)
+
+```bash
+ng build --configuration production --stats-json
+npx esbuild-visualizer --metadata dist/my-app/stats.json   # or any stats viewer
+```
+
+```ts
+// ❌ Pulls the whole library into the bundle
+import _ from 'lodash';
+// ✅ Only the function that is used
+import debounce from 'lodash-es/debounce';
+```
+
+```html
+<!-- The chart code downloads only when the block reaches the viewport -->
+@defer (on viewport) {
+  <app-sales-chart [data]="sales()" />
+} @placeholder {
+  <div class="chart-skeleton"></div>
+}
+```
 
 #### ¿Cómo optimizas el rendimiento general de una aplicación Angular?
 
@@ -194,17 +602,75 @@ Mide primero el JavaScript inicial y los chunks de las rutas más usadas. Con un
 
 Mide el flujo concreto en condiciones parecidas a las del usuario. Un inicio lento puede venir de la imagen principal, del servidor o del JavaScript inicial. Una tabla lenta al desplazarse puede tener demasiados nodos en el DOM, cálculos repetidos en la plantilla o eventos procesados a demasiada frecuencia. Usa el panel de rendimiento del navegador y Angular DevTools para localizar el costo. Si el problema es una tabla con miles de nodos, virtualiza las filas visibles y usa una identidad estable. Vuelve a medir la interacción bajo las mismas condiciones para comprobar el efecto.
 
+```html
+<!-- Main image: right size and high priority for LCP -->
+<img ngSrc="hero.webp" width="1200" height="600" priority />
+
+<!-- Long table: only the visible rows exist in the DOM -->
+<cdk-virtual-scroll-viewport itemSize="48" class="table-viewport">
+  <div *cdkVirtualFor="let row of rows; trackBy: trackById" class="row">
+    {{ row.name }} · {{ row.total | currency }}
+  </div>
+</cdk-virtual-scroll-viewport>
+```
+
+```ts
+// A derived value computed once per change, not on every check
+readonly total = computed(() => this.rows().reduce((sum, row) => sum + row.total, 0));
+```
+
 #### ¿Cómo influye Zone.js en la detección de cambios de Angular?
 
 **Respuesta:**
 
 En una aplicación configurada con zonas, Zone.js instrumenta APIs asíncronas como temporizadores y eventos. Angular usa las notificaciones de `NgZone` para decidir cuándo sincronizar vistas. Por eso un temporizador frecuente puede provocar comprobaciones aunque el estado visible siga igual. La modalidad zoneless, predeterminada desde Angular 21, se apoya en notificaciones como la actualización de una señal leída en una plantilla o una llamada a `markForCheck()`. Zone.js interviene en la programación de la comprobación. La estrategia de cada componente influye en qué vistas se revisan. [Detección de cambios sin Zone.js](https://angular.dev/guide/zoneless)
 
+```ts
+// With Zone.js: the timer callback triggers a check by itself
+export class Clock {
+  time = new Date();
+  constructor() {
+    setInterval(() => (this.time = new Date()), 1000);
+  }
+}
+
+// Zoneless: the signal write is what schedules the update
+export class ZonelessClock {
+  readonly time = signal(new Date());
+  constructor() {
+    setInterval(() => this.time.set(new Date()), 1000);
+  }
+}
+
+// app.config.ts in an app that still uses zones
+provideZoneChangeDetection({ eventCoalescing: true });
+```
+
 #### ¿Cuándo conviene usar `ChangeDetectionStrategy.OnPush`?
 
 **Respuesta:**
 
-`OnPush` permite omitir subárboles que Angular puede considerar actualizados. Encaja cuando la vista recibe nuevas referencias a través de entradas, lee señales o consume Observables mediante `AsyncPipe`. Los eventos manejados dentro del subárbol y las marcas explícitas con `markForCheck()` también pueden provocar una revisión. Si el padre cambia `product.price` sobre el mismo objeto, ese cambio por sí solo puede quedar sin pintar. Pasar un nuevo objeto hace visible el cambio en la entrada. `OnPush` es la estrategia predeterminada desde Angular 22. En código anterior es común encontrarla declarada en el decorador. [Cómo Angular omite subárboles](https://angular.dev/best-practices/skipping-subtrees)
+`OnPush` permite omitir subárboles que Angular puede considerar actualizados. Encaja cuando la vista recibe nuevas referencias a través de entradas, lee señales o consume Observables mediante `AsyncPipe`. Los eventos manejados dentro del subárbol y las marcas explícitas con `markForCheck()` también pueden provocar una revisión. Si el padre cambia `product.price` sobre el mismo objeto, ese cambio por sí solo puede quedar sin pintar. Pasar un nuevo objeto hace visible el cambio en la entrada. Desde Angular 22, `OnPush` es la estrategia predeterminada: un componente sin `changeDetection` ya la usa. La estrategia que revisa el componente en cada pasada se llamaba `Default` y ahora se llama `Eager`; el nombre `Default` quedó obsoleto. En código anterior a la versión 22 es común ver `OnPush` declarada en el decorador, y en un proyecto actualizado pueden aparecer componentes con `Eager` explícito para conservar el comportamiento anterior. No hay que confundirlo con zoneless: sin Zone.js cambia **cuándo** se programa una revisión (al escribir una señal, con un evento de la plantilla o con `markForCheck()`), y la estrategia decide **qué componentes** se revisan en esa pasada. Una aplicación zoneless con un componente `Eager` sigue revisándolo en cada pasada. [ChangeDetectionStrategy](https://angular.dev/api/core/ChangeDetectionStrategy) [Cómo Angular omite subárboles](https://angular.dev/best-practices/skipping-subtrees)
+
+```ts
+@Component({
+  selector: 'app-price-tag',
+  // OnPush is the default since Angular 22; earlier versions declare it
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `{{ product().name }}: {{ product().price | currency }}`,
+  imports: [CurrencyPipe],
+})
+export class PriceTag {
+  readonly product = input.required<Product>();
+}
+
+// In the parent
+this.product.price = 10;                        // ❌ same reference: not repainted
+this.product = { ...this.product, price: 10 };  // ✅ new reference: repainted
+
+// Opting out in Angular 22 (the old Default strategy, renamed)
+changeDetection: ChangeDetectionStrategy.Eager
+```
 
 ### RxJS y estado basado en flujos
 
@@ -214,17 +680,87 @@ En una aplicación configurada con zonas, Zone.js instrumenta APIs asíncronas c
 
 Un `Subject` difunde a sus suscriptores activos lo que recibe mediante `next()`. Es útil para eventos como solicitar una recarga. Un `BehaviorSubject` requiere un valor inicial y entrega el valor actual en cuanto un nuevo consumidor se suscribe mientras el flujo sigue activo. Sirve para representar un filtro que ambos paneles deben conocer cuando se montan. Expón al exterior un Observable de solo lectura y concentra las llamadas a `next()` donde se aplican las reglas del estado. [Subjects en RxJS](https://rxjs.dev/guide/subject)
 
+```ts
+@Injectable({ providedIn: 'root' })
+export class CatalogStore {
+  // Event: only current listeners care
+  private readonly reloadRequests = new Subject<void>();
+  readonly reload$ = this.reloadRequests.asObservable();
+
+  // State: a panel that mounts later needs the current value
+  private readonly filter = new BehaviorSubject<string>('all');
+  readonly filter$ = this.filter.asObservable();
+
+  requestReload() {
+    this.reloadRequests.next();
+  }
+
+  setFilter(value: string) {
+    if (value !== this.filter.value) this.filter.next(value);
+  }
+}
+```
+
 #### ¿Qué problema resuelve `AsyncPipe`?
 
 **Respuesta:**
 
 `AsyncPipe` suscribe la plantilla a un Observable o lee el resultado de una Promise. Entrega el último valor disponible, marca la vista para comprobación cuando cambia y libera la suscripción anterior si cambia la referencia o se destruye la vista. Por ejemplo, `@if (products$ | async; as products)` permite reutilizar el valor dentro del bloque. Evita aplicar el pipe varias veces sobre el mismo Observable frío si cada suscripción puede disparar una petición. Modela la carga, el vacío y el error como estados explícitos de la vista cuando el usuario necesite distinguirlos. [API de AsyncPipe](https://angular.dev/api/common/AsyncPipe)
 
+```ts
+export class ProductsPage {
+  readonly products$ = inject(ProductsService).getAll();
+}
+```
+
+```html
+<!-- One subscription; it ends when the view is destroyed -->
+@if (products$ | async; as products) {
+  @for (product of products; track product.id) {
+    <app-product-card [product]="product" />
+  } @empty {
+    <p>No products found.</p>
+  }
+} @else {
+  <p>Loading…</p>
+}
+
+<!-- ❌ Two pipes on a cold HTTP Observable: two requests -->
+<p>{{ (products$ | async)?.length }} products</p>
+<ul>@for (p of products$ | async; track p.id) { <li>{{ p.name }}</li> }</ul>
+```
+
 #### ¿Cómo manejas transformaciones complejas y cambios de estado en flujos de datos?
 
 **Respuesta:**
 
 Elige los operadores según cómo debe cambiar el dato y qué debe ocurrir si llega un evento nuevo mientras hay trabajo pendiente. Usa `map` para transformar emisiones y `scan` para acumular estado sin mutar el valor anterior. Para el trabajo asíncrono, `switchMap` reemplaza la operación anterior, `concatMap` procesa en orden, `mergeMap` permite concurrencia y `exhaustMap` ignora nuevos intentos mientras hay uno activo. Por ejemplo, en un buscador, `debounceTime`, `distinctUntilChanged` y `switchMap` evitan que una respuesta vieja sustituya los resultados recientes. Captura el error dentro de la petición si quieres que el flujo de búsquedas siga activo.
+
+```ts
+readonly results$ = this.searchControl.valueChanges.pipe(
+  map(text => text.trim()),
+  filter(text => text.length >= 2),
+  debounceTime(300),
+  distinctUntilChanged(),
+  switchMap(text =>
+    this.api.search(text).pipe(
+      catchError(() => of([])),   // inside: one failed search does not end the stream
+    ),
+  ),
+);
+
+// scan: state accumulated from actions, without mutating the previous value
+readonly cart$ = this.actions$.pipe(
+  scan((items, action) =>
+    action.type === 'add'
+      ? [...items, action.product]
+      : items.filter(item => item.id !== action.id),
+  [] as Product[]),
+);
+
+// exhaustMap: ignore clicks on "Pay" while a payment is in progress
+readonly payment$ = this.payClicks$.pipe(exhaustMap(() => this.api.pay(this.cartId)));
+```
 
 ### Estilos y errores
 
@@ -234,11 +770,55 @@ Elige los operadores según cómo debe cambiar el dato y qué debe ocurrir si ll
 
 Con `Emulated`, Angular agrega atributos a los elementos y reescribe selectores para acotar los estilos del componente. Los estilos globales aún pueden afectarlo. Con `ShadowDom`, el navegador crea un árbol aislado que cambia el alcance del CSS y la manera de integrar temas. Las propiedades personalizadas de CSS pueden heredarse a través del host. `ExperimentalIsolatedShadowDom` también crea un árbol nativo y evita que Angular incorpore estilos globales dentro de él. Su API es experimental. Con `None`, las reglas del componente tienen alcance global. Usa `Emulated` para el aislamiento habitual, `ShadowDom` cuando necesites una frontera nativa y `None` cuando el alcance global sea deliberado y puedas controlar posibles colisiones. [Estilos de componentes](https://angular.dev/guide/components/styling)
 
+```ts
+@Component({
+  selector: 'app-article',
+  // Markdown rendered with [innerHTML] gets no _ngcontent attributes,
+  // so Emulated styles never reach it
+  encapsulation: ViewEncapsulation.None,
+  template: `<div class="article-body" [innerHTML]="html()"></div>`,
+  styles: `
+    /* Global on purpose: scope every rule under the component's own class */
+    .article-body p { line-height: 1.6; }
+    .article-body code { font-family: monospace; }
+  `,
+})
+export class Article {
+  readonly html = input.required<string>();
+}
+```
+
 #### ¿Cómo gestiona Angular los errores globales?
 
 **Respuesta:**
 
 Angular envía a `ErrorHandler` los errores no manejados que captura en trabajo que él ejecuta, por ejemplo durante ciertos pasos del ciclo de vida. Puedes registrar una implementación propia para reportarlos y añadir contexto útil. Los errores recuperables se resuelven cerca del origen. Por ejemplo, la pantalla de pedidos puede capturar un fallo de red y mostrar un botón de reintento, mientras el manejador global registra un error inesperado al renderizar. Los errores del navegador fuera de las llamadas gestionadas por Angular requieren la captura correspondiente, como `provideBrowserGlobalErrorListeners()` si está configurado. [Errores no manejados en Angular](https://angular.dev/best-practices/error-handling)
+
+```ts
+@Injectable()
+export class ReportingErrorHandler implements ErrorHandler {
+  private readonly reporter = inject(ErrorReporter);
+
+  handleError(error: unknown) {
+    this.reporter.send(error, { url: location.href });
+    console.error(error);
+  }
+}
+
+// app.config.ts
+providers: [
+  { provide: ErrorHandler, useClass: ReportingErrorHandler },
+  provideBrowserGlobalErrorListeners(),
+];
+
+// Recoverable error, handled close to its source
+readonly orders$ = this.service.getRecent().pipe(
+  catchError(() => {
+    this.loadFailed.set(true);   // the page shows a retry button
+    return of([]);
+  }),
+);
+```
 
 ## Nivel 4: Experto
 
@@ -250,11 +830,61 @@ Angular envía a `ErrorHandler` los errores no manejados que captura en trabajo 
 
 Empieza por fronteras de negocio que puedan tener equipos y despliegues independientes, como catálogo y facturación. Una aplicación contenedora puede componerlos por ruta y encargarse de navegación, sesión y pantallas de error. Define contratos versionados para la integración y decide qué dependencias compartir. Compartir Angular reduce duplicación si los despliegues mantienen versiones compatibles. Ejecutar aplicaciones aisladas facilita evolucionarlas por separado a cambio de más peso e integración. La federación de módulos es una opción si encaja con el builder. Prueba fallos de carga y compatibilidad de contratos entre despliegues. Si el objetivo es solo organizar el código, las rutas lazy de una aplicación modular pueden ofrecer la separación necesaria con una sola entrega.
 
+```ts
+// Shell: each business area is a remote loaded by route
+// (Native Federation, @angular-architects/native-federation)
+export const routes: Routes = [
+  {
+    path: 'catalog',
+    loadChildren: () =>
+      loadRemoteModule('catalog', './routes').then(m => m.CATALOG_ROUTES),
+  },
+  {
+    path: 'billing',
+    loadChildren: () =>
+      loadRemoteModule('billing', './routes').then(m => m.BILLING_ROUTES),
+  },
+];
+```
+
+```json
+{
+  "catalog": "https://catalog.example.com/remoteEntry.json",
+  "billing": "https://billing.example.com/remoteEntry.json"
+}
+```
+
 #### ¿Cómo influyen los componentes standalone en la arquitectura?
 
 **Respuesta:**
 
 Los componentes standalone declaran directamente las dependencias de su plantilla. La aplicación puede arrancar con `bootstrapApplication`, configurar proveedores globales al arrancar y declarar proveedores específicos en rutas. Esto facilita organizar el código por funcionalidades y cargar sus páginas con `loadComponent` o sus rutas con `loadChildren`. La frontera de carga sigue dependiendo de dónde pongas el `import()` dinámico. Un import estático desde la raíz puede traer la funcionalidad al bundle inicial. Durante una migración, un componente standalone puede importar un NgModule existente para reutilizar lo que exporta.
+
+```ts
+// main.ts: no root module
+bootstrapApplication(App, {
+  providers: [provideRouter(routes), provideHttpClient()],
+});
+
+// Providers scoped to a feature through its route
+export const routes: Routes = [
+  {
+    path: 'orders',
+    providers: [OrdersStore],   // shared by the orders pages only
+    loadChildren: () => import('./orders/orders.routes').then(m => m.ORDERS_ROUTES),
+  },
+];
+
+// During a migration, a standalone component can import an existing NgModule
+@Component({
+  selector: 'app-report',
+  imports: [LegacyChartsModule],
+  template: `<legacy-chart [data]="data()" />`,
+})
+export class Report {
+  readonly data = input.required<number[]>();
+}
+```
 
 #### ¿Para qué sirve un `InjectionToken`?
 
@@ -285,11 +915,52 @@ Un entorno de pruebas puede proporcionar otro valor para la misma constante. Con
 
 Angular busca primero en los inyectores asociados a elementos y sus ancestros. Después busca en el entorno de inyección correspondiente. Los componentes pueden tener proveedores locales, las rutas pueden crear un `EnvironmentInjector` y las aplicaciones con NgModules tienen también la jerarquía de `ModuleInjector`. El proveedor aplicable más cercano determina la instancia. Un servicio de edición registrado en una ruta puede compartir un borrador entre sus pantallas hijas. Si un componente vuelve a proveerlo, obtiene otra instancia para ese subárbol. En aplicaciones con NgModules, los módulos cargados de forma diferida pueden tener un inyector hijo. Revisa también modificadores como `self`, `skipSelf` y `optional` si la resolución cambia al mover un componente. [Inyección jerárquica](https://angular.dev/guide/di/hierarchical-dependency-injection)
 
+```ts
+// One draft shared by every screen of the editing route
+export const routes: Routes = [
+  {
+    path: 'products/:id/edit',
+    providers: [DraftService],
+    children: [
+      { path: 'details', component: DetailsStep },
+      { path: 'pricing', component: PricingStep },
+    ],
+  },
+];
+
+// This preview gets its own instance for its subtree
+@Component({
+  selector: 'app-preview',
+  providers: [DraftService],
+  template: `...`,
+})
+export class Preview {
+  private readonly draft = inject(DraftService);
+  private readonly parentDraft = inject(DraftService, { skipSelf: true });
+  private readonly logger = inject(Logger, { optional: true });   // null if missing
+}
+```
+
 #### ¿Qué cambió con el compilador Ivy?
 
 **Respuesta:**
 
 Ivy reemplazó a View Engine como motor de compilación y renderizado predeterminado en Angular 9. El compilador convierte cada plantilla en instrucciones que crean y actualizan la vista. Las definiciones generadas quedan asociadas a sus clases, lo que favorece la compilación local y permite al empaquetador descartar piezas sin uso cuando el grafo de dependencias lo permite. Para distribuir una biblioteca, la compilación parcial genera una representación intermedia que el linker completa al compilar la aplicación consumidora. Las instrucciones de compilación completa son privadas y requieren compatibilidad estrecha con el runtime. [Formato de paquetes Angular](https://angular.dev/tools/libraries/angular-package-format) · [Compilación Ivy de bibliotecas](https://v19.angular.dev/tools/libraries/creating-libraries)
+
+```ts
+// Ivy: any component can be created on its own, with no module around it
+export class Dashboard {
+  private readonly container = inject(ViewContainerRef);
+
+  async showChart() {
+    const { SalesChart } = await import('./sales-chart');
+    this.container.createComponent(SalesChart);
+  }
+}
+
+// View Engine needed the component registered in a module first:
+// @NgModule({ declarations: [SalesChart], entryComponents: [SalesChart] })
+```
 
 ### Vistas y detección de cambios
 
@@ -299,17 +970,97 @@ Ivy reemplazó a View Engine como motor de compilación y renderizado predetermi
 
 Una directiva estructural crea o elimina vistas incrustadas. La sintaxis `*appUnless="isSaving"` hace que Angular convierta el elemento en contenido de un `ng-template`. La directiva puede recibir su `TemplateRef` y usar `ViewContainerRef` para controlar cuándo se instancia. Una directiva de atributo actúa sobre el host existente, como `appHighlight` al cambiar una clase según el foco. La sintaxis abreviada admite una directiva estructural por elemento. Si necesitas combinar dos, agrega un nivel con `ng-container`. Bloques integrados como `@if` tienen su propia sintaxis y forman parte del lenguaje de plantillas. [Directivas estructurales](https://angular.dev/guide/directives/structural-directives)
 
+```ts
+// Structural: creates or removes an embedded view
+@Directive({ selector: '[appUnless]' })
+export class Unless {
+  private readonly template = inject(TemplateRef<unknown>);
+  private readonly container = inject(ViewContainerRef);
+  readonly appUnless = input.required<boolean>();
+
+  constructor() {
+    effect(() => {
+      this.container.clear();
+      if (!this.appUnless()) this.container.createEmbeddedView(this.template);
+    });
+  }
+}
+```
+
+```html
+<!-- Shorthand -->
+<p *appUnless="isSaving">All changes saved</p>
+
+<!-- What Angular turns it into -->
+<ng-template [appUnless]="isSaving"><p>All changes saved</p></ng-template>
+
+<!-- Two structural directives: one per element, so add a level -->
+<ng-container *ngIf="products">
+  <li *ngFor="let product of products">{{ product.name }}</li>
+</ng-container>
+```
+
 #### ¿Cómo controlarías la detección de cambios para conjuntos de datos masivos?
 
 **Respuesta:**
 
 Primero reduce el trabajo por actualización. Virtualiza las filas, usa claves estables, aplica paginación cuando corresponda y calcula datos derivados fuera del recorrido de cada fila. Si las actualizaciones llegan a gran frecuencia, agrúpalas a un ritmo que la vista pueda mostrar sin atascar el navegador. En una vista aislada con un costo medido, puedes usar `ChangeDetectorRef.detach()` y ejecutar `detectChanges()` localmente después de cada lote. Una vista separada queda fuera de las revisiones normales aunque se marque como pendiente. La solución debe incluir cuándo volver a adjuntarla y cómo liberar el temporizador o la suscripción. Este control manual también afecta la rapidez con que aparecen cambios de selección, carga o error. [API de ChangeDetectorRef](https://angular.dev/api/core/ChangeDetectorRef)
 
+```ts
+@Component({
+  selector: 'app-live-prices',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `...`,
+})
+export class LivePrices {
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly prices = inject(PriceFeed);
+  rows: PriceRow[] = [];
+
+  constructor() {
+    this.cdr.detach();   // out of the normal checks: measured cost only
+    this.prices.updates$
+      .pipe(bufferTime(250), filter(batch => batch.length > 0), takeUntilDestroyed())
+      .subscribe(batch => {
+        this.rows = applyBatch(this.rows, batch);
+        this.cdr.detectChanges();   // at most four repaints per second
+      });
+    inject(DestroyRef).onDestroy(() => this.cdr.reattach());
+  }
+}
+```
+
 #### ¿Qué papel tienen las zonas en el rendimiento de una aplicación?
 
 **Respuesta:**
 
 En un proyecto basado en Zone.js, bucles de animación, eventos de puntero o callbacks de terceros pueden generar sincronizaciones repetidas. Si el perfil muestra ese costo, inicializa ese trabajo con `NgZone.runOutsideAngular()` y vuelve al contexto de Angular cuando haya un resultado que mostrar. Por ejemplo, procesa el arrastre fuera de la zona y publica la posición final al soltar. Con zoneless, revisa la frecuencia de las notificaciones que sí programan una actualización, como escribir en una señal que lee una plantilla. Al migrar, verifica integraciones que antes dependían de Zone.js y prueba que los cambios asíncronos sigan reflejándose. También mide costos de diseño y pintura del navegador si el perfil los señala. [Zone pollution](https://angular.dev/best-practices/zone-pollution) · [Zoneless](https://angular.dev/guide/zoneless)
+
+```ts
+export class DragHandle {
+  private readonly zone = inject(NgZone);
+  private readonly element = inject(ElementRef<HTMLElement>);
+  readonly position = signal({ x: 0, y: 0 });
+
+  constructor() {
+    afterNextRender(() => {
+      this.zone.runOutsideAngular(() => {
+        // pointermove fires many times per second: no check for each one
+        this.element.nativeElement.addEventListener('pointermove', this.move);
+        this.element.nativeElement.addEventListener('pointerup', this.drop);
+      });
+    });
+  }
+
+  private readonly move = (event: PointerEvent) => {
+    this.element.nativeElement.style.translate = `${event.x}px ${event.y}px`;
+  };
+
+  private readonly drop = (event: PointerEvent) => {
+    this.zone.run(() => this.position.set({ x: event.x, y: event.y }));   // one update
+  };
+}
+```
 
 ### Renderizado en servidor
 
@@ -318,6 +1069,32 @@ En un proyecto basado en Zone.js, bucles de animación, eventos de puntero o cal
 **Respuesta:**
 
 En un proyecto existente, `ng add @angular/ssr` incorpora la configuración de servidor. Define el modo por ruta en la configuración de rutas del servidor. Usa `RenderMode.Server` para generar HTML por petición cuando el contenido debe estar actualizado al entrar, `RenderMode.Prerender` para páginas conocidas durante el build y `RenderMode.Client` para pantallas que pueden renderizarse en el navegador. Activa o conserva la hidratación con `provideClientHydration()` para reutilizar el HTML inicial y conectarlo con Angular en el cliente.
+
+```bash
+ng add @angular/ssr
+```
+
+```ts
+// app.routes.server.ts
+export const serverRoutes: ServerRoute[] = [
+  { path: '', renderMode: RenderMode.Prerender },             // HTML at build time
+  { path: 'products/:id', renderMode: RenderMode.Server },    // HTML per request
+  { path: 'account/**', renderMode: RenderMode.Client },      // browser only
+];
+
+// app.config.ts
+provideClientHydration(withEventReplay());
+
+// Browser-only code
+export class MapView {
+  constructor() {
+    afterNextRender(() => {
+      const width = window.innerWidth;   // window does not exist on the server
+      initMap(width);
+    });
+  }
+}
+```
 
 Asegura que servidor y cliente construyan el mismo DOM inicial. Mueve el acceso a `window` y a librerías exclusivas del navegador a código que se ejecute allí, por ejemplo en `afterNextRender`. Prueba una entrada directa a la ruta, la hidratación y la navegación posterior. SSR por petición suma carga y latencia de servidor. Si la respuesta contiene datos del usuario, configura la caché para evitar compartir ese HTML entre sesiones. [Renderizado híbrido](https://angular.dev/guide/ssr) · [Hidratación](https://angular.dev/guide/hydration)
 
@@ -329,6 +1106,34 @@ Asegura que servidor y cliente construyan el mismo DOM inicial. Mueve el acceso 
 
 Haz coincidir la vida de la suscripción con la de su consumidor. Usa `AsyncPipe` en plantillas y `takeUntilDestroyed()` para suscripciones imperativas. Si llamas al operador fuera de un contexto de inyección, pásale el `DestroyRef`. Colócalo después de operadores como `switchMap` si también quieres cancelar la suscripción interna al destruir el componente. Una petición HTTP normal termina por sí sola, pero cancelar una petición pendiente puede ahorrar trabajo y evitar efectos tardíos.
 
+```ts
+export class SearchPage {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly api = inject(SearchApi);
+  readonly results = signal<Product[]>([]);
+  readonly query = new FormControl('', { nonNullable: true });
+
+  constructor() {
+    // In the constructor: injection context available
+    this.query.valueChanges
+      .pipe(
+        debounceTime(300),
+        switchMap(text => this.api.search(text)),
+        takeUntilDestroyed(),   // last, so it also ends the inner request
+      )
+      .subscribe(results => this.results.set(results));
+  }
+
+  ngOnInit() {
+    // Outside the injection context: pass the DestroyRef
+    interval(30_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
+  }
+}
+
+// A shared source that disconnects when the last subscriber leaves
+readonly prices$ = this.socket.prices$.pipe(shareReplay({ bufferSize: 1, refCount: true }));
+```
+
 Revisa también el productor. Un socket abierto por un servicio de raíz puede sobrevivir a todos sus componentes, y una caché puede retener valores aunque ya no se vean. Si usas `shareReplay` con un origen que sigue emitiendo, evalúa `refCount: true` para desconectarlo cuando se vaya el último suscriptor. Verifica el cierre con un flujo que registre su limpieza o con un perfil de memoria tras entrar y salir varias veces de la pantalla. [takeUntilDestroyed](https://angular.dev/api/core/rxjs-interop/takeUntilDestroyed)
 
 #### ¿Cómo pruebas componentes con dependencias asíncronas complejas?
@@ -337,6 +1142,37 @@ Revisa también el productor. Un socket abierto por un servicio de raíz puede s
 
 Controla el momento de cada emisión o respuesta. Registra en `TestBed` un doble del servicio que exponga un `Subject` y, desde la prueba, emite un resultado de éxito o error. Comprueba qué ve el usuario antes y después de la emisión. Si hay una petición HTTP real dentro de lo que quieres probar, usa `HttpTestingController` para verificarla y entregar una respuesta con `flush()`. Espera a que la vista se estabilice con `fixture.whenStable()` cuando la actualización sea programada.
 
+```ts
+describe('OrdersPage', () => {
+  const orders$ = new Subject<Order[]>();
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [OrdersPage],
+      providers: [{ provide: OrdersService, useValue: { getRecent: () => orders$ } }],
+    });
+  });
+
+  it('shows a loader, then the orders', async () => {
+    const fixture = TestBed.createComponent(OrdersPage);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Loading');
+
+    orders$.next([{ id: 1, total: 20 }]);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('20');
+  });
+
+  it('shows an error message', async () => {
+    const fixture = TestBed.createComponent(OrdersPage);
+    fixture.detectChanges();
+    orders$.error(new Error('network'));
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Could not load');
+  });
+});
+```
+
 Para temporizadores, usa el reloj falso de tu entorno de pruebas. Para secuencias de operadores, usa `TestScheduler` en una prueba del flujo. En una búsqueda, puedes simular dos términos seguidos y comprobar que solo se muestran los resultados del último, además de cubrir el error y la destrucción de la vista. Las esperas de tiempo fijo vuelven estas pruebas sensibles a la velocidad del entorno. [Escenarios de prueba de componentes](https://angular.dev/guide/testing/components-scenarios) · [Pruebas de HTTP](https://angular.dev/guide/http/testing)
 
 #### ¿Cómo gestionas el estado con herramientas de Angular y RxJS?
@@ -344,5 +1180,37 @@ Para temporizadores, usa el reloj falso de tu entorno de pruebas. Para secuencia
 **Respuesta:**
 
 Usa señales para el estado síncrono y `computed()` para valores derivados. Conserva el estado local en el componente y, si varios consumidores lo comparten, muévelo a un servicio con el alcance adecuado. El servicio puede guardar una señal privada, exponer `asReadonly()` y ofrecer operaciones como `addProduct()`. Actualiza colecciones con nuevas referencias. La señal de solo lectura limita quién puede llamar a `set()` o `update()`, pero los objetos que contiene siguen siendo mutables.
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class CartStore {
+  private readonly _items = signal<CartItem[]>([]);
+  readonly items = this._items.asReadonly();
+  readonly total = computed(() =>
+    this._items().reduce((sum, item) => sum + item.price * item.quantity, 0),
+  );
+
+  addProduct(product: Product) {
+    this._items.update(items => [...items, { ...product, quantity: 1 }]);   // new array
+  }
+
+  remove(id: number) {
+    this._items.update(items => items.filter(item => item.id !== id));
+  }
+}
+
+// RxJS where concurrency matters, exposed to the template as a signal
+export class ProductSearch {
+  private readonly api = inject(ProductsApi);
+  readonly term = signal('');
+  readonly results = toSignal(
+    toObservable(this.term).pipe(
+      debounceTime(300),
+      switchMap(term => this.api.search(term)),
+    ),
+    { initialValue: [] },
+  );
+}
+```
 
 Usa RxJS cuando importen la concurrencia, la cancelación o la composición de eventos. Un carrito puede tener una señal con sus productos y un total calculado, mientras la búsqueda de productos usa `switchMap` para reemplazar peticiones pendientes. Conserva una sola fuente de verdad por dato y decide qué se comparte, qué se persiste y qué se deriva. Si el flujo de edición exige deshacer acciones o rastrear transiciones, define esas transiciones de forma explícita y comprueba cómo se recupera el estado tras un error. [Señales de Angular](https://angular.dev/guide/signals) · [Interoperabilidad con RxJS](https://angular.dev/ecosystem/rxjs-interop)
