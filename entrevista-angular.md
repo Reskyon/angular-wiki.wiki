@@ -20,6 +20,10 @@ aparece en proyectos existentes.
 
 **Qué vas a encontrar:**
 
+- [Fundamentos de front end por nivel](#fundamentos-de-front-end-por-nivel):
+  el mapa de lo que se espera en cada etapa, de *junior* a *staff*, con o sin
+  Angular. HTML, CSS, JavaScript, navegador, rendimiento, accesibilidad,
+  arquitectura, pruebas, redes, motor y liderazgo.
 - [Nivel 1: Principiante](#nivel-1-principiante): qué es cada pieza.
   Componentes, decoradores, `NgModule`, enlace de datos, entradas, `@if` y
   `@for`, rutas y los dos tipos de formulario.
@@ -51,6 +55,292 @@ las preguntas generales que se repiten en cualquier entrevista de Angular.
 falta aquí, su pregunta entra en el nivel y el tema que le corresponden. Las
 preguntas no llevan número, así que agregar una no cambia los enlaces a las
 demás.
+
+## Fundamentos de front end por nivel
+
+**Los frameworks cambian cada pocos años; lo que se pregunta en una
+entrevista de front end, no.** Antes de las cuarenta preguntas de Angular
+conviene tener el mapa completo: qué se espera que domine quien hace front
+end en cada etapa de su carrera, con o sin Angular. Esta sección sigue el
+gráfico «Every Front End Fundamental: Junior to Staff» de GreatFrontEnd
+([greatfrontend.com](https://www.greatfrontend.com/)), que ordena los
+fundamentos en cuatro niveles, y explica cada bloque con palabras sencillas y
+con el lugar del curso donde se practica. Los cuatro niveles se corresponden
+con los de esta página: *junior* con el nivel 1, *mid-level* con el 2,
+*senior* con el 3 y *staff* con el 4.
+
+La idea de fondo es la misma que la de las preguntas: un mismo tema vuelve en
+cada nivel con más profundidad. JavaScript aparece en *junior* como variables
+y promesas, y en *mid-level* como el bucle de eventos (*event loop*) que
+explica en qué orden se resuelven esas promesas. La accesibilidad aparece en
+*junior* como un `alt` en cada imagen y en *senior* como pruebas con un lector
+de pantalla. Si un bloque te resulta desconocido, esa es la señal de qué
+estudiar para pasar al siguiente nivel.
+
+### Junior: la base
+
+**Quien empieza demuestra que sabe construir una página correcta con las tres
+piezas del navegador, y que maneja las herramientas básicas del oficio.** En
+este nivel nadie espera arquitectura. Se espera que lo que entregas funcione,
+se vea bien en cualquier pantalla y lo pueda usar cualquier persona.
+
+**HTML: elementos semánticos, formularios y accesibilidad.** Un `<div>` con un
+`onclick` y un `<button>` se ven iguales, pero sólo el segundo se activa con
+el teclado, lo anuncia un lector de pantalla y lo entiende un buscador. Eso es
+la semántica: elegir la etiqueta que dice qué es cada cosa (`<nav>`, `<main>`,
+`<article>`, `<button>`, `<label>`). Los formularios son donde más se nota.
+Un `<label>` unido a su `<input>` con `for` e `id` hace que al tocar el texto
+se enfoque el campo y que el lector de pantalla diga qué se está rellenando.
+La accesibilidad básica se resume en tres hábitos: texto alternativo (`alt`)
+en cada imagen que aporta información, una etiqueta (`label`) en cada control
+de formulario y atributos ARIA (*Accessible Rich Internet Applications*) sólo
+cuando el HTML nativo no alcanza, por ejemplo `aria-expanded` en un botón que
+abre un menú. La regla de este repositorio es que cada aplicación pase la
+auditoría de AXE y cumpla WCAG AA; las plantillas de las partes 3 a 9 están
+escritas con esas etiquetas.
+
+**CSS: modelo de caja, especificidad, flexbox, grid y diseño adaptable.** Casi
+todos los «¿por qué no se ve como quiero?» de los primeros meses tienen una
+de estas causas. El modelo de caja (*box model*) dice que el ancho de un
+elemento es su contenido más el relleno (`padding`) más el borde, salvo que
+uses `box-sizing: border-box`, que es lo que hacen todos los *resets*
+modernos. La especificidad explica por qué una regla no se aplica aunque esté
+escrita después: un `#id` pesa más que una `.clase`, y una `.clase` más que
+una etiqueta; `!important` rompe ese orden y por eso se evita. Flexbox ordena
+elementos en una dirección (una barra de navegación, una fila de tarjetas) y
+grid en dos (una página entera, una galería). El diseño adaptable
+(*responsive design*) empieza por el celular y agrega reglas con `@media`
+para pantallas más grandes. En las partes 4 a 9 del curso, Tailwind escribe
+estas mismas propiedades como clases de utilidad; saber qué hace cada una por
+debajo es lo que permite depurar cuando una clase no da el resultado
+esperado. El
+[Módulo PP5 de la Parte 5 (Pipes App)](05-pipes-app#módulo-pp5-que-se-vea-bien-en-el-celular-responsive-con-tailwind-y-daisyui)
+y el
+[Módulo T2 de la Parte 9 (Teslo Shop)](09-teslo-shop#módulo-t2-un-navbar-que-se-adapta-al-celular)
+resuelven el caso típico: un navbar y unas tarjetas que cambian de forma
+según el ancho.
+
+**JavaScript: variables, funciones, métodos de array, promesas y el DOM.** Es
+el lenguaje con el que se hace todo lo demás, y en este nivel se pide
+fluidez, no teoría. Variables con `const` y `let` (y saber por qué `var` ya
+no se usa), funciones normales y flecha, y los métodos de array que
+reemplazan casi todos los bucles: `map` transforma, `filter` descarta,
+`find` busca uno y `reduce` acumula. Las promesas (*promises*) son la forma
+de esperar algo que tarda, como una petición HTTP, y `async`/`await` las
+escribe como si fueran código normal. El DOM (*Document Object Model*) es el
+árbol de la página que JavaScript puede leer y cambiar: `querySelector`
+encuentra un elemento, `addEventListener` reacciona a un clic. Angular
+esconde el DOM detrás de las plantillas, pero cuando algo falla, lo que ves
+en la consola es el DOM. La [Parte 1 (TypeScript)](01-typescript-intro) de
+este curso da por sabido todo esto y agrega los tipos encima.
+
+**Herramientas: Git, npm y las DevTools del navegador.** Son las tres
+herramientas que se usan todos los días en cualquier equipo. Con Git se pide
+saber confirmar cambios (*commit*), trabajar en una rama y abrir una
+solicitud de cambios (*pull request*). Con npm, qué es `package.json`, qué
+hace `npm install` y por qué el archivo `package-lock.json` va al
+repositorio; la sección
+[Configuración del proyecto de la Parte 1 (TypeScript)](01-typescript-intro#configuración-del-proyecto-packagejson-package-lockjson-y-tsconfigjson)
+lo explica archivo por archivo. Las DevTools del navegador tienen tres
+pestañas que resuelven la mayoría de los problemas: *Elements* para ver el
+HTML y el CSS que realmente se aplicó, *Console* para los errores y los
+`console.log`, y *Network* para ver cada petición, su estado y su respuesta.
+En este curso, el resultado de la Parte 1 se mira en *Console*, y en la
+Parte 3 *Network* es donde se comprueba que la clave de la API no viaja al
+navegador.
+
+### Mid-level: la profundidad
+
+**En el nivel intermedio ya no se pregunta qué es cada cosa, sino cómo
+funciona por dentro, porque eso es lo que permite depurar lo que no es
+evidente.** Los mismos cuatro temas del nivel anterior vuelven, pero ahora
+se pide explicar el mecanismo.
+
+**JavaScript: bucle de eventos, cola de microtareas, herencia por prototipos,
+`WeakMap`, generadores y `Proxy`.** JavaScript ejecuta una sola cosa a la vez,
+y el bucle de eventos (*event loop*) es el mecanismo que decide qué sigue
+cuando la pila queda vacía. Las promesas resueltas van a la cola de
+microtareas (*microtask queue*), que se vacía entera antes de atender un
+`setTimeout`; por eso un `then` siempre se ejecuta antes que un `setTimeout`
+de cero milisegundos. La herencia por prototipos (*prototypal inheritance*)
+es lo que hay debajo de `class`: cada objeto apunta a otro del que toma lo
+que no tiene. `WeakMap` guarda datos asociados a un objeto sin impedir que
+el recolector de basura lo libere, lo que sirve para cachés y datos privados.
+Los generadores (`function*`) producen valores de a uno con `yield` y son la
+base de muchos iteradores. `Proxy` intercepta lo que se hace con un objeto
+(leer, escribir, borrar) y es lo que usan por dentro varias bibliotecas de
+reactividad. En Angular, el bucle de eventos explica por qué Zone.js podía
+detectar cambios después de cada tarea asíncrona y por qué las señales
+(*signals*) ya no lo necesitan; la pregunta del
+[nivel 3](#nivel-3-avanzado) sobre Zone.js lo desarrolla.
+
+**CSS: algoritmos de maquetación, animaciones y propiedades personalizadas.**
+Flexbox y grid dejan de ser recetas y pasan a ser algoritmos que puedes
+predecir: cómo reparte el espacio sobrante `flex-grow`, qué hace `minmax()`
+en una columna de grid, por qué un elemento con `min-width: auto` no se
+encoge. Las animaciones con `transition` y `@keyframes` se piden con
+criterio: animar `transform` y `opacity` no obliga al navegador a recalcular
+la posición de todo lo demás, animar `width` o `top` sí. Las propiedades
+personalizadas (*custom properties*, las variables `--color-primario`) se
+heredan por el árbol y se cambian en tiempo de ejecución, lo que hace
+posibles los temas de daisyUI que usan las partes 4 a 9. El
+[Módulo T3 de la Parte 9 (Teslo Shop)](09-teslo-shop#módulo-t3-fuentes-y-animación-propias-en-tailwind)
+define una animación propia con estas piezas.
+
+**Navegador: la tubería de renderizado y las API de observación.** Entre el
+HTML que llega y los píxeles que se ven hay una tubería (*rendering
+pipeline*) con pasos fijos: el navegador construye el DOM con el HTML, el
+CSSOM con el CSS, calcula la posición y el tamaño de cada caja (*layout*) y
+pinta (*paint*). Saber esto explica por qué leer `offsetHeight` después de
+cambiar un estilo obliga a recalcular el *layout* y por qué animar una
+propiedad de pintura es más barato que una de posición. Las API de
+observación evitan preguntar en bucle: `IntersectionObserver` avisa cuando un
+elemento entra en pantalla (la base de la carga perezosa de imágenes y del
+bloque `@defer (on viewport)` de Angular) y `ResizeObserver` avisa cuando un
+elemento cambia de tamaño, sin escuchar el `resize` de toda la ventana.
+
+**Arquitectura: patrones de componentes, manejo de estado y obtención de datos
+con REST o GraphQL.** Aquí empieza lo que un framework ordena. Los patrones de
+componentes separan los que presentan (reciben datos y emiten eventos) de los
+que coordinan (llaman a servicios y guardan estado); en Angular son `input()`
+y `output()` contra `inject()` de un servicio. El manejo de estado responde a
+dónde vive cada dato: local en una señal del componente, compartido en un
+servicio, o derivado con `computed()`. Obtener datos es elegir entre REST (un
+recurso por URL, lo que usan todas las partes de este curso) y GraphQL (una
+consulta que pide exactamente los campos que necesita). El
+[Módulo C16 de la Parte 4 (Country App)](04-country-app#módulo-c16-un-caché-en-el-servicio-con-map)
+muestra un caché en el servicio, que es manejo de estado aplicado a la
+obtención de datos.
+
+### Senior: pensar en sistemas
+
+**Una persona senior responde por el sistema entero, no por la pantalla que
+tiene delante, y por eso sus temas son los que cruzan toda la aplicación.**
+Rendimiento, accesibilidad, arquitectura y pruebas no se agregan al final:
+se diseñan.
+
+**Rendimiento: Core Web Vitals, división del código, carga perezosa y
+estrategias de caché.** Las Core Web Vitals son las tres medidas que Google
+usa para decir si una página se siente rápida: LCP (cuánto tarda en verse lo
+principal), INP (cuánto tarda en responder a una interacción) y CLS (cuánto
+salta el contenido mientras carga). La división del código (*code splitting*)
+y la carga perezosa (*lazy loading*) reducen lo que se descarga al entrar:
+en Angular, una ruta con `loadComponent` sólo baja su código cuando se
+visita, como enseña el
+[Módulo G2 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g2-rutas-con-carga-perezosa).
+Las estrategias de caché deciden qué se guarda y por cuánto tiempo, en el
+navegador (cabeceras HTTP, `localStorage`), en memoria (un `Map` en el
+servicio) o en un *service worker*. Las preguntas del
+[nivel 3](#nivel-3-avanzado) sobre el tamaño del bundle y el rendimiento son
+la versión Angular de este bloque.
+
+**Accesibilidad: cumplimiento de WCAG 2.2, manejo del foco y pruebas con
+lector de pantalla.** WCAG (*Web Content Accessibility Guidelines*) es la
+norma que fija qué tiene que cumplir una página; la versión 2.2 agrega, entre
+otras cosas, que el foco sea siempre visible y que los objetivos táctiles
+tengan un tamaño mínimo. El manejo del foco es lo que separa un modal
+accesible de uno que no lo es: al abrirse, el foco entra; mientras está
+abierto, no sale; al cerrarse, vuelve al botón que lo abrió. Probar con un
+lector de pantalla (NVDA en Windows, VoiceOver en macOS) es lo único que
+confirma que el orden de lectura y los anuncios tienen sentido, porque las
+auditorías automáticas como AXE sólo detectan una parte de los problemas.
+
+**Arquitectura: sistemas de diseño, monorepos, federación de módulos y
+microfrontends.** Un sistema de diseño es un conjunto de componentes, colores
+y espaciados compartidos por varias aplicaciones, con su propia versión y su
+propia documentación. Un monorepo guarda varias aplicaciones y bibliotecas en
+un solo repositorio para que compartan código sin publicarlo; este
+repositorio es un caso mínimo, con un proyecto por carpeta numerada y sin
+código compartido entre ellos. La federación de módulos (*module federation*)
+permite que una aplicación cargue en tiempo de ejecución un componente que
+compiló otra, y es la técnica habitual para los microfrontends: dividir una
+aplicación grande en partes que distintos equipos despliegan por separado.
+La pregunta del [nivel 4](#nivel-4-experto) sobre microfrontends discute
+cuándo conviene y cuándo es más costo que beneficio.
+
+**Pruebas: unitarias, de integración, de extremo a extremo, de regresión
+visual y una infraestructura que escale.** Cada tipo de prueba responde a una
+pregunta distinta. La unitaria pregunta si una función o un componente aislado
+hace lo suyo; la de integración, si varias piezas juntas lo hacen; la de
+extremo a extremo (*end-to-end*, E2E), si un usuario real puede completar el
+flujo en un navegador; la de regresión visual, si la pantalla sigue viéndose
+igual que ayer, comparando capturas. Lo senior no es escribir cada prueba,
+sino diseñar la pirámide (muchas unitarias, menos de integración, pocas E2E)
+y la infraestructura que las corre en cada *pull request* sin que tarden
+media hora. Los proyectos de este curso nacen con Vitest configurado por
+`ng new`; la pregunta del [nivel 4](#nivel-4-experto) sobre pruebas con
+dependencias asíncronas cubre la parte difícil.
+
+### Staff: dominar la plataforma
+
+**En el nivel más alto se pide entender la plataforma hasta el fondo: el motor
+que ejecuta el JavaScript, la red que trae los archivos y las herramientas que
+los construyen, y además hacer que el equipo entero trabaje mejor.** Son los
+temas que casi nunca aparecen en el código del día a día y que explican los
+problemas que nadie más sabe resolver.
+
+**Internos del motor: niveles de V8, clases ocultas, recolección de basura y
+desoptimización.** V8, el motor de Chrome y Node, no ejecuta el código de una
+sola manera. Empieza interpretándolo y, cuando una función se repite mucho,
+la compila a código de máquina con suposiciones sobre sus tipos (son los
+niveles, *tiers*, del motor). Las clases ocultas (*hidden classes*) son la
+forma en que V8 agrupa objetos con la misma forma para acceder rápido a sus
+propiedades; crear objetos con las propiedades siempre en el mismo orden
+mantiene esa forma. La recolección de basura (*garbage collection*) libera
+los objetos que ya nadie referencia, y entender cuándo corre explica las
+pausas en una animación. La desoptimización (*deoptimization*) ocurre cuando
+una suposición falla, por ejemplo cuando una función que siempre recibía
+números recibe un texto, y el motor vuelve al código lento. Nada de esto se
+ve en Angular, pero es lo que hay detrás de una lista de diez mil filas que
+de pronto se vuelve lenta.
+
+**Redes: HTTP/2, HTTP/3, el apretón de manos de TLS, CDN, service workers y
+caché.** HTTP/2 permite varias peticiones a la vez por una sola conexión, lo
+que hizo innecesario juntar todos los archivos en uno; HTTP/3 cambia la base
+(QUIC sobre UDP) para que una conexión móvil con pérdidas no bloquee todo.
+El apretón de manos de TLS (*TLS handshake*) es el intercambio con el que el
+navegador y el servidor acuerdan cómo cifrar; cada uno cuesta tiempo, y por
+eso importa reutilizar conexiones. Una CDN (*Content Delivery Network*)
+guarda copias de los archivos cerca de cada usuario. En este curso, cada
+aplicación se sirve detrás de Cloudflare, que hace de CDN y de capa de
+seguridad delante del servidor; el
+[Módulo P3 de la página de CI/CD](ci-cd-y-despliegue#módulo-p3-cómo-se-configura-todo-en-coolify)
+muestra la configuración. Un *service worker* es un script que se queda
+entre la página y la red, y permite responder desde una caché propia incluso
+sin conexión; la caché HTTP, con cabeceras como `Cache-Control`, decide qué
+puede guardar el navegador sin volver a preguntar.
+
+**Temas transversales: herramientas de construcción, seguridad e
+internacionalización.** Las herramientas de construcción (*build tooling*)
+transforman el código antes de servirlo. A este nivel se pide entender cómo:
+el código se convierte en un árbol de sintaxis (*AST*, *Abstract Syntax
+Tree*), los plugins lo recorren y lo cambian, y de ahí sale el bundle. Es lo
+que hace el compilador de Angular con las plantillas y lo que hace Vite con
+los módulos. La seguridad tiene tres siglas que hay que poder explicar: XSS
+(*cross-site scripting*) es colar un script en la página a través de datos
+que no se limpiaron, y Angular lo evita escapando todo lo que interpola;
+CSP (*Content Security Policy*) es una cabecera que dice de dónde se puede
+cargar código, y es la razón por la que la Parte 8 importa Mapbox desde una
+compilación compatible con CSP; CORS (*Cross-Origin Resource Sharing*) es
+la regla por la que el navegador bloquea una petición a otro dominio salvo
+que ese dominio la permita, y es uno de los motivos de los proxies del
+[Módulo P5 de la página de CI/CD](ci-cd-y-despliegue#módulo-p5-proteger-las-claves-env-variables-y-proxy).
+La internacionalización (*i18n*) se diseña desde el principio: dónde viven
+los textos, cómo se cargan los datos de cada idioma y cómo se formatean
+fechas y monedas; la [Parte 5 (Pipes App)](05-pipes-app) registra el idioma
+`es-AR` y muestra cómo cambian los pipes con él.
+
+**Liderazgo: liderazgo técnico, diseño de API, cultura y mentoría.** El último
+bloque no es código. El liderazgo técnico es decidir, y explicar, qué se
+construye y cómo, cuando hay varias opciones razonables. El diseño de API es
+pensar en quien va a usar lo que haces, sea un componente compartido, una
+biblioteca o un servicio HTTP: nombres claros, pocos parámetros, errores
+predecibles. La cultura son las prácticas que el equipo mantiene sin que
+nadie lo vigile: revisiones de código útiles, pruebas que se escriben,
+documentación que se lee. Y la mentoría es lo que convierte a un junior en
+un mid-level más rápido de lo que esta página sola puede hacerlo. Un
+*staff engineer* se mide por cuánto mejora el trabajo de los demás, no sólo
+por el suyo.
 
 ## Nivel 1: Principiante
 
