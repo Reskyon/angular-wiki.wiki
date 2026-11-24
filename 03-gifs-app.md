@@ -1,11 +1,12 @@
 # Parte 3: GIFs App
 
-Un buscador de GIFs que usa la API de Giphy: un dashboard con menú lateral,
-una página de tendencias, una búsqueda, un historial que sobrevive a la
-recarga, una galería en columnas y scroll infinito. Es la primera aplicación
-completa de la guía: casi todo lo que hace una aplicación real (pedir datos a
-una API, guardarlos en señales, mostrarlos, reaccionar a lo que escribe la
-persona) aparece aquí por primera vez. Es una aplicación Angular 22 creada
+**La primera aplicación completa de la guía es un buscador de GIFs, y en ella
+aparece por primera vez casi todo lo que hace una aplicación real.** Usa la
+API de Giphy: un dashboard con menú lateral, una página de tendencias, una
+búsqueda, un historial que sobrevive a la recarga, una galería en columnas y
+scroll infinito. Pedir datos a una API, guardarlos en señales, mostrarlos y
+reaccionar a lo que escribe la persona: todo eso se aprende aquí. Es una
+aplicación Angular 22 creada
 con `ng new`, con SCSS para los estilos de cada componente y Tailwind CSS
 para las clases de utilidad.
 
@@ -113,6 +114,10 @@ se presentan componentes, señales y rutas. Cuando termines, sigue con la
 
 <!-- study-guide:section:gifs-g1-tailwind -->
 ## Módulo G1: Instalar Tailwind CSS en un proyecto con SCSS
+
+**Tailwind y SCSS pueden convivir en el mismo proyecto, pero no en el mismo
+archivo.** Este módulo instala Tailwind v4 como plugin de PostCSS y explica
+por qué su import va aparte.
 
 ### El problema que resuelve
 
@@ -247,6 +252,10 @@ componente.
 
 <!-- study-guide:section:gifs-g2-rutas -->
 ## Módulo G2: Rutas con carga perezosa
+
+**Nadie debería descargar el código de una pantalla que todavía no visitó.**
+Este módulo arma las rutas con `loadComponent`, anida las hijas en un
+`router-outlet` y explica cuándo conviene `export default`.
 
 ### El problema que resuelve
 
@@ -399,6 +408,10 @@ una página válida.
 
 <!-- study-guide:section:gifs-g3-dashboard -->
 ## Módulo G3: Dashboard modular con componentes anidados
+
+**Un HTML largo se lee mal y se cambia peor; partido en piezas, cada una
+cabe en una pantalla.** Este módulo convierte el dashboard en componentes
+anidados y aprovecha para decidir dónde viven las imágenes propias.
 
 ### El problema que resuelve
 
@@ -565,6 +578,10 @@ ya es cuadrada, como la foto de perfil (`376` por `376`), no hace falta.
 
 <!-- study-guide:section:gifs-g4-menu -->
 ## Módulo G4: Menú dinámico con `@for` y `RouterLink`
+
+**Un menú que crece copiando HTML termina con tres versiones del mismo
+enlace.** Este módulo lo genera desde un arreglo con `@for` y `RouterLink`,
+y le suma un enlace a otro sitio sin romper el patrón.
 
 ### El problema que resuelve
 
@@ -753,6 +770,10 @@ de origen quede protegida.
 <!-- study-guide:section:gifs-g5-environments -->
 ## Módulo G5: Environments y path alias
 
+**Lo que cambia entre desarrollo y producción no debería estar repartido por
+el código.** Este módulo concentra esos valores en los environments, acorta
+los imports con un alias y deja claro qué nunca va en esos archivos.
+
 ### El problema que resuelve
 
 Hay valores que cambian según dónde corre la app: el nombre de la empresa, el
@@ -921,6 +942,10 @@ Quitarlo y dejar sólo `paths`, con cada destino relativo al `tsconfig.json`
 <!-- study-guide:section:gifs-g6-lista-gifs -->
 ## Módulo G6: Lista de GIFs con `input.required` y `signal`
 
+**Quien tiene los datos y quien los dibuja no tienen por qué ser el mismo
+componente.** Este módulo separa la página de la lista y del ítem, y los
+conecta con `input.required`.
+
 ### El problema que resuelve
 
 La página *Trending* tiene que mostrar una cuadrícula de imágenes. Si el HTML de
@@ -1066,6 +1091,11 @@ escribir reglas para cada tamaño.
 
 <!-- study-guide:section:gifs-g7-http -->
 ## Módulo G7: Pedir datos a una API: `fetch`, Axios y `HttpClient`
+
+**Hay tres formas de pedir datos a una API desde el navegador, y Angular
+tiene una razón para preferir la suya.** Este módulo compara `fetch`, Axios
+y `HttpClient` con la misma petición y muestra cómo se activa en el
+proyecto.
 
 ### El problema que resuelve
 
@@ -1328,6 +1358,10 @@ primera versión devolvía el `Observable`; la actual se suscribe y hace `set`.
 
 <!-- study-guide:section:gifs-g9-servicio-signals -->
 ## Módulo G9: Del servicio a la pantalla con signals
+
+**Cuando los datos tardan y pueden fallar, lo primero que hay que decidir es
+quién los guarda.** Este módulo pone esa responsabilidad en el servicio,
+con una señal que sólo él escribe, y sigue el dato hasta la pantalla.
 
 ### El problema que resuelve
 
@@ -1741,6 +1775,10 @@ sitio y sólo mueve lo que hace falta.
 <!-- study-guide:section:gifs-g10-busqueda -->
 ## Módulo G10: Buscar GIFs reutilizando el servicio
 
+**Una segunda pantalla no necesita un segundo servicio, pero sí su propia
+lista.** Este módulo agrega la búsqueda reutilizando lo del Módulo G9 y
+explica por qué una sola señal compartida daba problemas.
+
 ### El problema que resuelve
 
 La pantalla *Search* tiene que mostrar una lista de GIFs igual que *Trending*,
@@ -2015,6 +2053,10 @@ criterio que en el servicio, donde `searchParams` se construye a partir de
 
 <!-- study-guide:section:gifs-g11-historial -->
 ## Módulo G11: Historial de búsquedas: menú, ruta y persistencia
+
+**De una sola señal pueden salir un menú, una página y una copia en el
+navegador.** Este módulo guarda cada búsqueda en un `Record` y deriva de ahí
+todo lo demás: con `computed`, con una ruta con parámetro y con un `effect`.
 
 ### El problema que resuelve
 
@@ -2341,6 +2383,10 @@ algo externo) y no devuelve un valor. Si necesitas un dato derivado, usa
 <!-- study-guide:section:gifs-g12-masonry -->
 ## Módulo G12: Galería masonry con una cuadrícula y grupos
 
+**Las imágenes de tamaños distintos no caben en filas del mismo alto.** Este
+módulo las apila en columnas con un `computed` y dos `@for` anidados, y dice
+dónde se queda corto el truco.
+
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para llevar la misma galería a otro proyecto de Angular.
 
@@ -2566,6 +2612,10 @@ columnas CSS (`columns-*`), que el navegador equilibra solo.
 
 <!-- study-guide:section:gifs-g13-scroll-infinito -->
 ## Módulo G13: Scroll infinito con paginación por offset
+
+**Una lista que crece sola mientras bajas son tres piezas coordinadas, no un
+truco de scroll.** Este módulo las arma una por una: pedir por páginas,
+detectar el final y recordar la posición al volver.
 
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para llevarlo a otro proyecto de Angular. Se apoya en el
@@ -2940,6 +2990,10 @@ Es más eficiente y suele requerir menos código.
 <!-- study-guide:section:gifs-g14-debug-vscode -->
 ## Módulo G14: Depurar con VS Code
 
+**Un breakpoint no detiene nada hasta que VS Code está conectado al
+navegador.** Este módulo explica esa conexión, el `launch.json` que la hace
+posible y cómo ver el valor de una señal mientras la app está parada.
+
 ### El problema que resuelve
 
 Para entender por qué un valor no es el esperado, `console.log` sirve pero
@@ -3152,6 +3206,10 @@ escribiéndola en la consola de depuración.
 
 <!-- study-guide:section:gifs-g15-api-key-proxy -->
 ## Módulo G15: La clave de Giphy detrás de un proxy
+
+**Una clave que viaja en el JavaScript está publicada, aunque no esté en
+git.** Este módulo la saca del navegador con un proxy: en desarrollo el de
+`ng serve`, en producción Nginx.
 
 ### El problema que resuelve
 
@@ -3407,7 +3465,9 @@ ejemplo a las variables que empiezan por `GIPHY_`.
 <!-- study-guide:section:gifs-g8-deploy-coolify -->
 ## Módulo G8: Desplegar en Coolify
 
-Este módulo cuenta cómo se publicó `03-gifs-app` en
+**Publicar esta app es la misma receta que la de la Parte 2, con una pieza
+nueva: una clave que sólo conoce el servidor.** Este módulo cuenta cómo se
+publicó `03-gifs-app` en
 **https://angular-gifs.reskyon.com** con Coolify: el panel que el autor tiene
 instalado en su propio servidor y que, con cada push a `main`, construye la
 imagen de Docker del proyecto y la publica en un dominio. No hace falta

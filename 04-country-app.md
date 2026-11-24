@@ -134,6 +134,11 @@ API detrás de un proxy. La parte siguiente es la
 <!-- study-guide:section:country-c1-tailwind-daisyui -->
 ## Módulo C1: Instalar Tailwind CSS y daisyUI
 
+**Diez clases de Tailwind por cada botón es una deuda que daisyUI salda con
+dos.** Este módulo instala los dos juntos, explica los tres archivos de
+configuración y por qué el CSS final sólo incluye las clases que de verdad se
+usan.
+
 ### El problema que resuelve
 
 Con Tailwind CSS das estilo escribiendo clases pequeñas en el HTML
@@ -310,6 +315,10 @@ ese archivo, Angular compila el CSS tal cual y las directivas de Tailwind
 
 <!-- study-guide:section:country-c2-temas -->
 ## Módulo C2: Elegir y cambiar el tema de daisyUI
+
+**Un tema es un cambio de ropa para toda la aplicación, y se decide en tres
+lugares distintos.** Este módulo separa qué temas se generan, cuál está
+activo y cómo lo cambia el usuario.
 
 ### El problema que resuelve
 
@@ -527,6 +536,10 @@ respetar al sistema deja que actúen las banderas.
 
 <!-- study-guide:section:country-c3-rutas-por-feature -->
 ## Módulo C3: Rutas por funcionalidad con `loadChildren`
+
+**Un solo archivo de rutas crece hasta que nadie encuentra nada.** Este
+módulo reparte las rutas por funcionalidad con `loadChildren` y, de regalo,
+consigue que cada parte se descargue sólo cuando se visita.
 
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para organizar las rutas de otro proyecto de la misma forma.
@@ -787,6 +800,10 @@ por lo que la carga inicial es menor).
 <!-- study-guide:section:country-c4-layout -->
 ## Módulo C4: Un layout con rutas hijas
 
+**Lo que comparten varias pantallas se escribe una vez, en un layout.** Este
+módulo arma un componente con el menú y un hueco para la pantalla que cambia,
+con rutas hijas y dos comodines de alcance distinto.
+
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para repetirlo en otra funcionalidad.
 
@@ -983,6 +1000,10 @@ funcionalidad.
 
 <!-- study-guide:section:country-c5-componentes -->
 ## Módulo C5: Componentes compartidos y de funcionalidad
+
+**Dónde vive un componente dice quién puede usarlo.** Este módulo fija la
+regla de `shared/` frente a la carpeta de cada funcionalidad, el prefijo del
+selector y dos detalles de un pie de página.
 
 ### El problema que resuelve
 
@@ -1183,6 +1204,10 @@ ninguna página.
 
 <!-- study-guide:section:country-c6-svg -->
 ## Módulo C6: Iconos SVG con data binding
+
+**Un atributo de SVG no es una propiedad del DOM, y Angular necesita que se
+lo digas.** Este módulo enlaza el tamaño y el color de los iconos con
+`[attr.nombre]`, y separa el `viewBox` del tamaño en pantalla.
 
 ### El problema que resuelve
 
@@ -1408,6 +1433,10 @@ de color, sin definir colores en el SVG.
 
 <!-- study-guide:section:country-c7-menu-datos -->
 ## Módulo C7: Un menú dirigido por datos
+
+**Tres `<li>` casi iguales son datos disfrazados de HTML.** Este módulo
+convierte el menú en una interfaz, un arreglo de constantes y un `@for`,
+para que agregar una opción sea agregar una línea.
 
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para convertir cualquier lista repetida de la plantilla en datos.
@@ -1720,6 +1749,11 @@ funciona, porque se interpreta como una ruta interna.
 
 <!-- study-guide:section:country-c8-enlaces -->
 ## Módulo C8: Enlaces internos y externos en un menú
+
+**`routerLink` sólo conoce las rutas de la aplicación, y un enlace externo
+lo descubre a la mala.** Este módulo resuelve un menú que mezcla rutas
+propias y direcciones de otros sitios con dos ramas, una plantilla
+compartida y la opción activa marcada.
 
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para un menú que mezcla rutas de la app con direcciones de otros sitios.
@@ -2097,6 +2131,10 @@ secas; cualquier otra clave, con `let-otro="clave"`.
 <!-- study-guide:section:country-c9-busqueda-lista -->
 ## Módulo C9: Búsqueda y lista: componentes reutilizables que se hablan
 
+**Una caja de búsqueda y una tabla que se repiten en tres pantallas piden
+ser componentes.** Este módulo las separa, las comunica con `input()` y
+`output()` y deja que cada pantalla sólo las componga.
+
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para repetir el patrón en otras pantallas.
 
@@ -2464,6 +2502,11 @@ por lo que hacen.
 
 ## Módulo C10: La clave de REST Countries detrás de un proxy
 
+**Una clave que viaja en la petición es una clave que cualquiera puede
+leer.** Este módulo la deja del lado del servidor con el proxy de desarrollo
+y, en producción, con Nginx, y explica por qué un interceptor no sirve para
+eso.
+
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para repetir el patrón en otro proyecto. La teoría general de las claves (por
 qué un secreto no puede ir en el código que llega al navegador, `.env`,
@@ -2635,6 +2678,10 @@ la cabecera `Authorization`.
 <!-- study-guide:section:country-c11-servicio-tipado -->
 
 ## Módulo C11: Un servicio tipado con mapper, carga y error
+
+**La respuesta cruda de una API no debería llegar a ningún componente.**
+Este módulo pone un servicio en el medio que traduce la respuesta a un
+modelo propio, maneja la carga y convierte los errores en mensajes.
 
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para repetir el patrón en otras pantallas.
@@ -2912,6 +2959,10 @@ poder mostrar un indicador de carga desde la plantilla.
 
 ## Módulo C12: Pedir los datos con `resource`
 
+**Tres señales y un `subscribe` por pantalla es el código que `resource`
+escribe por ti.** Este módulo rehace la pantalla por capital con `params`,
+`loader` y las señales `value()`, `error()` e `isLoading()`.
+
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
 para repetir el patrón en otras pantallas. Reemplaza la forma manual del
 [Módulo C11](#módulo-c11-un-servicio-tipado-con-mapper-carga-y-error) (tres
@@ -3117,6 +3168,11 @@ lo saca a una función reutilizable y cambia `resource` por `rxResource`.
 <!-- study-guide:section:country-c13-busqueda-generica -->
 
 ## Módulo C13: Una búsqueda genérica con `rxResource`
+
+**Cuando tres pantallas repiten el mismo recurso, la diferencia entre ellas
+cabe en un parámetro.** Este módulo saca la búsqueda a una función
+reutilizable y cambia `resource` por `rxResource`, que encaja mejor con un
+`Observable`.
 
 En el [Módulo C12](#módulo-c12-pedir-los-datos-con-resource) la pantalla
 «por capital» pidió sus datos con `resource`. Este módulo hace dos cosas: saca
@@ -3404,6 +3460,10 @@ dentro de `tap` se lanza un error, el flujo termina con error igual que con
 <!-- study-guide:section:country-c14-detalle -->
 
 ## Módulo C14: Una pantalla de detalle con parámetros de ruta
+
+**La URL es la mejor memoria de una pantalla: sobrevive a la recarga y se
+puede compartir.** Este módulo construye el detalle de un país a partir del
+código que viene en la dirección.
 
 La lista de países ya tiene un enlace en cada fila que lleva a
 `/country/by/ES`. Este módulo construye esa pantalla: recibe el código de la
@@ -3777,6 +3837,10 @@ falta un respaldo (por ejemplo `navigateByUrl` a una pantalla conocida cuando
 
 ## Módulo C15: Buscar mientras se escribe, con `effect` y un retardo
 
+**Buscar con cada tecla es desperdiciar cinco de cada seis peticiones.**
+Este módulo espera a que dejes de escribir con una señal, un `effect` y un
+temporizador que se cancela solo.
+
 ### El problema que resuelve
 
 Hasta ahora la búsqueda se lanzaba con Enter o con el botón. Lo que esperas de
@@ -3977,6 +4041,10 @@ es más simple y no deja suscripciones abiertas.
 
 ## Módulo C16: Un caché en el servicio con `Map`
 
+**Pedir dos veces lo mismo a una API es trabajo que un diccionario ahorra.**
+Este módulo guarda cada respuesta junto a su consulta en un `Map` del
+servicio y decide qué no conviene guardar.
+
 ### El problema que resuelve
 
 Buscas «madrid», vas a otra pantalla, vuelves y buscas «madrid» otra vez. La
@@ -4175,6 +4243,10 @@ llega de forma síncrona, sin pasar por la red.
 <!-- study-guide:section:country-c17-botones-region -->
 
 ## Módulo C17: Botones de región con `@for` y un tipo de unión
+
+**Para una lista cerrada de opciones, un botón por opción vale más que un
+campo de texto.** Este módulo convierte las regiones en botones con un tipo
+de unión y un `@for`, sin tocar la búsqueda genérica.
 
 ### El problema que resuelve
 
@@ -4377,6 +4449,10 @@ cambios, la abstracción ya se pagó sola.
 
 ## Módulo C18: Guardar la búsqueda en la URL con `ActivatedRoute` y `Router`
 
+**Una búsqueda que vive sólo en una señal se pierde al recargar y no se
+puede compartir.** Este módulo la guarda también en `?query=`, leyéndola
+con `ActivatedRoute` y escribiéndola con `Router`.
+
 ### El problema que resuelve
 
 Buscas «europe» en *By Region*, ves los países y copias la dirección del
@@ -4564,6 +4640,10 @@ pantallas que la llaman. Es el beneficio de la abstracción, y el costo de
 <!-- study-guide:section:country-c19-anatomia-rxresource -->
 
 ## Módulo C19: Anatomía de un `rxResource`
+
+**Un `rxResource` se entiende de una vez cuando se desarma pieza por
+pieza.** Este módulo es la referencia: lo que sigue sirve tanto para
+empezar como para repasar.
 
 Los módulos [C12](#módulo-c12-pedir-los-datos-con-resource),
 [C13](#módulo-c13-una-búsqueda-genérica-con-rxresource) y

@@ -71,6 +71,10 @@ del curso.
 <!-- study-guide:section:angular-overview -->
 ## Qué es Angular
 
+**Angular ya tomó por ti las decisiones que, con JavaScript solo, tendrías
+que tomar una por una.** Esta sección explica qué significa eso en la
+práctica y qué es la línea con `@` que encabeza cada clase.
+
 Imagina que tienes que armar una aplicación con tres pantallas, un formulario
 y datos que vienen de un servidor. Con JavaScript solo, tú eliges una librería
 para cada cosa y decides cómo juntarlas. Angular ya tomó esas decisiones: trae
@@ -133,8 +137,10 @@ usando igual.
 <!-- study-guide:section:angular-myths -->
 ## Mitos sobre Angular
 
-Antes de empezar conviene despejar algunas ideas que se repiten mucho y que no
-son ciertas, o que ya dejaron de serlo.
+**Casi todo lo que se dice en contra de Angular fue cierto en alguna versión
+antigua y hoy ya no lo es.** Antes de empezar conviene despejar seis ideas
+que se repiten mucho: para cada una, primero la creencia y después lo que
+pasa de verdad.
 
 ### Mito 1: «Angular es mejor (o peor) que React, Vue, Svelte o Solid»
 
@@ -287,6 +293,11 @@ antiguas del framework.
 
 <!-- study-guide:section:angular-a1-building-blocks -->
 ## Módulo A1: Angular como framework y sus bloques fundamentales
+
+**Una aplicación real necesita mucho más que lógica, y Angular trae cada
+pieza con un nombre y un lugar fijo.** Este módulo presenta qué viene en la
+caja, cómo se numeran las versiones y los seis bloques con los que se arma
+todo lo demás, cada uno con su forma actual y su forma antigua.
 
 Fuente: diapositivas del curso, sección 1 de Angular.
 
@@ -941,6 +952,11 @@ rompió qué.
 <!-- study-guide:section:angular-a2-ng-new -->
 ## Módulo A2: Crear un proyecto con `ng new`
 
+**Un proyecto de Angular nace con decenas de decisiones ya tomadas, y
+`ng new` las toma en un minuto.** Este módulo recorre qué instalar antes,
+qué pregunta el comando y qué decide solo, y qué dejan `.editorconfig`,
+`angular.json` y los tres `tsconfig`.
+
 Proyecto: `02-bases/`, generado con Angular CLI 22.
 
 ### El problema que resuelve
@@ -1505,6 +1521,11 @@ navegador. Por eso en un proyecto Angular el chequeo de tipos de verdad es
 
 <!-- study-guide:section:angular-a3-folder-structure -->
 ## Módulo A3: Estructura de carpetas por defecto
+
+**Un proyecto recién creado tiene veinte carpetas y archivos, y sólo dos
+carpetas son tuyas.** Este módulo las ordena en tres grupos, sigue el
+arranque desde `index.html` hasta el primer componente, y presenta los
+*signals* y por qué Angular 22 ya no necesita `zone.js`.
 
 Proyecto: `02-bases/`.
 
@@ -2520,6 +2541,7 @@ aplicarlo en todo el proyecto.
 <!-- study-guide:section:angular-a4-specific-topics -->
 ## Módulo A4: Temas puntuales
 
+**Cada funcionalidad de este módulo nace del problema que dejó la anterior.**
 Este módulo construye una sola cosa en cuatro pasos: la página de personajes
 de Dragon Ball. Primero llegas a ella desde la barra de navegación sin
 recargar (`routerLink`). Después muestras la lista y dejas agregar personajes
@@ -3328,7 +3350,9 @@ un `try/catch`), sin guardar nunca datos sensibles.
 <!-- study-guide:section:angular-a5-deploy-coolify -->
 ## Módulo A5: Desplegar en Coolify
 
-Este módulo no sale de una clase del curso: cuenta cómo se publicó `02-bases`
+**Una SPA publicada es un puñado de archivos estáticos y un servidor que sabe
+devolver `index.html` para cualquier ruta.** Este módulo no sale de una clase
+del curso: cuenta cómo se publicó `02-bases`
 en internet, en **https://angular-basics.reskyon.com**, con Coolify. Coolify
 es un panel de código abierto que el autor tiene instalado en un servidor
 propio: clona el repositorio, construye la imagen y publica cada aplicación en

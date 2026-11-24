@@ -1,9 +1,10 @@
 # Parte 5: Pipes App
 
-Una aplicación pequeña para aprender **pipes** (tuberías): las piezas de
-Angular que cambian cómo se **muestra** un valor en la plantilla (mayúsculas,
-números con decimales, monedas, porcentajes, fechas) sin tocar el dato
-guardado. Es una aplicación Angular 22 creada con `ng new`, con Tailwind CSS
+**Un dato se guarda una sola vez y se muestra de muchas formas.** Esa es la
+idea de los **pipes** (tuberías), y esta parte es una aplicación pequeña para
+aprenderlos: las piezas de Angular que cambian cómo se **muestra** un valor en
+la plantilla (mayúsculas, números con decimales, monedas, porcentajes, fechas)
+sin tocar el dato guardado. Es una aplicación Angular 22 creada con `ng new`, con Tailwind CSS
 (clases de utilidad para los estilos) y daisyUI (componentes ya diseñados sobre
 Tailwind: botones, tarjetas, barras de navegación) para el aspecto, igual que
 la [Parte 4: Country App](04-country-app); cómo se instalan los dos está en el
@@ -106,6 +107,10 @@ siguiente es la [Parte 6: Reactive Forms App](06-reactive-forms-app).
 <!-- study-guide:section:pipes-pp1-pipes-de-texto -->
 
 ## Módulo PP1: Pipes de texto y el título de la ruta
+
+**Mostrar un dato de otra forma no debería obligarte a guardarlo dos
+veces.** Este módulo presenta los pipes con los tres de texto y, de paso,
+lee el título de la ruta para pasarlo a un componente compartido.
 
 ### El problema que resuelve
 
@@ -291,6 +296,10 @@ descartar lo que nadie importa.
 
 ## Módulo PP2: Pipes de números: `number`, `currency` y `percent`
 
+**Un número formateado a mano es un número formateado para un solo
+idioma.** Este módulo delega separadores, decimales, moneda y porcentaje en
+`number`, `currency` y `percent`.
+
 ### El problema que resuelve
 
 Tienes el número `2433232.5567`. En pantalla quieres `2,433,232.56`, o
@@ -408,6 +417,10 @@ Registrando los datos del *locale* (`registerLocaleData` con
 <!-- study-guide:section:pipes-pp3-pipes-de-fecha -->
 
 ## Módulo PP3: Pipes de fecha: `date`
+
+**La misma fecha tiene tantas formas como lectores.** Este módulo las
+produce con `date`, fija el idioma de toda la app con `LOCALE_ID` y deja un
+reloj que avanza solo.
 
 ### El problema que resuelve
 
@@ -705,6 +718,10 @@ porque usa los datos de `fr`.
 
 ## Módulo PP4: Un pipe propio: zona horaria con `Intl`
 
+**Un desfase fijo como `'GMT-4'` acierta la hora sólo la mitad del año.**
+Este módulo escribe un pipe propio que usa `Intl` y el nombre de la zona
+para respetar el horario de verano.
+
 ### El problema que resuelve
 
 Quieres mostrar la hora de Caracas, de Houston y de Madrid a la vez. El pipe
@@ -936,6 +953,10 @@ modificar el mismo `Date` por dentro no lo haría.
 
 ## Módulo PP5: Que se vea bien en el celular: responsive con Tailwind y daisyUI
 
+**Una página que se ve bien en el monitor puede estar rota en el celular.**
+Este módulo apila las tarjetas y pliega el navbar con los prefijos de
+tamaño de Tailwind y daisyUI.
+
 ### El problema que resuelve
 
 Abres la aplicación en el celular y hay dos cosas rotas. Las tarjetas de los
@@ -1119,6 +1140,10 @@ nombre.
 <!-- study-guide:section:pipes-pp6-pipes-poco-comunes -->
 
 ## Módulo PP6: Pipes poco comunes: `i18nSelect`, `i18nPlural`, `slice`, `json` y `keyvalue`
+
+**Hay frases que dependen de un género o de una cantidad, y escribirlas con
+`@if` ensucia la plantilla.** Este módulo recorre cinco pipes que casi
+nadie recuerda y que ahorran código.
 
 ### El problema que resuelve
 
@@ -1318,6 +1343,10 @@ parámetros que recibe: cero. Para leer el arreglo hay que llamar a la señal,
 <!-- study-guide:section:pipes-pp7-asyncpipe -->
 
 ## Módulo PP7: `AsyncPipe`: promesas y observables
+
+**Suscribirse a mano obliga a acordarse de cancelar, y olvidarlo es una
+fuga.** Este módulo deja ese trabajo al pipe `async`, con una promesa, un
+observable y una señal que los enciende y apaga.
 
 ### El problema que resuelve
 
@@ -1520,6 +1549,10 @@ el valor con `as` en un `@if`, o convierte el observable en una señal.
 
 ## Módulo PP8: Un componente compartido: el badge de documentación
 
+**Un enlace copiado doce veces es un enlace que se arregla doce veces.**
+Este módulo lo convierte en un componente compartido con `input()`,
+`computed()` y proyección de contenido.
+
 ### El problema que resuelve
 
 Cada sección de la app tiene un link a la documentación de Angular de su pipe.
@@ -1711,6 +1744,10 @@ error se vería recién en pantalla. Con un tipo de unión (`'primary' | 'accent
 
 ## Módulo PP9: Un pipe propio con argumento: `toggleCase`
 
+**Un pipe puede recibir instrucciones, y con eso un solo pipe reemplaza a
+dos.** Este módulo escribe el más pequeño posible con argumento,
+`toggleCase`, y lo cambia desde un botón.
+
 ### El problema que resuelve
 
 En la página `custom` quieres mostrar un nombre en mayúsculas o en minúsculas, y
@@ -1844,6 +1881,10 @@ copiar código.
 <!-- study-guide:section:pipes-pp10-constantes -->
 
 ## Módulo PP10: Constantes: los datos fuera del componente
+
+**Un dato copiado en dos componentes son dos lugares que cambiar.** Este
+módulo saca los datos de ejemplo y las direcciones a un archivo de
+constantes, separados de los tipos.
 
 ### El problema que resuelve
 
@@ -2009,6 +2050,10 @@ que cambia, en el componente.
 <!-- study-guide:section:pipes-pp11-enums-yesno -->
 
 ## Módulo PP11: Pipes propios con enums: `yesNo`, `colorMap` y `creatorMap`
+
+**«true» y «2» no son respuestas para un usuario.** Este módulo traduce
+booleanos y enums a texto con tres pipes propios y un objeto que asocia
+cada opción con su valor.
 
 ### El problema que resuelve
 
@@ -2406,6 +2451,10 @@ como un valor vacío.
 
 ## Módulo PP12: Ordenar héroes con `sort` y `switch`
 
+**Ordenar no es una sola regla: un nombre, un booleano y un enum se comparan
+distinto.** Este módulo escribe el comparador de `sort` para cada caso con
+un `switch` y explica por qué el pipe ordena una copia.
+
 ### El problema que resuelve
 
 La tabla de `custom` ya muestra héroes. Ahora quieres que un botón los ordene
@@ -2679,6 +2728,10 @@ Para ampliar: [operador `keyof` de TypeScript](https://www.typescriptlang.org/do
 <!-- study-guide:section:pipes-pp13-hero-filter-reset -->
 
 ## Módulo PP13: Filtrar héroes y limpiar la búsqueda
+
+**Filtrar, ordenar y limpiar son tres tareas que tienen que ponerse de
+acuerdo.** Este módulo encadena dos pipes, pasa una referencia de plantilla
+al reset y agrupa los imports en un `index.ts`.
 
 ### El problema que resuelve
 
