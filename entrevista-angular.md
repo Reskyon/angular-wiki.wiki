@@ -149,6 +149,31 @@ En este curso, el resultado de la Parte 1 se mira en *Console*, y en la
 Parte 3 *Network* es donde se comprueba que la clave de la API no viaja al
 navegador.
 
+**La forma Angular de cada bloque.** En este nivel Angular cambia poco: las
+piezas son las mismas y el framework decide cómo se escriben.
+
+- **HTML.** Las plantillas son HTML y las etiquetas semánticas, los `label` y
+  los atributos ARIA van igual que en una página sin framework; Angular sólo
+  agrega los bloques `@if` y `@for` y los enlaces `[propiedad]` y `(evento)`.
+  Un formulario accesible se arma con `<label for>` más `formControlName` en el
+  mismo `<input>`.
+- **CSS.** Cada componente lleva sus estilos aislados (*view encapsulation*),
+  así que una clase definida en uno no afecta a los demás. Las clases y estilos
+  dinámicos van con `[class.activa]="estaActiva()"` y `[style.width.px]`, no
+  con `ngClass` ni `ngStyle`. Flexbox, grid y `@media` se escriben igual; en
+  este curso, con las clases de Tailwind.
+- **JavaScript.** Se escribe TypeScript, y el DOM no se toca a mano: en vez de
+  `querySelector` y `addEventListener` está la plantilla, con
+  `(click)="guardar()"` y `viewChild()` cuando hace falta el elemento real. Los
+  métodos de array se usan tal cual dentro de `computed()`. Las promesas siguen
+  existiendo, pero las peticiones HTTP llegan como Observables de `HttpClient`
+  o como señales de `rxResource`, como compara el
+  [Módulo G7 de la Parte 3 (GIFs App)](03-gifs-app#módulo-g7-pedir-datos-a-una-api-fetch-axios-y-httpclient).
+- **Herramientas.** Git y npm se usan igual. Angular suma su CLI (`ng new`,
+  `ng serve`, `ng build`, `ng generate`) y la extensión Angular DevTools del
+  navegador, que muestra el árbol de componentes, las señales de cada uno y el
+  tiempo de cada detección de cambios.
+
 ### Mid-level: la profundidad
 
 **En el nivel intermedio ya no se pregunta qué es cada cosa, sino cómo
@@ -212,6 +237,40 @@ consulta que pide exactamente los campos que necesita). El
 muestra un caché en el servicio, que es manejo de estado aplicado a la
 obtención de datos.
 
+**La forma Angular de cada bloque.** Aquí Angular ya tiene una respuesta propia para
+casi todo.
+
+- **JavaScript.** El bucle de eventos es la base de la detección de cambios.
+  Con Zone.js, Angular parcheaba `setTimeout`, las promesas y los eventos para
+  revisar la pantalla después de cada tarea; con señales (*signals*), cada
+  componente sabe qué leyó y se actualiza sólo cuando eso cambia, y por eso los
+  proyectos de este curso nacen sin Zone.js (*zoneless*). Una señal no usa
+  `Proxy`: es una función que anota quién la lee. La herencia por prototipos
+  aparece en los componentes que extienden una clase base; `WeakMap`,
+  generadores y `Proxy` no tienen equivalente en Angular, se usan como en
+  cualquier JavaScript.
+- **CSS.** Las animaciones de entrada y salida van con `animate.enter` y
+  `animate.leave`, que aplican una clase con su `@keyframes` cuando un
+  elemento aparece o desaparece. La animación `fade-in` del
+  [Módulo T3 de la Parte 9 (Teslo Shop)](09-teslo-shop#módulo-t3-fuentes-y-animación-propias-en-tailwind)
+  es un `@keyframes` definido en Tailwind que se aplica como clase, y serviría
+  igual como valor de `animate.enter`. Los algoritmos de maquetación y las propiedades personalizadas son CSS puro;
+  los temas de daisyUI que usa el curso son propiedades personalizadas.
+- **Navegador.** `@defer (on viewport)` usa `IntersectionObserver` para cargar
+  un bloque cuando entra en pantalla; `NgOptimizedImage` fija el `loading` y la
+  prioridad de cada imagen; y `afterNextRender` es el lugar para medir o tocar
+  el DOM una vez pintado, que es lo que pide una biblioteca como Mapbox en la
+  Parte 8. `ResizeObserver` no tiene envoltorio: se usa directo, dentro de
+  `afterNextRender` o en una directiva.
+- **Arquitectura.** Es el bloque donde Angular más decide: componentes
+  standalone que reciben con `input()` y avisan con `output()`, servicios con
+  `inject()` y `providedIn: 'root'`, estado local en señales y derivado con
+  `computed()`, y datos de REST con `HttpClient` o `rxResource`, cuya anatomía
+  explica el
+  [Módulo C19 de la Parte 4 (Country App)](04-country-app#módulo-c19-anatomía-de-un-rxresource).
+  GraphQL no viene incluido: se usa con una biblioteca aparte, como Apollo
+  Angular.
+
 ### Senior: pensar en sistemas
 
 **Una persona senior responde por el sistema entero, no por la pantalla que
@@ -270,6 +329,38 @@ y la infraestructura que las corre en cada *pull request* sin que tarden
 media hora. Los proyectos de este curso nacen con Vitest configurado por
 `ng new`; la pregunta del [nivel 4](#nivel-4-experto) sobre pruebas con
 dependencias asíncronas cubre la parte difícil.
+
+**La forma Angular de cada bloque.** Angular trae herramientas para los cuatro
+bloques, aunque en pruebas y arquitectura se apoya en el ecosistema.
+
+- **Rendimiento.** La división del código va en las rutas (`loadComponent` y
+  `loadChildren`) y dentro de una página con `@defer`; `NgOptimizedImage`
+  mejora el LCP; la detección `OnPush` o sin zonas mejora el INP; y los
+  presupuestos de tamaño del bundle en `angular.json` hacen fallar el build
+  cuando se pasan, que es la razón por la que la Parte 8 carga Mapbox con
+  `loadComponent`. La caché en el navegador se agrega con
+  `@angular/service-worker` (`ng add @angular/pwa`), que genera el *service
+  worker* a partir de `ngsw-config.json`.
+- **Accesibilidad.** El paquete `@angular/cdk/a11y` cubre lo que el HTML solo
+  no resuelve: `cdkTrapFocus` encierra el foco en un modal, `FocusMonitor`
+  distingue el foco de teclado del de ratón y `LiveAnnouncer` habla por el
+  lector de pantalla. El título de cada ruta, que el lector anuncia al navegar,
+  se centraliza con `TitleStrategy`, como hace el
+  [Módulo MP4 de la Parte 8 (Maps App)](08-maps-app#módulo-mp4-el-título-de-la-página-con-titlestrategy).
+  Las pruebas con lector de pantalla no las hace ninguna herramienta: se hacen
+  a mano.
+- **Arquitectura.** Un *workspace* de Angular CLI guarda varias aplicaciones
+  y bibliotecas (`ng generate library`), y Nx lo extiende para monorepos
+  grandes. Un sistema de diseño se construye sobre Angular Material y el CDK,
+  o sobre componentes propios publicados como biblioteca. Los microfrontends
+  van con federación de módulos (`@angular-architects/native-federation`) o
+  con Angular Elements, que empaqueta un componente como elemento HTML
+  estándar.
+- **Pruebas.** Los proyectos nuevos corren Vitest con `ng test`; `TestBed`
+  monta un componente con sus dependencias reemplazadas, y los *harnesses*
+  del CDK permiten probar un componente por lo que hace, no por su HTML. Las
+  pruebas de extremo a extremo y de regresión visual van con una herramienta
+  aparte, como Playwright.
 
 ### Staff: dominar la plataforma
 
@@ -341,6 +432,38 @@ documentación que se lee. Y la mentoría es lo que convierte a un junior en
 un mid-level más rápido de lo que esta página sola puede hacerlo. Un
 *staff engineer* se mide por cuánto mejora el trabajo de los demás, no sólo
 por el suyo.
+
+**La forma Angular de cada bloque.** De este nivel, Angular sólo toca una parte, y
+conviene saber cuál.
+
+- **Internos del motor.** No aplica: Angular no se ocupa de V8. Su única
+  decisión al respecto es de diseño: el compilador (Ivy) convierte cada
+  plantilla en instrucciones simples que crean y actualizan nodos del DOM, y
+  las señales son funciones normales, lo que deja a V8 optimizarlas sin
+  trucos.
+- **Redes.** El protocolo y la CDN no los decide el framework, sino el
+  servidor (en este curso, Nginx y Cloudflare). Angular aporta
+  `provideHttpClient(withFetch())` para usar `fetch`, `TransferState` para no
+  repetir en el navegador una petición que ya hizo el renderizado en servidor,
+  y las estrategias `freshness` y `performance` de `ngsw-config.json` para la
+  caché del *service worker*.
+- **Temas transversales.** Es donde más aporta. Las herramientas de
+  construcción son `@angular/build` (esbuild y Vite por debajo) y los
+  *schematics*, que recorren y modifican el código del proyecto como un AST y
+  son lo que ejecuta `ng generate` y `ng update`. En seguridad, Angular escapa
+  todo lo que interpola, así que el XSS exige saltarse la protección a
+  propósito con `bypassSecurityTrustHtml`; para CSP ofrece el atributo
+  `ngCspNonce`, que pasa el *nonce* a los estilos que inyecta; y CORS lo
+  resuelve el proxy de desarrollo (`proxy.conf`) y el servidor en producción,
+  como en los proxies de este curso. La internacionalización va con
+  `@angular/localize`: textos marcados con `i18n` en la plantilla y con
+  `$localize` en el código, una compilación por idioma y los datos de cada
+  *locale* registrados con `registerLocaleData`, que es lo que hace la Parte 5
+  con `es-AR`.
+- **Liderazgo.** No aplica: ningún framework lo resuelve. Angular lo facilita
+  con una guía de estilo oficial, una versión mayor cada seis meses y
+  migraciones automáticas en `ng update`, que permiten que un equipo adopte
+  los cambios sin reescribir a mano.
 
 ## Nivel 1: Principiante
 
