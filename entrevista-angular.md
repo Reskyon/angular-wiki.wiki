@@ -1,6 +1,8 @@
 # Angular: preguntas y respuestas de entrevista
 
-Cuarenta preguntas de entrevista técnica sobre Angular, ordenadas en cuatro
+**Una entrevista de Angular repite las mismas preguntas en cada nivel, y lo
+que cambia es cuánto «por qué» se espera en la respuesta.** Esta página reúne
+cuarenta preguntas de entrevista técnica sobre Angular, ordenadas en cuatro
 niveles de experiencia: principiante, intermedio, avanzado y experto. Un mismo
 tema vuelve en varios niveles con más profundidad. Por ejemplo, la detección de
 cambios aparece como enlace de datos en el nivel 1, como Zone.js y `OnPush` en
@@ -51,6 +53,10 @@ preguntas no llevan número, así que agregar una no cambia los enlaces a las
 demás.
 
 ## Nivel 1: Principiante
+
+**En este nivel se pregunta qué es cada pieza, y la respuesta buena la nombra
+y dice para qué sirve.** Componentes, decoradores, enlace de datos, entradas,
+los bloques `@if` y `@for`, rutas y los dos tipos de formulario.
 
 ### Componentes y plantillas
 
@@ -248,6 +254,11 @@ export class SignUp {
 ```
 
 ## Nivel 2: Intermedio
+
+**Aquí ya no alcanza con saber qué es cada cosa: se pregunta cuándo usarla y
+cuándo no.** Ciclo de vida, inyección de dependencias, servicios, pipes y
+directivas, validación, carga diferida, guards, interceptores, y Promise frente
+a Observable.
 
 ### Ciclo de vida y dependencias
 
@@ -538,6 +549,11 @@ const asObservable = from(fetch('/api/user'));
 
 ## Nivel 3: Avanzado
 
+**Las preguntas de este nivel buscan a quien entiende cómo funciona Angular por
+dentro, no sólo cómo se usa.** El build de desarrollo y el de producción, el
+tamaño del bundle, Zone.js y `OnPush`, `Subject`, `AsyncPipe`, los operadores
+de RxJS, la encapsulación de estilos y los errores globales.
+
 ### Compilación y rendimiento
 
 #### ¿Cómo cambia el build de Angular entre desarrollo y producción?
@@ -821,6 +837,11 @@ readonly orders$ = this.service.getRecent().pipe(
 ```
 
 ## Nivel 4: Experto
+
+**A este nivel ninguna respuesta es correcta sin un compromiso: cada decisión
+tiene un costo, y se espera que lo nombres.** Microfrontends, standalone,
+`InjectionToken`, inyección jerárquica, Ivy, directivas estructurales, datos
+masivos, zonas, SSR, fugas de memoria, pruebas asíncronas y estado.
 
 ### Arquitectura, compilación e inyección
 

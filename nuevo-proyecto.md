@@ -1,9 +1,11 @@
 # Plantilla de un proyecto nuevo
 
-Esta página es una receta paso a paso para preparar un proyecto de Angular
-recién creado con las mismas herramientas que usan los proyectos de
-`angular-ufh`, el repositorio de estudio de este curso (una carpeta numerada
-por parte: `02-bases`, `03-gifs-app`… `08-maps-app`). Al terminarla, el
+**Un proyecto de Angular se crea en un minuto y se deja igual que los demás en
+una tarde, salvo que la receta esté escrita.** Esta página es esa receta, paso
+a paso, para preparar un proyecto recién creado con las mismas herramientas
+que usan los proyectos de `angular-ufh`, el repositorio de estudio de este
+curso (una carpeta numerada por parte: `02-bases`, `03-gifs-app`…
+`09-teslo-shop`). Al terminarla, el
 proyecto tiene el formato del código automático (Prettier y ESLint), Tailwind
 CSS con daisyUI, la clave de la API fuera del navegador (detrás de un proxy) y
 un `Dockerfile` para publicarlo. Son pasos mecánicos: cada uno enlaza el módulo
@@ -73,6 +75,9 @@ y un script para crear la carpeta de un módulo
 ([sección 9](#9-opcional-un-script-para-crear-la-carpeta-de-un-módulo)).
 
 ## Lista de control
+
+Nueve pasos, tres de ellos opcionales. La tabla dice qué deja hecho cada uno y
+cuándo se puede saltar; es para marcar el avance, no para leerla de corrido.
 
 | Paso | Qué queda hecho                                                   | Se puede saltar si...                      |
 | ---- | ----------------------------------------------------------------- | ------------------------------------------ |
@@ -739,6 +744,11 @@ en ese momento.
 
 ## 6. Documentar el proyecto
 
+Un proyecto sin documentar sólo lo entiende quien lo hizo, y sólo mientras se
+acuerda. Este paso deja escrito cómo se ejecuta y cómo se publica, en el
+README y, dentro de `angular-ufh`, en los lugares que el repositorio ya tiene
+para eso.
+
 **6.1. README del proyecto.** Vale para los dos casos: una sección *Code
 style* (los scripts del paso 1) y una sección *Deployment* con la configuración
 del servicio de publicación (la tabla del paso 5.1), la variable de la clave y
@@ -799,8 +809,8 @@ paso, está en el
 
 ## 7. Opcional: cursores propios
 
-Este paso no es parte de la receta obligatoria: el proyecto funciona igual sin
-él. Es un detalle de identidad que todos los proyectos de Angular del
+**Este paso no es parte de la receta obligatoria: el proyecto funciona igual
+sin él.** Es un detalle de identidad que todos los proyectos de Angular del
 repositorio comparten, así que si quieres que el nuevo se vea como los demás,
 aquí está cómo.
 

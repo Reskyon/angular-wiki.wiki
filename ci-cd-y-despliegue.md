@@ -1,12 +1,14 @@
 # CI/CD y despliegue
 
-Esta página acompaña a la [guía de estudio](study-guide); allí están el
-mapa general y la ruta recomendada. Aquí no se estudia Angular: se explica
-**cómo llega todo lo que se escribe hasta internet**, es decir, cómo las siete
+**Una aplicación que sólo corre en tu computadora no existe para nadie más.**
+Esta página acompaña a la [guía de estudio](study-guide); allí están el mapa
+general y la ruta recomendada. Aquí no se estudia Angular: se explica **cómo
+llega todo lo que se escribe hasta internet**, es decir, cómo las ocho
 aplicaciones de ejemplo del repositorio de estudio `angular-ufh` (de `02-bases`
-a `08-maps-app`, una por parte de la guía) y esta misma wiki terminan publicadas
-en un dominio, cómo está montado todo y cómo se protegen las claves de API.
-Sirve para repasar y para contarlo en una entrevista o en una charla técnica.
+a `09-teslo-shop`, una por parte de la guía; la última todavía en construcción)
+y esta misma wiki terminan publicadas en un dominio, cómo está montado todo y
+cómo se protegen las claves de API. Sirve para repasar y para contarlo en una
+entrevista o en una charla técnica.
 
 **Para quién es.** Para quien terminó una aplicación de Angular y quiere
 publicarla, y para quien quiere entender un flujo de despliegue de punta a
@@ -33,40 +35,42 @@ protegen las claves (P5) y la GitHub Action línea por línea (P6).
 <!-- study-guide:section:platform-p1-panorama -->
 ## Módulo P1: El panorama completo
 
+**Editas un archivo y minutos después cambia una página en internet; si no ves
+el conjunto, parece magia.** Este módulo pone en un solo dibujo los dos
+repositorios, las ocho aplicaciones, las dos wikis y el sitio web, y nombra
+cada herramienta por lo que hace.
+
 ### El problema que resuelve
 
-Hay dos repositorios, siete aplicaciones, una wiki privada, otra pública y un
-sitio web de la wiki. Si no ves el conjunto, parece magia: editas un archivo
-y minutos después cambia una página en internet. Este módulo pone todas las
-piezas en un solo dibujo.
+Hay dos repositorios, ocho aplicaciones, una wiki privada, otra pública y un
+sitio web de la wiki. Cada pieza es simple por separado; lo difícil es tener
+el conjunto en la cabeza cuando algo falla. Este módulo pone todas las piezas
+en un solo dibujo.
 
 ### Las tres herramientas, en una frase cada una
 
-- **GitHub Action**: un script que GitHub ejecuta solo cuando pasa algo en el
-  repositorio (aquí, cuando editas la wiki). No hay que lanzarlo a mano.
-- **Coolify**: un panel instalado en el servidor. Toma el código de un
-  repositorio, lo compila y lo deja publicado en un dominio.
-- **MkDocs**: un programa que convierte páginas Markdown (las de la wiki) en un
-  sitio web.
+Tres herramientas hacen el trabajo visible. Una **GitHub Action** es un script
+que GitHub ejecuta solo cuando pasa algo en el repositorio (aquí, cuando editas
+la wiki); no hay que lanzarlo a mano. **Coolify** es un panel instalado en el
+servidor que toma el código de un repositorio, lo compila y lo deja publicado
+en un dominio. Y **MkDocs** es un programa que convierte páginas Markdown (las
+de la wiki) en un sitio web.
 
 Debajo de ellas hay tres piezas más, que son la infraestructura del autor y se
-pueden cambiar por otras sin que cambie la idea:
-
-- **El servidor**: un servidor virtual (VPS, *virtual private server*)
-  alquilado en Hetzner, con Linux y Docker. Coolify está instalado ahí. Podría
-  ser cualquier máquina con Docker.
-- **Cloudflare**: el DNS de los dominios `reskyon.com`. Además hace de
-  intermediario (*proxy*) con HTTPS entre el navegador y el servidor. Podría
-  ser el DNS de tu registrador.
-- **Traefik**: el proxy que Coolify instala en el servidor para repartir cada
-  dominio a su contenedor y pedir los certificados. No se configura a mano;
-  viene con Coolify.
+pueden cambiar por otras sin que cambie la idea. **El servidor** es un servidor
+virtual (VPS, *virtual private server*) alquilado en Hetzner, con Linux y
+Docker, donde está instalado Coolify; podría ser cualquier máquina con Docker.
+**Cloudflare** es el DNS de los dominios `reskyon.com` y además hace de
+intermediario (*proxy*) con HTTPS entre el navegador y el servidor; podría ser
+el DNS de tu registrador. Y **Traefik** es el proxy que Coolify instala en el
+servidor para repartir cada dominio a su contenedor y pedir los certificados;
+no se configura a mano, viene con Coolify.
 
 ### Los dos repositorios
 
 | Repositorio | Visibilidad | Qué contiene |
 | ----------- | ----------- | ------------ |
-| `Reskyon/angular-ufh` | Privado | El **código** de los proyectos (`01-…` a `08-…`), la GitHub Action `mirror-wiki.yml` y su **wiki privada**, que es la copia que manda (la *source of truth*): si las dos wikis difieren, vale esta |
+| `Reskyon/angular-ufh` | Privado | El **código** de los proyectos (`01-…` a `09-…`), la GitHub Action `mirror-wiki.yml` y su **wiki privada**, que es la copia que manda (la *source of truth*): si las dos wikis difieren, vale esta |
 | `Reskyon/angular-wiki` | Público | Una **copia de sólo lectura** de la wiki, más lo necesario para construir el sitio web: `Dockerfile`, `wiki-ref` y la carpeta `site/` |
 
 ```text
@@ -79,6 +83,7 @@ Reskyon/angular-ufh  (privado)
 ├── 06-reactive-forms-app/        ──► angular-forms.reskyon.com
 ├── 07-lifecycle-hooks/           ──► angular-lifecycle.reskyon.com
 ├── 08-maps-app/                  ──► angular-maps.reskyon.com
+├── 09-teslo-shop/                ──► angular-teslo.reskyon.com (en construcción)
 ├── .github/workflows/
 │   └── mirror-wiki.yml           copia la wiki y avisa al sitio
 └── (wiki privada)                Reskyon/angular-ufh.wiki   ← se edita aquí
@@ -105,7 +110,7 @@ Reskyon/angular-wiki  (público)
                                  ▼              ▼
                          ┌─────────────┐   ┌──────────────────────┐
                          │   Coolify   │   │  GitHub Action       │
-                         │ (7 apps)    │   │  mirror-wiki.yml     │
+                         │ (8 apps)    │   │  mirror-wiki.yml     │
                          └──────┬──────┘   └─────┬──────────┬─────┘
                                 │                │          │
                                 │                ▼          ▼
@@ -116,8 +121,8 @@ Reskyon/angular-wiki  (público)
                                 ▼                           ▼
                    angular-basics / -gifs /          ┌─────────────┐
                    -country / -pipes / -forms /      │   Coolify   │
-                   -lifecycle / -maps .reskyon.com   │ (sitio wiki)│
-                                                     └──────┬──────┘
+                   -lifecycle / -maps / -teslo       │ (sitio wiki)│
+                   .reskyon.com                      └──────┬──────┘
                                                             ▼
                                                  angular-wiki.reskyon.com
 ```
@@ -130,8 +135,9 @@ Dos flujos independientes, que sólo comparten dónde viven los archivos:
 
 ### Qué es CI y qué es CD aquí
 
-Haces `push` y, sin que toques nada, algo compila tu cambio y te avisa si está
-roto. Eso es integración continua (*continuous integration*, CI). Si además lo
+Las dos siglas describen cosas que ya pasan en este proyecto, aunque no
+completas. Haces `push` y, sin que toques nada, algo compila tu cambio y te
+avisa si está roto. Eso es integración continua (*continuous integration*, CI). Si además lo
 publica solo en internet, eso es despliegue continuo (*continuous deployment*,
 CD). En este proyecto pasan los dos, pero no completos: la tabla dice dónde.
 
@@ -170,6 +176,12 @@ ella se pierde. Una sola fuente de verdad evita que dos copias diverjan.
 
 <!-- study-guide:section:platform-p2-wiki-ci-cd -->
 ## Módulo P2: De la edición de la wiki al sitio web
+
+**Un sitio que hay que publicar a mano se queda viejo; uno que se publica solo
+necesita un camino sin huecos.** Este módulo sigue ese camino paso a paso,
+desde que guardas una página de la wiki hasta que Nginx sirve el HTML, y
+explica las tres piezas que lo hacen posible: la Action, `wiki-ref` y
+`prepare.py`.
 
 ### El problema que resuelve
 
@@ -236,17 +248,17 @@ ese repositorio (Vercel, Netlify, un webhook propio) hace el resto.
 
 ### Por qué existe `wiki-ref`
 
-El sitio se construye a partir de la **wiki**, pero Coolify sólo sabe reaccionar
-a cambios en el **repositorio** (no en su wiki). `wiki-ref` es el puente:
-la Action escribe ahí el commit de la wiki, eso es un `push` a `main` del
-repositorio, y Coolify lo ve y reconstruye.
+Coolify no mira la wiki: mira el repositorio. El sitio se construye a partir
+de la **wiki**, pero Coolify sólo sabe reaccionar a cambios en el
+**repositorio** (no en su wiki). `wiki-ref` es el puente: la Action escribe
+ahí el commit de la wiki, eso es un `push` a `main` del repositorio, y Coolify
+lo ve y reconstruye.
 
-Dos ventajas:
-
-- **Es idempotente:** si el archivo ya contiene ese commit, la Action no crea
-  ningún commit nuevo y no hay un despliegue de más.
-- **Es reproducible:** el sitio siempre se construye desde un commit concreto
-  de la wiki (`git checkout <wiki-ref>`), no desde "lo último que haya".
+Ese archivo de una línea trae dos ventajas. **Es idempotente:** si ya
+contiene ese commit, la Action no crea ningún commit nuevo y no hay un
+despliegue de más. **Y es reproducible:** el sitio siempre se construye desde
+un commit concreto de la wiki (`git checkout <wiki-ref>`), no desde "lo
+último que haya".
 
 Se puede ver en el repositorio público: el archivo `wiki-ref` de
 `github.com/Reskyon/angular-wiki` contiene el mismo hash que el último commit
@@ -301,6 +313,7 @@ Consecuencias prácticas:
 
 ### Por qué `--strict`
 
+Un enlace roto en producción es peor que un despliegue que falla.
 `mkdocs build --strict` convierte cualquier aviso en error: un enlace a una
 página que no existe, o a un ancla que no existe, **rompe el build**. El
 resultado práctico es que un error en la wiki nunca llega a producción: el
@@ -388,6 +401,11 @@ turno.
 <!-- study-guide:section:platform-p3-coolify -->
 ## Módulo P3: Cómo se configura todo en Coolify
 
+**Un formulario con diez campos se llena en un minuto y se entiende en una
+hora, y la hora es la que vale cuando algo falla.** Este módulo recorre cada
+campo de Coolify con su razón: por qué un `Dockerfile` por carpeta, por qué
+dos etapas, por qué el puerto 80 y dónde va cada clave.
+
 ### El problema que resuelve
 
 Coolify es la plataforma que construye y publica. Aunque se configura con
@@ -396,10 +414,11 @@ reproducir el montaje o arreglarlo cuando falla.
 
 ### Todas las aplicaciones, un mismo patrón
 
-Hoy son ocho entradas en Coolify: siete aplicaciones de Angular (una por parte
-de la guía, de `02-bases` a `08-maps-app`) y el sitio de la wiki. Todas siguen
-el mismo patrón; la última columna dice qué variable de entorno necesita cada
-una y en qué momento (el porqué está en el
+Hoy son nueve entradas en Coolify: ocho aplicaciones de Angular (una por parte
+de la guía, de `02-bases` a `09-teslo-shop`) y el sitio de la wiki. Todas
+siguen el mismo patrón; la tabla es para volver cuando haga falta un valor
+concreto, y la última columna dice qué variable de entorno necesita cada una y
+en qué momento (el porqué está en el
 [Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy), más
 adelante).
 
@@ -412,6 +431,7 @@ adelante).
 | `06-reactive-forms-app` | `Reskyon/angular-ufh` | `/06-reactive-forms-app` | `angular-forms.reskyon.com` | `REST_COUNTRIES_API_KEY`, de ejecución |
 | `07-lifecycle-hooks` | `Reskyon/angular-ufh` | `/07-lifecycle-hooks` | `angular-lifecycle.reskyon.com` | Ninguna |
 | `08-maps-app` | `Reskyon/angular-ufh` | `/08-maps-app` | `angular-maps.reskyon.com` | `MAPBOX_KEY`, de **build** (*Available at Buildtime*) |
+| `09-teslo-shop` | `Reskyon/angular-ufh` | `/09-teslo-shop` | `angular-teslo.reskyon.com` | Ninguna |
 | Sitio de la wiki | `Reskyon/angular-wiki` | raíz del repositorio | `angular-wiki.reskyon.com` | Ninguna |
 
 Campos comunes de cada aplicación:
@@ -428,13 +448,17 @@ Campos comunes de cada aplicación:
 
 ### Por qué *Base directory* y no un `Dockerfile` en la raíz
 
-El repositorio tiene varios proyectos independientes, cada uno con su
+Un repositorio, muchas aplicaciones: ese es el caso que *Base directory*
+resuelve. El repositorio tiene varios proyectos independientes, cada uno con su
 `package.json`. Un solo `Dockerfile` en la raíz tendría que decidir cuál
 compilar. Con un `Dockerfile` por carpeta y *Base directory*, **un mismo
 repositorio publica varias aplicaciones**, cada una con su propia
 configuración en Coolify.
 
 ### El `Dockerfile` de las aplicaciones Angular
+
+Lo que se publica no es el código: es el resultado de compilarlo. El
+`Dockerfile` lo refleja en dos etapas, una que compila y otra que sirve:
 
 ```text
 etapa 1  node:24-alpine
@@ -479,7 +503,9 @@ explicado en el
 [Módulo C10 de la Parte 4 (Country App)](04-country-app#módulo-c10-la-clave-de-rest-countries-detrás-de-un-proxy).
 `06-reactive-forms-app` usa la misma API y el mismo `nginx.conf.template`, con
 su propia variable `REST_COUNTRIES_API_KEY` en Coolify. `05-pipes-app` y
-`07-lifecycle-hooks` no llaman a ninguna API, así que no tienen variables.
+`07-lifecycle-hooks` no llaman a ninguna API, así que no tienen variables;
+`09-teslo-shop` pide sus productos a una API propia que no lleva clave, así
+que tampoco.
 
 `08-maps-app` es la excepción: su clave es un token **público** de Mapbox, que
 tiene que viajar al navegador porque la librería del mapa pide los mapas desde
@@ -492,6 +518,9 @@ y en la sección
 [«Despliegue de la app» de esa misma parte](08-maps-app#despliegue-de-la-app-qué-tiene-de-diferente).
 
 ### Del dominio al contenedor
+
+Entre el navegador y Nginx hay tres intermediarios, y cada uno tiene un
+trabajo:
 
 ```text
 navegador ──► Cloudflare (DNS + proxy, HTTPS)
@@ -541,7 +570,7 @@ Conocer los límites del montaje es parte de la respuesta:
 
 | Hoy | Mejora posible |
 | --- | -------------- |
-| Cualquier `push` a `main` redespliega las siete apps (*Watch paths* vacíos) | Poner *Watch paths* por carpeta (`03-gifs-app/**`) |
+| Cualquier `push` a `main` redespliega las ocho apps (*Watch paths* vacíos) | Poner *Watch paths* por carpeta (`03-gifs-app/**`) |
 | No hay pruebas ni `lint` automáticos antes de publicar | Una GitHub Action en cada *pull request* con `ng test`, `npm run lint` y `npm run format:check` |
 | Se publica directo desde `main` | Ramas de *preview* o un entorno de *staging* |
 | Sin *health check* | Activarlo, para que Coolify sólo cambie al contenedor nuevo cuando responda |
@@ -628,15 +657,20 @@ del proxy ([Módulo P5](#módulo-p5-proteger-las-claves-env-variables-y-proxy)).
 <!-- study-guide:section:platform-p4-entrevista -->
 ## Módulo P4: Cómo contarlo en una entrevista o charla
 
+**Saber que algo funciona no es lo mismo que poder explicarlo en pocos
+minutos.** Este módulo es un guion para contar el montaje completo a tres
+niveles de detalle, con los dibujos que conviene saber de memoria y las
+preguntas que suelen hacer.
+
 ### El problema que resuelve
 
-Saber que algo funciona no es lo mismo que poder **explicarlo** en pocos
-minutos. Este módulo es un guion para contar el montaje completo, a distintos
-niveles de detalle.
+En una entrevista nadie va a abrir tu panel de Coolify: lo que cuenta es el
+relato. Este módulo es un guion para contar el montaje completo, a distintos
+niveles de detalle, y para reconocer sus límites sin que parezca una excusa.
 
 ### La versión de 30 segundos
 
-> Tengo un repositorio privado con siete aplicaciones Angular y su teoría en una
+> Tengo un repositorio privado con ocho aplicaciones Angular y su teoría en una
 > wiki. Cada `push` a `main` lo despliega Coolify con un Dockerfile por
 > proyecto. La wiki se publica sola: una GitHub Action la copia a un
 > repositorio público y deja anotado el commit en un archivo, lo que hace que
@@ -646,7 +680,7 @@ niveles de detalle.
 ### La versión de 2 minutos (con el dibujo)
 
 1. **Qué hay:** dos repositorios (privado con el código y la wiki fuente;
-   público con la copia y el sitio) y ocho sitios publicados: siete
+   público con la copia y el sitio) y nueve sitios publicados: ocho
    aplicaciones y la wiki.
 2. **El código:** un `push` a `main` → Coolify clona, usa el `Dockerfile` de la
    carpeta (*Base directory*), construye en dos etapas y publica detrás de
@@ -731,6 +765,11 @@ proyecto no redespliegue los demás.
 <!-- study-guide:section:platform-p5-claves -->
 ## Módulo P5: Proteger las claves: `.env`, variables y proxy
 
+**Una clave de API es un texto, y un texto termina donde lo pongas: en git, en
+el navegador o en una imagen de Docker.** Este módulo muestra cómo evitar los
+tres lugares con un proxy, con lo que se cambió en `03-gifs-app` de ejemplo,
+y cuándo una clave pública puede viajar al navegador y una secreta nunca.
+
 ### El problema que resuelve
 
 Casi toda aplicación habla con una API que pide una clave. La clave es un
@@ -757,14 +796,14 @@ Una clave puede vivir en tres sitios, de menos a más seguro:
 3. En el servidor, con un proxy  -> fuera de git y fuera del navegador   (claves secretas, y buena práctica para todas)
 ```
 
-- **`.env`**: un archivo con `NOMBRE=valor`, ignorado por git, que vive sólo
-  en tu computadora. Es el sustituto local de las variables de entorno.
-- **Variable de entorno**: un valor que el sistema le entrega a un programa
-  al arrancar, sin que esté escrito en ningún archivo del proyecto. En Coolify
-  se crean en el panel; en Docker se pasan con `-e`.
-- **Proxy**: un intermediario. El navegador le pide los datos a tu
-  servidor, y tu servidor, que es el único que conoce la clave, se los
-  pide a la API.
+Tres palabras aparecen en los tres niveles. Un **`.env`** es un archivo con
+`NOMBRE=valor`, ignorado por git, que vive sólo en tu computadora: el
+sustituto local de las variables de entorno. Una **variable de entorno** es
+un valor que el sistema le entrega a un programa al arrancar, sin que esté
+escrito en ningún archivo del proyecto; en Coolify se crean en el panel y en
+Docker se pasan con `-e`. Y un **proxy** es un intermediario: el navegador le
+pide los datos a tu servidor, y tu servidor, que es el único que conoce la
+clave, se los pide a la API.
 
 ### Lo que se cambió en `03-gifs-app`
 
@@ -816,8 +855,9 @@ de montar el backend de verdad, con la misma idea.
 
 ### Cómo reproducirlo, paso a paso
 
-Receta para una aplicación Angular servida con Nginx en Docker, como las de
-este repositorio. `NOMBRE_API` es la API; cámbialo por la tuya.
+Son siete pasos, y cada uno cierra una de las puertas por las que una clave se
+escapa. Receta para una aplicación Angular servida con Nginx en Docker, como
+las de este repositorio. `NOMBRE_API` es la API; cámbialo por la tuya.
 
 **1. La clave en `.env`, fuera de git.**
 
@@ -1071,6 +1111,10 @@ pedir cada uno.
 <!-- study-guide:section:platform-p6-action-anatomia -->
 ## Módulo P6: La Action `Mirror wiki`, línea por línea
 
+**Un workflow que no entiendes es un workflow que no te atreves a tocar.**
+Este módulo abre el archivo de la Action y lo lee línea por línea: cuándo
+corre, con qué permisos, dónde viven los secretos y qué hace cada comando.
+
 ### El problema que resuelve
 
 El [Módulo P2](#módulo-p2-de-la-edición-de-la-wiki-al-sitio-web), al
@@ -1088,14 +1132,12 @@ Una GitHub Action **no es un script**. Es un archivo YAML en
 de shell (los bloques `run:`), pero el YAML es quien dice *cuándo* correrlos,
 *dónde* y *con qué permisos*.
 
-La analogía: una receta pegada en la heladera de una cocina ajena.
-
-- **La cocina** es una máquina virtual de GitHub (`runs-on: ubuntu-latest`).
-  Nace vacía, hace lo que dice la receta y se destruye. No queda nada guardado.
-- **La receta** es el YAML, con tres partes: *cuándo cocinar* (`on:`), *qué
-  puede tocar* (`permissions:` y los secretos) y *los pasos* (`steps:`).
-- **Cada paso** es una línea de la receta. Si un paso falla, los siguientes
-  no corren.
+La analogía: una receta pegada en la heladera de una cocina ajena. **La
+cocina** es una máquina virtual de GitHub (`runs-on: ubuntu-latest`): nace
+vacía, hace lo que dice la receta y se destruye, sin que quede nada guardado.
+**La receta** es el YAML, con tres partes: *cuándo cocinar* (`on:`), *qué puede
+tocar* (`permissions:` y los secretos) y *los pasos* (`steps:`). Y **cada
+paso** es una línea de la receta: si uno falla, los siguientes no corren.
 
 Tú no ejecutas nada. GitHub mira el archivo, espera a que ocurra uno de los
 disparadores, y cocina solo.

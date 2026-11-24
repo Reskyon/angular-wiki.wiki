@@ -1,5 +1,6 @@
 # Hoja de atajos de Angular
 
+**La sintaxis se olvida; lo que hace falta es saber dónde mirarla rápido.**
 Esta página es una hoja de atajos (*cheat sheet*): la sintaxis de Angular
 resumida en tablas y ejemplos cortos, para mirar mientras escribes código, sin
 la explicación. La teoría, con los proyectos de ejemplo del repositorio de
@@ -14,19 +15,20 @@ reescritos y puestos al día.
 
 ## Cómo leer esta página
 
-Angular cambió mucho en pocos años, así que hay dos formas de escribir casi
-todo. Aquí cada tema muestra primero la forma **actual** y después, en un
-bloque marcado como **Legacy**, la forma antigua.
-
-- **Actual**: lo que se usa en código nuevo.
-- **Legacy**: la forma antigua. Sigue funcionando y la vas a ver en proyectos
-  existentes y en tutoriales viejos, pero no se usa en código nuevo.
-- **Legacy (obsoleto)**: además, Angular lo marcó oficialmente como obsoleto
-  (*deprecated*) y piensa eliminarlo.
-
-Si un tema no tiene bloque Legacy, es porque sólo existe una forma.
+**Angular cambió mucho en pocos años, así que hay dos formas de escribir casi
+todo.** Aquí cada tema muestra primero la forma **actual**, la que se usa en
+código nuevo, y después, en un bloque marcado como **Legacy**, la forma
+antigua: sigue funcionando y la vas a ver en proyectos existentes y en
+tutoriales viejos, pero no se usa en código nuevo. Cuando el bloque dice
+**Legacy (obsoleto)**, Angular además lo marcó oficialmente como obsoleto
+(*deprecated*) y piensa eliminarlo. Si un tema no tiene bloque Legacy, es
+porque sólo existe una forma.
 
 ## Legacy y actual, de un vistazo
+
+Esta tabla resume en una línea por tema lo que el resto de la página
+desarrolla: es para volver cuando encuentres una forma antigua en código ajeno
+y quieras saber cuál es la actual.
 
 | Tema                      | Legacy                                             | Actual                                            | ¿Obsoleto? |
 | ------------------------- | -------------------------------------------------- | ------------------------------------------------- | ---------- |
@@ -49,6 +51,9 @@ Si un tema no tiene bloque Legacy, es porque sólo existe una forma.
 | Nombres de archivo        | `hero-card.component.ts`, clase `HeroCardComponent` | `hero-card.ts`, clase `HeroCard`                 | No         |
 
 ## Angular CLI
+
+Todo empieza en la terminal: el CLI crea el proyecto, lo sirve, lo compila y
+genera cada pieza.
 
 ```bash
 npm install -g @angular/cli   # instala el CLI
@@ -89,6 +94,10 @@ Banderas útiles:
 > convención del repositorio; las dos formas funcionan igual.
 
 ## Sintaxis de templates
+
+Un template habla con la clase a través de cuatro signos: llaves para mostrar,
+corchetes para que un dato entre, paréntesis para que un evento salga y
+almohadilla para nombrar un elemento.
 
 | Sintaxis                          | Qué hace                                                      |
 | --------------------------------- | ------------------------------------------------------------- |
@@ -184,6 +193,9 @@ heroForm = form(this.model, (hero) => {
 
 ## Control de flujo
 
+Condiciones, listas y alternativas se escriben en el propio HTML con bloques
+`@`, sin importar nada.
+
 ```html
 @if (isAdmin) {
   <button>Borrar</button>
@@ -236,6 +248,9 @@ Variables disponibles dentro de `@for`:
 > `ng generate @angular/core:control-flow`.
 
 ## Comunicación entre componentes
+
+Un componente recibe datos del padre con `input()` y le avisa con `output()`;
+el padre conecta las dos cosas en el template.
 
 ```ts
 export class HeroCard {
@@ -306,6 +321,9 @@ ngAfterViewInit() {
 
 ## Inyección de dependencias
 
+Un componente no crea los servicios que usa: los pide con `inject()` y Angular
+le entrega la instancia ya creada.
+
 ```ts
 export class HeroList {
   private heroService = inject(HeroService)
@@ -338,7 +356,9 @@ export class AppTitleStrategy extends TitleStrategy {}
 
 ## Ciclo de vida
 
-Métodos que Angular llama solo, en este orden, mientras un componente vive:
+Un componente nace, se revisa muchas veces y muere, y Angular avisa en cada
+paso. Estos son los métodos que llama solo, en este orden, mientras un
+componente vive:
 
 | Método                  | Cuándo se llama                                                    |
 | ----------------------- | ------------------------------------------------------------------ |
@@ -380,6 +400,9 @@ medida que ocurren, está en el
 [Módulo LH1 de la Parte 7 (Lifecycle Hooks)](07-lifecycle-hooks#módulo-lh1-el-orden-de-los-hooks-del-ciclo-de-vida).
 
 ## Rutas
+
+Las rutas son un arreglo: cada entrada une una URL con un componente, y el
+enrutador decide cuál dibujar.
 
 ```ts
 export const routes: Routes = [
@@ -815,6 +838,8 @@ No hay forma legacy: `@defer` es nuevo (Angular 17). Antes, lo único que se
 podía cargar más tarde era una ruta completa.
 
 ## Glosario
+
+Las palabras que esta página usa sin explicar, en una línea cada una.
 
 | Término                        | En simple                                                           |
 | ------------------------------ | ------------------------------------------------------------------- |

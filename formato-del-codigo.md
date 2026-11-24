@@ -1,18 +1,17 @@
 # Formato del código
 
-Cuando varias personas (o una sola, en días distintos) escriben código, cada
-archivo termina con un estilo: unas líneas con punto y coma y otras sin él,
-comillas dobles aquí y simples allá. Nada de eso cambia lo que hace el
-programa, pero ensucia los cambios y las revisiones. Esta página explica cómo
-los proyectos de `angular-ufh` (el repositorio de estudio de este curso) dejan
-ese estilo en manos de dos herramientas, para no pensar en él:
-
-- **Prettier** es un formateador: **reescribe** el archivo con un estilo fijo
-  (comillas, punto y coma, ancho de línea, sangría). No opina sobre el código,
-  sólo sobre su forma.
-- **ESLint** es un analizador (*linter*): lee el código y **avisa** de lo que
-  no cumple una regla, con un subrayado en el editor o un error en la
-  terminal, pero no cambia nada por sí solo.
+**El estilo del código no cambia lo que hace el programa, pero decide cuánto
+ruido lleva cada cambio.** Cuando varias personas (o una sola, en días
+distintos) escriben código, cada archivo termina con un estilo: unas líneas
+con punto y coma y otras sin él, comillas dobles aquí y simples allá. Nada de
+eso cambia el resultado, pero ensucia los diffs y las revisiones. Esta página
+explica cómo los proyectos de `angular-ufh` (el repositorio de estudio de este
+curso) dejan ese estilo en manos de dos herramientas, para no pensar en él.
+**Prettier** es un formateador: **reescribe** el archivo con un estilo fijo
+(comillas, punto y coma, ancho de línea, sangría), y no opina sobre el código,
+sólo sobre su forma. **ESLint** es un analizador (*linter*): lee el código y
+**avisa** de lo que no cumple una regla, con un subrayado en el editor o un
+error en la terminal, pero no cambia nada por sí solo.
 
 La convención del repositorio es **comillas simples y sin punto y coma**. Es
 una elección de estilo, no una regla de TypeScript: JavaScript no necesita el
@@ -36,8 +35,9 @@ demás, está en [Plantilla de un proyecto nuevo](nuevo-proyecto).
 
 ### A nivel de repositorio (lo que hay)
 
-Hay **un solo** `.prettierrc` (el archivo de configuración de Prettier) en la
-raíz del repositorio:
+Una sola configuración para todos los proyectos evita que cada uno derive por
+su lado. Hay **un solo** `.prettierrc` (el archivo de configuración de
+Prettier) en la raíz del repositorio:
 
 ```json
 {
@@ -135,11 +135,11 @@ proyecto (`npm install -D prettier`); la extensión de VS Code no alcanza.
 
 ### ESLint: la regla de "sin punto y coma"
 
-Prettier ya quita los puntos y coma al formatear. ESLint se suma para que la
-regla sea **visible**: si alguien guarda un archivo sin formatearlo, el editor
-lo subraya y `npm run lint` lo marca. Está en `04-country-app` y en todos los
-proyectos siguientes (`05` a `08`); `02-bases` y `03-gifs-app` sólo tienen
-Prettier. Para repetirlo en otro proyecto (**a nivel de proyecto**, porque el
+Una regla que nadie ve no se cumple. Prettier ya quita los puntos y coma al
+formatear; ESLint se suma para que la regla sea **visible**: si alguien guarda
+un archivo sin formatearlo, el editor lo subraya y `npm run lint` lo marca.
+Está en `04-country-app` y en todos los proyectos siguientes (`05` a `09`);
+`02-bases` y `03-gifs-app` sólo tienen Prettier. Para repetirlo en otro proyecto (**a nivel de proyecto**, porque el
 repositorio no tiene un `package.json` raíz):
 
 ```bash
@@ -185,6 +185,8 @@ quita. Con la extensión **ESLint** (`dbaeumer.vscode-eslint`) aparecen
 subrayados en el editor.
 
 ### Cosas a tener en cuenta
+
+Cuatro detalles que no se ven hasta que muerden.
 
 - **`endOfLine: "auto"`:** los archivos de texto terminan cada línea con un
   carácter invisible, que es distinto en Windows (CRLF) y en macOS y Linux
