@@ -1,13 +1,22 @@
 # Guía de estudio
 
-Índice de la **Guía de Angular: de básico a intermedio**, que se basa en los
-ejercicios del curso [Angular: De cero a experto](https://www.udemy.com/course/angular-fernando-herrera/)
+**Un curso de Angular se aprovecha más con un mapa en la mano: saber qué viene,
+por qué viene en ese orden y dónde volver cuando algo no cierra.** Esta página
+es ese mapa. Es el índice de la **Guía de Angular: de básico a intermedio**,
+que se basa en los ejercicios del curso
+[Angular: De cero a experto](https://www.udemy.com/course/angular-fernando-herrera/)
 de Fernando Herrera en Udemy. La guía enseña TypeScript y Angular desde cero
-siguiendo los proyectos de `angular-ufh`, el repositorio de estudio del curso.
-No reemplaza la documentación oficial: explica qué problema resuelve cada
-concepto, cómo funciona por dentro y cómo se ve en el código del curso. Esta
-página es el índice: qué hay, en qué orden conviene leerlo y dónde está cada
-módulo.
+siguiendo los proyectos de `angular-ufh`, el repositorio de estudio del curso,
+una carpeta numerada por parte. No reemplaza la documentación oficial: explica
+qué problema resuelve cada concepto, cómo funciona por dentro y cómo se ve en
+el código del curso. Aquí encuentras qué hay, en qué orden conviene leerlo y
+dónde está cada módulo.
+
+> **Estado, 24 de noviembre de 2026.** Las nueve partes tienen su página. Las
+> Partes 1 a 8 están completas; la Parte 9 (Teslo Shop) está en construcción y
+> sus módulos se agregan al final de su página a medida que la tienda avanza.
+>
+> **Lo que viene:** los siguientes pasos de la tienda de la Parte 9.
 
 > Regla de lectura: primero mira el ejemplo (la aplicación publicada o el
 > código que muestra la página), después lee la teoría del módulo y al final
@@ -15,25 +24,30 @@ módulo.
 
 ## Cómo usar esta guía
 
-**Partes y páginas.** El curso está dividido en **partes**, y cada parte
-construye un proyecto de principio a fin: la Parte 1 son ejemplos de
-TypeScript, la Parte 3 una galería de GIFs, la Parte 8 un mapa, la Parte 9 una tienda. Cada parte
-tiene **su propia página** en esta wiki, con el mismo nombre que la carpeta del
-proyecto en el repositorio (`01-typescript-intro/` →
-[01-typescript-intro](01-typescript-intro)). Además hay cinco páginas que no
-son partes sino referencia: [CI/CD y despliegue](ci-cd-y-despliegue), la
-[hoja de atajos](cheatsheet), el [formato del código](formato-del-codigo), la
-[plantilla de un proyecto nuevo](nuevo-proyecto) y las
-[preguntas y respuestas de entrevista](entrevista-angular), que repasan todo el
-curso por nivel de experiencia.
+La guía está organizada igual que el curso: una aplicación por parte, un paso
+de esa aplicación por módulo. Si entiendes esas dos palabras, sabes moverte
+por toda la wiki.
+
+**Partes y páginas.** Cada **parte** construye un proyecto de principio a fin:
+la Parte 1 son ejemplos de TypeScript, la Parte 3 una galería de GIFs, la
+Parte 8 un mapa, la Parte 9 una tienda. Cada parte tiene **su propia página**
+en esta wiki, con el mismo nombre que la carpeta del proyecto en el repositorio
+(`01-typescript-intro/` → [01-typescript-intro](01-typescript-intro)). Además
+hay cinco páginas que no son partes sino referencia: [CI/CD y
+despliegue](ci-cd-y-despliegue), la [hoja de atajos](cheatsheet), el [formato
+del código](formato-del-codigo), la [plantilla de un proyecto
+nuevo](nuevo-proyecto) y las [preguntas y respuestas de
+entrevista](entrevista-angular), que repasan todo el curso por nivel de
+experiencia.
 
 **Módulos.** Cada página se divide en **módulos**, y cada módulo es un paso del
-proyecto, que se lee en orden: el problema que resuelve, el código del
+proyecto que se lee en orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
 entrevista. En la Parte 1 los módulos van numerados (Módulo 1, 2… 11) y cada
 uno es un archivo de `src/topics/` con el mismo número. En las partes de
 Angular, cada parte tiene su propia letra, para que un módulo se pueda citar
-desde cualquier página sin confundirlo con otro:
+desde cualquier página sin confundirlo con otro. Esta tabla es para volver a
+consultarla cuando una página cite un prefijo que no recuerdas:
 
 | Prefijo | Página                                        | Ejemplo                                    |
 | ------- | --------------------------------------------- | ------------------------------------------ |
@@ -49,17 +63,20 @@ desde cualquier página sin confundirlo con otro:
 
 Cuando una página dice «el Módulo G15 de la Parte 3», es eso: la página
 `03-gifs-app`, sección «Módulo G15». En la Parte 3 hay una excepción al orden
-numérico: el Módulo G8 (desplegar) va **al final de la página, después del
-G15**, a propósito. La clave de la API se cuenta primero tal como se escribió
-(G5), después protegida con un proxy (G15) y recién entonces se publica la
-aplicación (G8). Esta guía respeta ese orden.
+numérico, y es a propósito: el Módulo G8 (desplegar) va **al final de la
+página, después del G15**. La razón es el orden en que conviene aprenderlo: la
+clave de la API se cuenta primero tal como se escribió (G5), después protegida
+con un proxy (G15) y recién entonces se publica la aplicación (G8), porque
+publicar una app con la clave a la vista es el error que el G15 enseña a
+evitar. Esta guía respeta ese orden.
 
 **Preguntas de entrevista.** Cada módulo termina con preguntas de nivel senior,
-cada una con su respuesta visible debajo. Intenta responder antes de leerla.
+cada una con su respuesta visible debajo. El ejercicio es responder antes de
+leerla: si la respuesta te sorprende, ese módulo merece una segunda lectura.
 
-**Cómo ejecutar los ejemplos.** Cada página muestra el código completo de lo
-que explica, así que puedes reproducirlo en tu propio proyecto de Angular: cómo
-crearlo está en el
+**Cómo ejecutar los ejemplos.** No necesitas el repositorio para seguir la
+guía. Cada página muestra el código completo de lo que explica, así que puedes
+reproducirlo en tu propio proyecto de Angular: cómo crearlo está en el
 [Módulo A2 de la Parte 2](02-bases#módulo-a2-crear-un-proyecto-con-ng-new) y
 cómo dejarlo con las mismas herramientas que los del curso, en
 [Plantilla de un proyecto nuevo](nuevo-proyecto). Las aplicaciones terminadas
@@ -70,20 +87,22 @@ ejecuta desde dentro: `cd 03-gifs-app`, `npm install` y `npm start` (en la
 Parte 1, `npm run dev`); el `README.md` de cada proyecto dice qué más necesita,
 por ejemplo una clave de API en un archivo `.env`.
 
-**Si algo no cierra.** Rómpelo a propósito y mira qué error aparece: en la
-Parte 1 cambia el archivo del tópico y ejecuta `npx tsc` (`tsc` es el
-compilador de TypeScript; la
+**Si algo no cierra.** El compilador es el mejor profesor: rómpelo a propósito
+y mira qué error aparece. En la Parte 1 cambia el archivo del tópico y ejecuta
+`npx tsc` (`tsc` es el compilador de TypeScript; la
 [Introducción de la Parte 1](01-typescript-intro#introducción-qué-es-typescript)
 explica qué es y qué hace); en los proyectos de Angular, cambia el componente y
-ejecuta `ng build`. El compilador es el mejor profesor. Si lo que ves en la
-documentación oficial o en un tutorial no coincide con la página, ten en
-cuenta que los ejemplos usan **Angular 22**, la versión actual, y que Angular
-cambió mucho en pocos años: la [hoja de atajos](cheatsheet) muestra la forma
-actual y la antigua de cada cosa, una al lado de la otra. Y si un módulo usa
-algo que todavía no entiendes, el módulo que enlaza suele ser la pieza que
-falta.
+ejecuta `ng build`. Si lo que ves en la documentación oficial o en un tutorial
+no coincide con la página, ten en cuenta que los ejemplos usan **Angular 22**,
+la versión actual, y que Angular cambió mucho en pocos años: la [hoja de
+atajos](cheatsheet) muestra la forma actual y la antigua de cada cosa, una al
+lado de la otra. Y si un módulo usa algo que todavía no entiendes, el módulo
+que enlaza suele ser la pieza que falta.
 
 ## Páginas
+
+Una fila por página, con lo que cubre en una línea, para decidir dónde entrar
+cuando buscas un tema concreto.
 
 | Página                                                   | Proyecto               | Qué cubre                                                                     |
 | -------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
@@ -104,10 +123,12 @@ falta.
 
 ## Mapa general
 
-Cada carpeta del repositorio con su página y sus módulos, en el orden en que
-se leen. Las tres páginas de referencia (hoja de atajos, formato del código y
-plantilla de un proyecto nuevo) no tienen carpeta ni módulos y no aparecen
-aquí.
+Todo el curso cabe en un árbol. Cada carpeta del repositorio aparece con su
+página y sus módulos, en el orden en que se leen, así que esta vista sirve
+para dos cosas: ver de un vistazo cuánto falta y encontrar el módulo exacto
+que cubre un tema. Las tres páginas de referencia (hoja de atajos, formato
+del código y plantilla de un proyecto nuevo) no tienen carpeta ni módulos y
+no aparecen aquí.
 
 ```text
 angular-ufh/
@@ -237,8 +258,10 @@ angular-ufh/
 ## Ruta recomendada
 
 El orden en que conviene leer las partes y, dentro de cada una, sus módulos.
-La columna «Etapa» es el número o el prefijo del módulo en su página; la de
-«Resultado esperado», lo que tienes que poder hacer al terminarlo.
+Cada tabla dice, por módulo, qué tienes que poder hacer al terminarlo: si al
+cerrar un módulo no puedes hacer lo que dice la columna «Resultado esperado»,
+vuelve a leerlo antes de seguir. La columna «Etapa» es el número o el prefijo
+del módulo en su página.
 
 **Parte 1: TypeScript** ([01-typescript-intro](01-typescript-intro))
 

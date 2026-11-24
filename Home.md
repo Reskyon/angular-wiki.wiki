@@ -4,22 +4,39 @@
 > [Angular: De cero a experto](https://www.udemy.com/course/angular-fernando-herrera/)
 > de Fernando Herrera en Udemy.
 
-Esta wiki es una guía para aprender **TypeScript y Angular desde cero**,
-escrita en español mientras se seguía ese curso. Es para quien quiere
-aprender Angular, repasar un concepto concreto o preparar una entrevista:
-cada tema se explica con un caso real, el código completo y preguntas de
-entrevista con su respuesta. **Si llegas por primera vez**, abre la
-[Guía de estudio](study-guide) y empieza por la Parte 1; si buscas un tema
-puntual, la navegación de abajo lo ubica.
+**Angular se aprende construyendo aplicaciones completas, no leyendo la
+documentación de punta a punta.** Esta wiki es el cuaderno de ese recorrido:
+una guía en español para aprender **TypeScript y Angular desde cero**,
+escrita mientras se seguía el curso. Cada tema parte de un caso real, muestra
+el código completo y termina con preguntas de entrevista que llevan su
+respuesta a la vista. Sirve para tres cosas: aprender Angular en orden,
+repasar un concepto puntual y preparar una entrevista técnica.
 
-La guía está dividida en **partes**. Cada parte construye una aplicación
-pequeña de principio a fin (una galería de GIFs, un buscador de países, un
-mapa…) y tiene su propia página, con un **módulo** por cada paso de esa
-aplicación. Las aplicaciones terminadas están publicadas en internet (tabla
-al final) para que puedas ver funcionando lo que cada página explica. Los
-ejemplos están escritos con **Angular 22**, la versión actual.
+> **Estado, 24 de noviembre de 2026.** Las Partes 1 a 8 están completas y
+> cada aplicación está publicada en internet. La Parte 9 (Teslo Shop) está en
+> construcción: el frente de la tienda ya está publicado, pero la API de
+> productos todavía corre sólo en la máquina de quien la desarrolla, así que la
+> portada publicada no muestra productos reales.
+>
+> **Lo que viene:** los siguientes pasos de la tienda, que se agregan al final
+> de la página de la Parte 9 a medida que se construyen.
+
+**Si llegas por primera vez**, abre la [Guía de estudio](study-guide) y empieza
+por la Parte 1. Si buscas un tema puntual, la navegación de abajo lo ubica.
+
+La guía está dividida en **partes**, y cada parte construye una aplicación
+pequeña de principio a fin: una galería de GIFs, un buscador de países, un
+mapa, una tienda. Cada parte tiene su propia página, con un **módulo** por cada
+paso de esa aplicación: primero el problema que resuelve, después el código del
+repositorio, cómo funciona por dentro, los errores típicos y las preguntas de
+entrevista. Las aplicaciones terminadas están publicadas en internet (tabla al
+final), así que puedes tener abierta la aplicación mientras lees la página que
+la explica. Los ejemplos están escritos con **Angular 22**, la versión actual.
 
 ## Navegación
+
+El orden de las partes es el orden del curso: cada una usa lo que la anterior
+dejó resuelto.
 
 - [Guía de estudio](study-guide): el índice. Cómo usar la guía, la tabla de
   páginas, el mapa de todos los módulos y la ruta recomendada.
@@ -76,31 +93,35 @@ ejemplos están escritos con **Angular 22**, la versión actual.
 
 ## Sitios publicados
 
-Cada parte termina con una aplicación publicada en internet (la Parte 9, que
-sigue en construcción, todavía no). Ábrela mientras lees la página: cada módulo describe algo que se puede ver ahí.
+Leer sobre una aplicación y tenerla abierta al lado son dos experiencias
+distintas: cada módulo describe algo que se puede ver, tocar y romper en el
+sitio publicado. Ábrelo mientras lees la página.
 
-| Parte                       | Proyecto                 | Sitio publicado                                                               |
-| --------------------------- | ------------------------ | ----------------------------------------------------------------------------- |
-| Parte 2: Angular            | `02-bases/`              | [angular-basics.reskyon.com](https://angular-basics.reskyon.com/)             |
-| Parte 3: GIFs App           | `03-gifs-app/`           | [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/)                 |
-| Parte 4: Country App        | `04-country-app/`        | [angular-country.reskyon.com](https://angular-country.reskyon.com/)           |
-| Parte 5: Pipes App          | `05-pipes-app/`          | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic)          |
-| Parte 6: Reactive Forms App | `06-reactive-forms-app/` | [angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic) |
-| Parte 7: Lifecycle Hooks    | `07-lifecycle-hooks/`    | [angular-lifecycle.reskyon.com](https://angular-lifecycle.reskyon.com/)       |
-| Parte 8: Maps App           | `08-maps-app/`           | [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen)       |
-| Parte 9: Teslo Shop         | `09-teslo-shop/`         | Todavía no está desplegado                                                    |
+| Parte                       | Proyecto                 | Sitio publicado                                                                   |
+| --------------------------- | ------------------------ | --------------------------------------------------------------------------------- |
+| Parte 2: Angular            | `02-bases/`              | [angular-basics.reskyon.com](https://angular-basics.reskyon.com/)                 |
+| Parte 3: GIFs App           | `03-gifs-app/`           | [angular-gifs.reskyon.com](https://angular-gifs.reskyon.com/)                     |
+| Parte 4: Country App        | `04-country-app/`        | [angular-country.reskyon.com](https://angular-country.reskyon.com/)               |
+| Parte 5: Pipes App          | `05-pipes-app/`          | [angular-pipes.reskyon.com](https://angular-pipes.reskyon.com/basic)              |
+| Parte 6: Reactive Forms App | `06-reactive-forms-app/` | [angular-forms.reskyon.com](https://angular-forms.reskyon.com/reactive/basic)     |
+| Parte 7: Lifecycle Hooks    | `07-lifecycle-hooks/`    | [angular-lifecycle.reskyon.com](https://angular-lifecycle.reskyon.com/)           |
+| Parte 8: Maps App           | `08-maps-app/`           | [angular-maps.reskyon.com](https://angular-maps.reskyon.com/fullscreen)           |
+| Parte 9: Teslo Shop         | `09-teslo-shop/`         | [angular-teslo.reskyon.com](https://angular-teslo.reskyon.com/) (en construcción) |
 
 La Parte 1 (`01-typescript-intro/`) no se publica: no es una página, sino una
 colección de ejemplos cuyo resultado se ve en la consola del navegador al
-ejecutarla en local.
+ejecutarla en local. La Parte 9 está publicada a medias: el frente de la
+tienda carga, pero los productos salen de una API que todavía no está en
+internet, así que la portada no los muestra.
 
 ## Dónde está todo
 
-La columna «Proyecto» de la tabla es la carpeta de `angular-ufh`, el
-repositorio de estudio donde vive el código de cada parte, una carpeta
-numerada por parte. La wiki se escribe en ese repositorio y se publica como
-sitio web en [angular-wiki.reskyon.com](https://angular-wiki.reskyon.com/) y
-como wiki pública en
+Todo el código vive en un solo lugar. La columna «Proyecto» de la tabla es la
+carpeta de `angular-ufh`, el repositorio de estudio donde está el código de
+cada parte, una carpeta numerada por parte. La wiki se escribe en ese
+repositorio y se publica como sitio web en
+[angular-wiki.reskyon.com](https://angular-wiki.reskyon.com/) y como wiki
+pública en
 [github.com/Reskyon/angular-wiki](https://github.com/Reskyon/angular-wiki/wiki);
 las dos copias son de sólo lectura. Cada página muestra el código completo de
 lo que explica, así que no hace falta el repositorio para seguirla.
