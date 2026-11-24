@@ -1,7 +1,9 @@
 # Parte 9: Teslo Shop
 
-Una tienda en línea de ropa, hecha paso a paso. Esta parte arma el **frente de
-la tienda** (*store front*): la portada con la lista de productos, un navbar
+**Una tienda es la aplicación más completa del curso, y esta parte la
+construye desde la primera ruta.** Es una tienda en línea de ropa, hecha paso
+a paso, y empieza por el **frente de la tienda** (*store front*): la portada
+con la lista de productos, un navbar
 que se adapta al celular, las rutas por género (hombre, mujer, niños) y el
 servicio que pide los productos a una API. La tienda sigue en construcción: lo
 que se explica aquí es lo que ya está hecho, y cada módulo nuevo se agrega al
@@ -19,12 +21,15 @@ para los estilos) y daisyUI (componentes ya diseñados sobre Tailwind), con el
 tema `cyberpunk`; cómo se instalan está en el
 [Módulo C1 de la Parte 4 (Country App)](04-country-app#módulo-c1-instalar-tailwind-css-y-daisyui).
 
-**Proyecto:** `09-teslo-shop/`. **Sitio publicado:** todavía no está
-desplegado. Para verla funcionando, clona el repositorio y usa `npm install` y
-`npm start` dentro de la carpeta (`http://localhost:4200/`). Los productos se
-piden a una API que corre en tu máquina (`http://localhost:3000/api`); por
-ahora la portada todavía no dibuja lo que responde, sólo una tarjeta de
-ejemplo, y la respuesta se ve en la consola del navegador.
+**Proyecto:** `09-teslo-shop/`. **Sitio publicado:**
+[angular-teslo.reskyon.com](https://angular-teslo.reskyon.com/), en
+construcción: el frente de la tienda carga, pero los productos salen de una
+API que todavía no está en internet, así que la portada publicada no los
+muestra. Para verla completa, clona el repositorio y usa `npm install` y
+`npm start` dentro de la carpeta (`http://localhost:4200/`), con la API
+corriendo en tu máquina (`http://localhost:3000/api`); por ahora la portada
+todavía no dibuja lo que responde, sólo una tarjeta de ejemplo, y la
+respuesta se ve en la consola del navegador.
 
 **Para seguirlo en tu propio proyecto.** Nada de esta parte depende del
 repositorio: en cualquier proyecto de Angular 22 con Tailwind y daisyUI puedes
@@ -74,6 +79,10 @@ y `rxResource`, en el
 <!-- study-guide:section:teslo-t1-routes-and-layout -->
 
 ## Módulo T1: Rutas con un layout compartido y carga perezosa
+
+**El navbar de una tienda se escribe una vez, aunque aparezca en todas las
+páginas.** Este módulo arma las rutas con un layout que lo dibuja y deja un
+hueco para la página hija, y carga cada página sólo cuando alguien la visita.
 
 ### El problema
 
@@ -257,6 +266,10 @@ que coincide.
 <!-- study-guide:section:teslo-t2-responsive-navbar -->
 
 ## Módulo T2: Un navbar que se adapta al celular
+
+**Un mismo menú tiene que caber en un celular y en un monitor, sin escribir
+los enlaces dos veces.** Este módulo lo resuelve con los prefijos de tamaño
+de Tailwind, un `input()` para el punto de corte y una plantilla reutilizable.
 
 ### El problema
 
@@ -461,6 +474,10 @@ una señal sobraría.
 
 ## Módulo T3: Fuentes y animación propias en Tailwind
 
+**Tailwind trae cientos de utilidades, pero no tu fuente ni tu animación.**
+Este módulo se las enseña una sola vez, con `@font-face` y `@theme`, y desde
+ahí se usan como cualquier otra clase.
+
 ### El problema
 
 Quieres que toda la tienda se vea con una tipografía de marca (Montserrat) y
@@ -585,6 +602,11 @@ nombre. Tailwind genera la clase `animate-nombre` y se usa como cualquier otra.
 <!-- study-guide:section:teslo-t4-api-types-and-service -->
 
 ## Módulo T4: Los tipos de la API y el servicio de productos
+
+**La lista de productos vive en otra máquina, y traerla bien pide tres
+piezas.** Este módulo describe la respuesta de la API con interfaces,
+concentra la petición en un servicio y la lee desde la portada con
+`rxResource`.
 
 ### El problema
 

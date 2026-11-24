@@ -1,7 +1,9 @@
 # Parte 7: Lifecycle Hooks
 
-Una aplicación pequeña para ver **cuándo** hace Angular cada cosa con un
-componente: cuándo lo crea, cuándo lo revisa y cuándo lo destruye. Esos
+**Angular hace una docena de cosas con un componente antes de que lo veas, y
+las hace siempre en el mismo orden.** Esta parte es una aplicación pequeña
+para ver **cuándo** hace Angular cada cosa con un componente: cuándo lo crea,
+cuándo lo revisa y cuándo lo destruye. Esos
 momentos se llaman **hooks del ciclo de vida** (*lifecycle hooks*): métodos con
 un nombre fijo (`ngOnInit`, `ngOnDestroy`…) que Angular llama por ti en cada
 momento y donde puedes enganchar tu código. La app no tiene ninguna
@@ -87,6 +89,11 @@ para conectar una librería de mapas que necesita que el `div` ya exista.
 <!-- study-guide:section:lifecycle-lh1-hook-order -->
 
 ## Módulo LH1: El orden de los hooks del ciclo de vida
+
+**Pedir algo antes de que exista es el error más común con un componente, y
+el orden de los hooks es la forma de evitarlo.** Este módulo escribe cada
+hook en la consola, uno por uno, y explica qué corre una sola vez, qué se
+repite y para qué sirve cada momento.
 
 ### El problema
 
@@ -381,6 +388,10 @@ Para ampliar: [ciclo de vida de un componente](https://angular.dev/guide/compone
 
 ## Módulo LH2: ngOnChanges y los inputs
 
+**Un hijo que recibe un dato nuevo a veces necesita saber cuál era el
+anterior.** Este módulo muestra qué le entrega Angular a `ngOnChanges`,
+cuándo corre y por qué cambiar un objeto por dentro no lo despierta.
+
 ### El problema
 
 Un componente hijo recibe datos de su padre con un `input()` (la función con la
@@ -548,6 +559,10 @@ Para ampliar: [`ngOnChanges` en la documentación](https://angular.dev/api/core/
 <!-- study-guide:section:lifecycle-lh3-property-and-signal -->
 
 ## Módulo LH3: propiedad normal y señal
+
+**Sin `zone.js`, un cambio que nadie anuncia es un cambio que nadie ve.**
+Este módulo cambia una propiedad normal y una señal desde un `setTimeout`, y
+explica por qué sólo una de las dos refresca la pantalla.
 
 ### El problema
 

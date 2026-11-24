@@ -1,7 +1,9 @@
 # Parte 8: Maps App
 
-Esta parte construye una aplicación de **mapas** con Angular. Es la octava parte
-de `angular-ufh`, un repositorio de estudio de un curso de Angular: cada carpeta
+**Conectar una librería que no es de Angular es un trabajo distinto de usar un
+componente ya hecho, y un mapa es el mejor ejemplo.** Esta parte construye
+una aplicación de **mapas** con Angular. Es la octava parte de `angular-ufh`,
+un repositorio de estudio de un curso de Angular: cada carpeta
 numerada (`01-typescript-intro`, `02-bases`, … `08-maps-app`) es un proyecto
 independiente, y cada una tiene su página en esta wiki. Lo que se explica aquí
 sirve para cualquier proyecto de Angular que quiera dibujar un mapa, no sólo
@@ -131,6 +133,11 @@ puede hacer eso.
 
 ## Módulo MP1: La clave de Mapbox y el script set-envs
 
+**La clave de Mapbox viaja al navegador, y eso cambia todo lo que las partes
+anteriores enseñaron sobre claves.** Este módulo explica qué token usar, por
+qué no sirve un proxy y cómo un script genera los `environments` sin subir el
+token a git.
+
 ### El problema
 
 Para dibujar el mapa, Mapbox pide un **token**: un texto largo que dice de qué
@@ -254,23 +261,24 @@ RUN npm run build
                                           import { environment } from '@environments/environment'
 ```
 
-- **`pre…` en npm.** Si existe un script llamado `prestart`, npm lo ejecuta
-  **solo, antes** de `start`. Por eso `npm start` y `npm run build` generan los
-  archivos sin que lo pidas. Para generarlos sin arrancar nada: `npm run set-envs`.
-- **`process.loadEnvFile()`.** Node sabe leer un `.env` por sí mismo, así que no
-  hace falta instalar `dotenv`. El `if (existsSync('.env'))` evita el error
-  cuando no hay archivo: en Docker y en CI la variable llega directo del
-  entorno.
-- **El script falla a propósito** si no hay `MAPBOX_KEY`: es mejor que se corte
-  el build a publicar un mapa sin token.
-- **En Coolify** la variable `MAPBOX_KEY` se crea con la opción *Available at
-  Buildtime* («disponible en el build»): sin ella, Coolify sólo pasa la variable
-  al contenedor ya construido, y aquí hace falta **antes**, cuando `npm run build`
-  genera los `environments`. En la [Parte 3 (GIFs App)](03-gifs-app), la
-  [Parte 4 (Country App)](04-country-app) y la
-  [Parte 6 (Reactive Forms App)](06-reactive-forms-app) es al revés (**sin** esa
-  opción), porque allí la clave la lee Nginx al arrancar el contenedor; aquí la
-  usa el build.
+La cadena funciona sola gracias a los scripts `pre…` de npm: si existe un
+script llamado `prestart`, npm lo ejecuta **solo, antes** de `start`, y por eso
+`npm start` y `npm run build` generan los archivos sin que lo pidas (para
+generarlos sin arrancar nada: `npm run set-envs`). El script lee el `.env` con
+`process.loadEnvFile()`: Node sabe hacerlo por sí mismo, así que no hace falta
+instalar `dotenv`, y el `if (existsSync('.env'))` evita el error cuando no hay
+archivo, porque en Docker y en CI la variable llega directo del entorno. Si no
+hay `MAPBOX_KEY`, el script **falla a propósito**: es mejor que se corte el
+build a publicar un mapa sin token.
+
+En Coolify, la variable `MAPBOX_KEY` se crea con la opción *Available at
+Buildtime* («disponible en el build»): sin ella, Coolify sólo pasa la variable
+al contenedor ya construido, y aquí hace falta **antes**, cuando `npm run build`
+genera los `environments`. En la [Parte 3 (GIFs App)](03-gifs-app), la
+[Parte 4 (Country App)](04-country-app) y la
+[Parte 6 (Reactive Forms App)](06-reactive-forms-app) es al revés (**sin** esa
+opción), porque allí la clave la lee Nginx al arrancar el contenedor; aquí la
+usa el build.
 
 Esta app es la excepción a la regla de las otras: en las partes 3, 4 y 6 los
 `environment*.ts` **sí** van en git, porque no llevan ninguna clave.
@@ -295,11 +303,11 @@ Esta app es la excepción a la regla de las otras: en las partes 3, 4 y 6 los
 
 ### Resumen
 
-- El token de Mapbox va en el navegador, así que debe ser público (`pk.`) y estar
-  restringido por dirección.
-- `.env` (ignorado) → `set-envs.mjs` → `src/environments/` (ignorado).
-- `prestart`, `prebuild` y `prewatch` lo generan solos.
-- En Coolify, la variable se crea con *Available at Buildtime*.
+El token de Mapbox va en el navegador, así que debe ser público (`pk.`) y
+estar restringido por dirección. El camino es `.env` (ignorado) →
+`set-envs.mjs` → `src/environments/` (ignorado), y `prestart`, `prebuild` y
+`prewatch` lo recorren solos. En Coolify, la variable se crea con *Available at
+Buildtime*.
 
 ### Preguntas de entrevista
 
@@ -353,6 +361,10 @@ nadie tenga que recordarlo.
 <!-- study-guide:section:maps-mp2-map-on-screen -->
 
 ## Módulo MP2: El mapa en pantalla
+
+**Un mapa de Mapbox necesita un `div` real con alto, y Angular recién lo tiene
+listo en `ngAfterViewInit`.** Este módulo crea el mapa en ese momento, le pone
+un pin, lo libera al salir y cuenta los dos tropiezos del build de producción.
 
 ### El problema
 
@@ -569,10 +581,10 @@ Maps. La longitud va primero.
 
 ### Resumen
 
-- Un `div` con alto + `viewChild` + `ngAfterViewInit` + `new mapboxgl.Map`.
-- El CSS de la librería va en `angular.json`.
-- Las coordenadas son `[lng, lat]`.
-- `map.remove()` al destruir el componente.
+Hacen falta un `div` con alto, `viewChild` para encontrarlo, `ngAfterViewInit`
+para esperar a que exista y `new mapboxgl.Map` para dibujar. El CSS de la
+librería va en `angular.json`, las coordenadas son `[lng, lat]` y
+`map.remove()` libera el mapa al destruir el componente.
 
 ### Preguntas de entrevista
 
@@ -627,6 +639,11 @@ al sitio publicado; con `ng serve --no-hmr` desaparece.
 <!-- study-guide:section:maps-mp3-zoom -->
 
 ## Módulo MP3: El zoom: una señal, un effect y los eventos del mapa
+
+**Dos controles que muestran el mismo número necesitan una sola fuente de
+verdad.** Este módulo conecta el deslizador y el mapa a una señal, con un
+`effect` en una dirección y el evento `zoomend` en la otra, y explica por qué
+no hay bucle.
 
 ### El problema
 
@@ -765,10 +782,10 @@ texto, se convierte a número con `+` y con `Number(...)`.
 
 ### Resumen
 
-- Una señal (`zoomLevel`) es la única fuente de verdad del zoom.
-- Deslizador → mapa: `effect` + `zoomTo`.
-- Mapa → deslizador: el evento `zoomend` + `zoomLevel.set(...)`.
-- El mapa vive en una señal para que el `effect` se entere de cuándo llega.
+Una señal (`zoomLevel`) es la única fuente de verdad del zoom. Del deslizador
+al mapa va un `effect` con `zoomTo`; del mapa al deslizador, el evento `zoomend`
+con `zoomLevel.set(...)`. El mapa vive en una señal para que el `effect` se
+entere de cuándo llega.
 
 ### Preguntas de entrevista
 
@@ -811,6 +828,10 @@ reacciona a ambas.
 <!-- study-guide:section:maps-mp4-title-strategy -->
 
 ## Módulo MP4: El título de la página con TitleStrategy
+
+**Un navbar que vive fuera del `router-outlet` no sabe en qué ruta está.** Este
+módulo le avisa con una `TitleStrategy` propia, que guarda el título de la ruta
+en una señal y escribe la pestaña del navegador.
 
 ### El problema
 
@@ -900,26 +921,28 @@ pageTitle = inject(AppTitleStrategy).pageTitle
 
 ### Cómo funciona por dentro
 
-- **`TitleStrategy` es una clase abstracta** del router: una plantilla base que
-  no se usa directamente. Tú creas una clase que la extiende y completas lo que
-  falta, `updateTitle`.
-- **Angular ya trae una por defecto** (`DefaultTitleStrategy`) que pone el
-  `title` de la ruta en la pestaña del navegador. Por eso tus títulos ya
-  aparecían en la pestaña sin hacer nada.
-- **`updateTitle(snapshot)`** es el método que el router llama después de cada
-  navegación. Aquí hace dos cosas: guarda el título de la ruta en la señal
-  `pageTitle` (para el navbar) y escribe «Angular Maps - Título» en la pestaña.
-- **`buildTitle(snapshot)`** ya viene en la clase base: recorre las rutas hasta la
-  activa y devuelve su `title`, también cuando es un título calculado. Si la ruta
-  no tiene, devuelve `undefined`, y por eso el `?? DEFAULT_TITLE`.
-- **`Title`** es un servicio de Angular que escribe la pestaña del navegador
-  (`document.title`).
-- **`{ provide: TitleStrategy, useExisting: AppTitleStrategy }`** dice: «cuando el
-  router pida una `TitleStrategy`, dale la instancia de `AppTitleStrategy`».
-  `useExisting` reutiliza **la misma instancia** que se inyecta en el navbar, así
-  que el router y el navbar comparten la misma señal.
-- **`@Service()`** (Angular 22) declara una clase como servicio y Angular lo
-  provee solo, sin tener que registrarlo.
+`TitleStrategy` es una clase abstracta del router: una plantilla base que no
+se usa directamente. Tú creas una clase que la extiende y completas lo que
+falta, `updateTitle`. Angular ya trae una por defecto (`DefaultTitleStrategy`)
+que pone el `title` de la ruta en la pestaña del navegador, y por eso tus
+títulos ya aparecían en la pestaña sin hacer nada.
+
+`updateTitle(snapshot)` es el método que el router llama después de cada
+navegación. Aquí hace dos cosas: guarda el título de la ruta en la señal
+`pageTitle` (para el navbar) y escribe «Angular Maps - Título» en la pestaña.
+Para saber cuál es el título usa `buildTitle(snapshot)`, que ya viene en la
+clase base: recorre las rutas hasta la activa y devuelve su `title`, también
+cuando es un título calculado; si la ruta no tiene, devuelve `undefined`, y por
+eso el `?? DEFAULT_TITLE`. La pestaña la escribe `Title`, un servicio de Angular
+que cambia `document.title`.
+
+Falta decirle al router que use esta clase. La línea
+`{ provide: TitleStrategy, useExisting: AppTitleStrategy }` dice: «cuando el
+router pida una `TitleStrategy`, dale la instancia de `AppTitleStrategy`».
+`useExisting` reutiliza **la misma instancia** que se inyecta en el navbar, así
+que el router y el navbar comparten la misma señal. Y `@Service()` (Angular 22)
+declara la clase como servicio y Angular la provee solo, sin tener que
+registrarla.
 
 ### Errores comunes
 
@@ -936,11 +959,10 @@ pageTitle = inject(AppTitleStrategy).pageTitle
 
 ### Resumen
 
-- El navbar vive fuera del outlet: `snapshot.title` no le sirve.
-- Una clase que extiende `TitleStrategy` recibe el aviso en cada navegación.
-- Guarda el título en una señal que el navbar lee, y escribe la pestaña con un
-  prefijo.
-- Se registra con `{ provide: TitleStrategy, useExisting: ... }`.
+El navbar vive fuera del outlet, así que `snapshot.title` no le sirve. Una
+clase que extiende `TitleStrategy` recibe el aviso en cada navegación, guarda
+el título en una señal que el navbar lee y escribe la pestaña con un prefijo.
+Se registra con `{ provide: TitleStrategy, useExisting: ... }`.
 
 ### Preguntas de entrevista
 
@@ -992,6 +1014,10 @@ un solo lugar que decide el título de la pestaña y del navbar.
 <!-- study-guide:section:maps-mp5-coordinates-controls-reset -->
 
 ## Módulo MP5: Coordenadas, controles nativos y volver al inicio
+
+**Casi todo lo que el panel muestra sale de un evento del mapa.** Este módulo
+lee el centro con `moveend`, agrega los controles nativos con `addControl` y
+vuelve al inicio con `flyTo` sin escribir ninguna señal a mano.
 
 ### El problema
 
@@ -1138,9 +1164,10 @@ Reset ──► map.flyTo({ center, zoom })
 
 ### Resumen
 
-- `moveend` + `getCenter()` → señal `coordinates` → pipe `number` en la plantilla.
-- `addControl` agrega los controles que trae Mapbox; el CSS los dibuja.
-- Para volver al inicio se mueve el mapa (`flyTo`); las señales siguen al mapa.
+El centro sale de `moveend` y `getCenter()`, pasa por la señal `coordinates` y
+se muestra con el pipe `number`. `addControl` agrega los controles que trae
+Mapbox y el CSS los dibuja. Para volver al inicio se mueve el mapa con `flyTo`,
+y las señales siguen al mapa.
 
 ### Preguntas de entrevista
 
@@ -1183,6 +1210,10 @@ terminar.
 <!-- study-guide:section:maps-mp6-markers -->
 
 ## Módulo MP6: Marcadores: arrastrar el pin y un pin propio
+
+**Un marcador es un objeto propio, con sus eventos y su elemento, no una parte
+del mapa.** Este módulo hace el pin arrastrable, escucha `dragend` en el
+marcador y reemplaza la gota de Mapbox por una imagen propia.
 
 ### El problema
 
@@ -1350,11 +1381,11 @@ y cambian sólo el centro y el marcador. Así cada página elige su lugar en
 
 ### Resumen
 
-- `new mapboxgl.Marker(config)` lee `color`, `draggable` y `element`; la posición
-  va con `setLngLat`.
-- `draggable: true` + `marker.on('dragend', ...)` + `marker.getLngLat()`.
-- `element` reemplaza la gota por un elemento propio; `color` deja de valer.
-- Un archivo de constantes por página, sobre la misma base.
+`new mapboxgl.Marker(config)` lee `color`, `draggable` y `element`, y la
+posición va aparte con `setLngLat`. Con `draggable: true`,
+`marker.on('dragend', ...)` y `marker.getLngLat()` se sabe dónde quedó el pin.
+`element` reemplaza la gota por un elemento propio, y entonces `color` deja de
+valer. Cada página tiene su archivo de constantes sobre la misma base.
 
 ### Preguntas de entrevista
 
@@ -1398,6 +1429,11 @@ desarmarlo; la posición se aplica aparte con `setLngLat`.
 <!-- study-guide:section:maps-mp7-markers-list -->
 
 ## Módulo MP7: Una lista de marcadores: agregar con clic, volar, borrar
+
+**Una lista de pines es una señal con un arreglo nuevo en cada cambio, y los
+pines del mapa tienen que seguirla.** Este módulo agrega marcadores con un
+clic, los guarda con un `id` y un color en orden, vuela hasta ellos, los borra
+y muestra por qué Tailwind no ve una clase armada al ejecutar.
 
 ### El problema
 
@@ -1716,17 +1752,14 @@ página. Con `type="button"` sólo dispara su `(click)`.
 
 ### Resumen
 
-- La lista de marcadores es un `signal<Marker[]>`; cada cambio crea un arreglo
-  nuevo.
-- `addMarker(position, color)` es el único camino: crea el pin, lo pone en el
-  mapa, le pone los listeners y lo agrega a la lista con un `id` de `uuid`.
-- `colorKeyFromList` recorre `COLOR_LIST` en orden con un índice estático;
-  `colorFromList` da el hex del mismo color.
-- `dragend` reemplaza la entrada por una copia para que la plantilla relea
-  `getLngLat()`.
-- Borrar es `marker.remove()` más `filter`; volar es `flyTo` con `getLngLat()`.
-- Las clases armadas en tiempo de ejecución van en `@source inline(...)` de
-  `tailwind.css`.
+La lista de marcadores es un `signal<Marker[]>`, y cada cambio crea un arreglo
+nuevo. `addMarker(position, color)` es el único camino: crea el pin, lo pone en
+el mapa, le pone los listeners y lo agrega a la lista con un `id` de `uuid`;
+`colorKeyFromList` recorre `COLOR_LIST` en orden con un índice estático y
+`colorFromList` da el hex del mismo color. `dragend` reemplaza la entrada por
+una copia para que la plantilla relea `getLngLat()`; borrar es `marker.remove()`
+más `filter`, y volar es `flyTo` con `getLngLat()`. Las clases armadas en tiempo
+de ejecución van en `@source inline(...)` de `tailwind.css`.
 
 ### Preguntas de entrevista
 
@@ -1773,6 +1806,11 @@ da `uuid`), cada fila sigue a su marcador aunque cambie de lugar.
 <!-- study-guide:section:maps-mp8-houses-mini-map -->
 
 ## Módulo MP8: Casas: un mini mapa reutilizable con `input`
+
+**Cuando un mapa se repite en cada tarjeta, deja de ser una página y pasa a ser
+un componente.** Este módulo recibe las coordenadas con `input.required`,
+apaga la interacción para una vista previa y explica por qué en una plantilla
+sólo van funciones puras.
 
 ### El problema
 
@@ -2007,12 +2045,12 @@ el módulo, una vez por casa.
 
 ### Resumen
 
-- `input.required<Coordinates>()` convierte el mapa en un componente que recibe
-  su lugar; se lee como señal (`this.lngLat()`).
-- `center` y `setLngLat` aceptan `{ lng, lat }` directo.
-- `[interactive]="false"` y `[controls]="false"` para una vista previa.
-- El pin se agrega en `(mapReady)`, con el mapa que entrega `app-map`.
-- En la plantilla, `colorKeyAt($index)`; `colorKeyFromList()` sólo en el `.ts`.
+`input.required<Coordinates>()` convierte el mapa en un componente que recibe
+su lugar y lo lee como señal (`this.lngLat()`); `center` y `setLngLat` aceptan
+`{ lng, lat }` directo. `[interactive]="false"` y `[controls]="false"` lo dejan
+como vista previa, y el pin se agrega en `(mapReady)` con el mapa que entrega
+`app-map`. En la plantilla va `colorKeyAt($index)`; `colorKeyFromList()` sólo
+en el `.ts`.
 
 ### Preguntas de entrevista
 
@@ -2058,6 +2096,10 @@ mini mapa lo usa una sola vez, en `addPin`, con el objeto que le llega por
 <!-- study-guide:section:maps-mp9-cleanup -->
 
 ## Módulo MP9: Limpieza antes del refactor
+
+**Un refactor empieza por quitar lo que estorba, sin cambiar lo que se ve.**
+Este módulo saca textos a constantes, cambia colores fijos por clases del
+tema, convierte el pin en una fábrica y borra lo que nadie lee.
 
 ### El problema
 
@@ -2192,14 +2234,12 @@ se quita.
 
 ### Resumen
 
-- `FS_TEXTS` en `fullscreen.constants.ts`, como `MARKERS_TEXTS`.
-- El panel de `fullscreen` con clases de daisyUI; `.controls` fuera de
-  `styles.scss`.
-- `createPinElement()` y `mkMarkerConfigPin()`: el `div` del pin se crea al
-  pedirlo, uno por marcador.
-- `MAP_CONFIG.pitch = 0` y las páginas lo pasan.
-- Sin `const marker` en `fullscreen`, sin `title` en `app.ts`, sin el test del
-  `<h1>`.
+`FS_TEXTS` queda en `fullscreen.constants.ts`, como `MARKERS_TEXTS`, y el
+panel de `fullscreen` usa clases de daisyUI, con `.controls` fuera de
+`styles.scss`. `createPinElement()` y `mkMarkerConfigPin()` crean el `div` del
+pin al pedirlo, uno por marcador, y `MAP_CONFIG.pitch = 0` ahora sí se pasa al
+mapa. Se fueron `const marker` en `fullscreen`, `title` en `app.ts` y el test
+del `<h1>`.
 
 ### Preguntas de entrevista
 
@@ -2246,6 +2286,10 @@ traducir, ya están separados del marcado. Para traducción real se usa
 <!-- study-guide:section:maps-mp10-map-component -->
 
 ## Módulo MP10: El mapa como componente: `app-map`
+
+**Tres copias de sesenta líneas son la señal de que falta un componente.** Este
+módulo crea `app-map`, que posee el mapa, recibe lo que no cambia por inputs,
+comparte el zoom con un `model()` y entrega el mapa crudo por un `output`.
 
 ### El problema
 
@@ -2464,14 +2508,12 @@ de la librería; ponerla en cada componente era repetirse. Ahora está en
 
 ### Resumen
 
-- `app-map` posee el mapa: lo crea en `ngAfterViewInit`, lo borra en
-  `onDestroy`, y lleva el `effect` del zoom, los listeners y los controles.
-- Inputs de una vez (`center`, `style`, `pitch`, `interactive`, `controls`) y
-  un `model()` vivo (`zoom`).
-- Salidas: `mapReady` (el mapa crudo, en `load`) y `centerChange` (en
-  `moveend`).
-- `host: { class: 'block' }` para que la página pueda darle alto.
-- El token en `mapbox.utils.ts`; el mini mapa en veinte líneas.
+`app-map` posee el mapa: lo crea en `ngAfterViewInit`, lo borra en `onDestroy`
+y lleva el `effect` del zoom, los listeners y los controles. Recibe inputs de
+una vez (`center`, `style`, `pitch`, `interactive`, `controls`) y un `model()`
+vivo (`zoom`); entrega `mapReady` (el mapa crudo, en `load`) y `centerChange`
+(en `moveend`). `host: { class: 'block' }` deja que la página le dé alto, el
+token vive en `mapbox.utils.ts` y el mini mapa queda en veinte líneas.
 
 ### Preguntas de entrevista
 
@@ -2520,6 +2562,11 @@ del propio mapa.
 <!-- study-guide:section:maps-mp11-fullscreen-on-app-map -->
 
 ## Módulo MP11: `fullscreen` sobre `app-map`: `[(zoom)]` y `mapReady`
+
+**Enlazar una página con `app-map` es escribir bindings en vez de crear el
+mapa.** Este módulo migra `fullscreen`: `[(zoom)]` conecta una señal con el
+`model()` del hijo, `(centerChange)` trae el centro y `mapReady` entrega el
+mapa para el pin y el reset.
 
 ### El problema
 
@@ -2668,13 +2715,12 @@ componente: un lugar para cada decisión.
 
 ### Resumen
 
-- `fullscreen` ya no crea el mapa: enlaza `app-map` con `[center]`, `[pitch]`,
-  `[(zoom)]`, `(centerChange)` y `(mapReady)`.
-- `[(zoom)]="zoomLevel"` conecta una señal de la página con el `model()` del
-  hijo, sin paréntesis.
-- `onMapReady` guarda el mapa y pone el pin; `reset()` hace `flyTo` con él.
-- Los eventos del mapa llegan a las señales de la página a través de los
-  bindings; la página no escribe señales al resetear.
+`fullscreen` ya no crea el mapa: enlaza `app-map` con `[center]`, `[pitch]`,
+`[(zoom)]`, `(centerChange)` y `(mapReady)`. `[(zoom)]="zoomLevel"` conecta una
+señal de la página con el `model()` del hijo, sin paréntesis. `onMapReady`
+guarda el mapa y pone el pin, y `reset()` hace `flyTo` con él; los eventos del
+mapa llegan a las señales a través de los bindings, así que la página no
+escribe señales al resetear.
 
 ### Preguntas de entrevista
 
@@ -2724,6 +2770,10 @@ para el mini mapa, que necesita un subconjunto, con dos inputs en `false`.
 <!-- study-guide:section:maps-mp12-markers-on-app-map -->
 
 ## Módulo MP12: `markers` sobre `app-map`: `mapReady` como vía de escape
+
+**Un componente envoltorio no tiene que cubrir toda la API de la librería.**
+Este módulo migra `markers` y usa el mapa crudo de `mapReady` como vía de
+escape para lo que sólo esa página necesita: el clic que agrega pines.
 
 ### El problema
 
@@ -2866,12 +2916,11 @@ con la página. Guardarla en otro lado es el tema del módulo siguiente.
 
 ### Resumen
 
-- `markers` recibe el mapa por `(mapReady)` y le cuelga su propio `click`.
-- El primer pin se agrega en `onMapReady`; `addMarker` protege con `if (!map)`.
-- `[(zoom)]` aunque no haya deslizador: `flyToMarker` respeta el zoom del
-  usuario.
-- Sin `coordinates`: lo que la plantilla no lee, no se guarda.
-- Los pines viven con el mapa y mueren con la página.
+`markers` recibe el mapa por `(mapReady)` y le cuelga su propio `click`. El
+primer pin se agrega en `onMapReady`, y `addMarker` protege con `if (!map)`.
+`[(zoom)]` va aunque no haya deslizador, para que `flyToMarker` respete el zoom
+del usuario; `coordinates` no va, porque lo que la plantilla no lee no se
+guarda. Los pines viven con el mapa y mueren con la página.
 
 ### Preguntas de entrevista
 
@@ -2921,6 +2970,10 @@ en el compilador, pero no en tiempo de ejecución.
 <!-- study-guide:section:maps-mp13-markers-service -->
 
 ## Módulo MP13: `MarkersService`: los datos en un servicio, los pines como proyección
+
+**Los datos duran; el DOM, no.** Este módulo saca los marcadores a un servicio
+raíz como datos planos y deja que un `effect` dibuje los pines a partir de
+ellos, así sobreviven a la navegación.
 
 ### El problema
 
@@ -3168,15 +3221,13 @@ y la plantilla se actualiza con cada cambio del servicio.
 
 ### Resumen
 
-- `Marker` es `{ id, color, lngLat }`: datos planos, sin Mapbox.
-- `MarkersService` (`@Service()`, raíz) guarda la lista en una señal con
-  `add`, `move`, `remove` y `removeAll`; cada cambio crea un arreglo nuevo.
-- La página guarda los pines en un `Map<id, mapboxgl.Marker>` y un `effect`
-  concilia: quita, mueve y crea por `id`.
-- Clic → `add`; `dragend` → `move`; botones → `remove` y `removeAll`. Nadie crea
-  pines fuera del efecto.
-- Los marcadores sobreviven a la navegación; el efecto los redibuja sobre el
-  mapa nuevo.
+`Marker` es `{ id, color, lngLat }`: datos planos, sin Mapbox. `MarkersService`
+(`@Service()`, raíz) guarda la lista en una señal con `add`, `move`, `remove` y
+`removeAll`, y cada cambio crea un arreglo nuevo. La página guarda los pines en
+un `Map<id, mapboxgl.Marker>` y un `effect` concilia: quita, mueve y crea por
+`id`. El clic llama a `add`, `dragend` a `move` y los botones a `remove` y
+`removeAll`; nadie crea pines fuera del efecto, y por eso los marcadores
+sobreviven a la navegación y se redibujan sobre el mapa nuevo.
 
 ### Preguntas de entrevista
 
@@ -3227,6 +3278,10 @@ el estado queda en memoria aunque nadie lo mire; aquí son unos pocos objetos.
 <!-- study-guide:section:maps-mp14-persisted-signal -->
 
 ## Módulo MP14: `persistedSignal`: guardar en `localStorage` sin pensar en ello
+
+**Guardar en `localStorage` debería ser una decisión de una línea, no un
+`getItem` en cada servicio.** Este módulo escribe `persistedSignal`, una señal
+que lee al crearse y escribe con un `effect`, y decide qué se guarda y qué no.
 
 ### El problema
 
@@ -3366,14 +3421,13 @@ un botón «Agregar pin aquí», no volver a sembrar el pin a escondidas.
 
 ### Resumen
 
-- `persistedSignal(key, initial)` devuelve una señal normal que lee
-  `localStorage` al crearse y lo escribe con un `effect` en cada cambio.
-- Se llama en un inicializador de campo (contexto de inyección), como
-  `inject()`.
-- JSON solamente; `try/catch` al leer y al escribir; clave con prefijo y
-  versión (`maps-app.v1.`).
-- Se persisten los marcadores como datos planos, lista vacía incluida; no los
-  objetos de Mapbox, ni el índice de color, ni las constantes.
+`persistedSignal(key, initial)` devuelve una señal normal que lee
+`localStorage` al crearse y lo escribe con un `effect` en cada cambio. Se llama
+en un inicializador de campo (contexto de inyección), como `inject()`. Guarda
+sólo JSON, con `try/catch` al leer y al escribir, y una clave con prefijo y
+versión (`maps-app.v1.`). Se persisten los marcadores como datos planos, lista
+vacía incluida; no los objetos de Mapbox, ni el índice de color, ni las
+constantes.
 
 ### Preguntas de entrevista
 
@@ -3422,6 +3476,10 @@ de cualquier script de la página.
 <!-- study-guide:section:maps-mp15-persisted-view -->
 
 ## Módulo MP15: La última vista de cada mapa, guardada
+
+**Si el usuario deja el mapa en una esquina, ahí tiene que encontrarlo al
+volver.** Este módulo persiste el zoom y el centro de cada página y los
+entrega a `app-map` como valor inicial.
 
 ### El problema
 
@@ -3528,12 +3586,11 @@ cualquiera sea.
 
 ### Resumen
 
-- `zoomLevel` y `coordinates` de cada página son `persistedSignal`, con clave
-  propia (`fullscreen.*`, `markers.*`).
-- El centro guardado entra como `[center]` inicial de `app-map`;
-  `(centerChange)` lo mantiene al día; `[(zoom)]` hace lo mismo con el zoom.
-- `app-map` no cambió: leer `center` una vez alcanza para un valor inicial.
-- El efecto de cada señal vive lo que vive la página.
+`zoomLevel` y `coordinates` de cada página son `persistedSignal`, con clave
+propia (`fullscreen.*`, `markers.*`). El centro guardado entra como `[center]`
+inicial de `app-map`, `(centerChange)` lo mantiene al día y `[(zoom)]` hace lo
+mismo con el zoom. `app-map` no cambió: leer `center` una vez alcanza para un
+valor inicial, y el efecto de cada señal vive lo que vive la página.
 
 ### Preguntas de entrevista
 
@@ -3580,6 +3637,10 @@ cambia y espera encontrar igual.
 <!-- study-guide:section:maps-mp16-badge-class -->
 
 ## Módulo MP16: Las clases de los badges con una sola fuente
+
+**Dos listas mantenidas a mano se desincronizan tarde o temprano.** Este módulo
+reemplaza `badge-{{ nombre }}` y el `@source inline` por un objeto tipado con
+las clases escritas enteras, para que el compilador avise cuando falta una.
 
 ### El problema
 
@@ -3706,12 +3767,11 @@ simple y además se verifica solo.
 
 ### Resumen
 
-- `BADGE_CLASS: Record<ColorKey, string>` tiene las clases escritas enteras;
-  Tailwind las encuentra y el compilador exige una por color.
-- `badgeClassByName(hex)` para `markers`; `BADGE_CLASS[colorKeyAt(i)]` para
-  `houses`.
-- `[class]="..."` suma la clase calculada a las estáticas.
-- `tailwind.css` sin `@source inline`: una lista menos que mantener.
+`BADGE_CLASS: Record<ColorKey, string>` tiene las clases escritas enteras:
+Tailwind las encuentra y el compilador exige una por color. `markers` llega a
+él por `badgeClassByName(hex)` y `houses` por `BADGE_CLASS[colorKeyAt(i)]`; en
+la plantilla, `[class]="..."` suma la clase calculada a las estáticas.
+`tailwind.css` queda sin `@source inline`: una lista menos que mantener.
 
 ### Preguntas de entrevista
 
@@ -3758,6 +3818,10 @@ verificado por el tipo.
 <!-- study-guide:section:maps-mp17-lnglat-pipe -->
 
 ## Módulo MP17: Un pipe propio: `lngLat`
+
+**El mismo formato en dos plantillas es trabajo de un pipe.** Este módulo
+escribe `lngLat`, que reutiliza `formatNumber` para salir igual que `number` y
+es puro por defecto.
 
 ### El problema
 
@@ -3861,13 +3925,12 @@ entrada cambia. Para un formato en una lista, pipe.
 
 ### Resumen
 
-- `@Pipe({ name })` + `transform(valor, ...args)`; se usa como
-  `{{ valor | nombre: arg }}`.
-- `formatNumber` de `@angular/common` da el mismo formato que `number`, con el
-  `LOCALE_ID` inyectado.
-- Puro por defecto: se reejecuta sólo cuando cambia la referencia de entrada.
-- Acepta `null`/`undefined` y devuelve `''`.
-- Un formato, un lugar: `fullscreen` y `markers` comparten `lngLat`.
+Un pipe es `@Pipe({ name })` más `transform(valor, ...args)`, y se usa como
+`{{ valor | nombre: arg }}`. `formatNumber` de `@angular/common` da el mismo
+formato que `number`, con el `LOCALE_ID` inyectado. Es puro por defecto, así
+que se reejecuta sólo cuando cambia la referencia de entrada, y acepta `null` o
+`undefined` devolviendo `''`. Un formato en un lugar: `fullscreen` y `markers`
+comparten `lngLat`.
 
 ### Preguntas de entrevista
 
@@ -3917,7 +3980,8 @@ de `maps/`.
 
 ## Resumen del refactor: cómo estaba y cómo quedó
 
-Los Módulos MP1 a MP8 construyen la app pieza por pieza, y en ese camino cada
+**Un refactor se entiende mejor con el antes y el después uno al lado del
+otro.** Los Módulos MP1 a MP8 construyen la app pieza por pieza, y en ese camino cada
 página terminó creando su propio mapa y guardando su propio estado. Los
 Módulos MP9 a MP17 ordenan eso sin cambiar lo que el usuario ve. Esta sección
 junta los cambios en un solo lugar: qué había, qué hay y por qué, para poder
@@ -4116,7 +4180,8 @@ reescribirse.
 
 ## Despliegue de la app: qué tiene de diferente
 
-La receta general es la misma de las otras partes: **Coolify** (el panel con el
+**Maps App se publica como las otras apps, salvo en cuatro puntos que nacen
+del token público.** La receta general es la misma de las otras partes: **Coolify** (el panel con el
 que el autor compila y publica cada app en su dominio; ya apareció en el
 [Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)), un
 `Dockerfile` en dos etapas (Node compila, Nginx sirve), Nginx con el fallback de

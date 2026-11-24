@@ -1,9 +1,9 @@
 # Parte 6: Reactive Forms App
 
-Una aplicación pequeña para aprender **formularios reactivos** (*reactive
-forms*): la forma de Angular de construir un formulario **en el código del
-componente**, donde cada campo es un objeto que sabe su valor, si es válido y
-si el usuario ya lo tocó. La plantilla solo se conecta a ese objeto. Angular
+**Un formulario reactivo vive en el código del componente, y la plantilla
+sólo se conecta a él.** Esta parte es una aplicación pequeña para aprender esa
+forma de trabajar (*reactive forms*): cada campo es un objeto que sabe su
+valor, si es válido y si el usuario ya lo tocó, y el HTML no decide nada. Angular
 tiene otras dos maneras de hacer un formulario (por plantilla, con
 `[(ngModel)]`, y con señales); las tres, comparadas en un vistazo, están en la
 sección [Formularios de la hoja de atajos](cheatsheet#formularios). Aquí se usa
@@ -111,6 +111,11 @@ mapa general y la ruta recomendada. Conviene haber visto antes la
 <!-- study-guide:section:reactive-forms-rf1-bootstrap-side-menu -->
 
 ## Módulo RF1: Bootstrap y el menú lateral
+
+**Un formulario se entiende mejor cuando la etiqueta y el campo están donde
+el ojo los espera, y eso no debería costar CSS.** Este módulo instala
+Bootstrap, usa su cuadrícula y arma un menú lateral que sabe en qué página
+estás.
 
 ### El problema que resuelve
 
@@ -285,6 +290,10 @@ entrara al menú, mostraría un enlace con el texto `undefined`, porque
 
 ## Módulo RF2: `FormGroup` y `FormControl`
 
+**En un formulario reactivo, el componente es el dueño de los datos y la
+plantilla sólo los refleja.** Este módulo arma el primer formulario con
+`FormGroup` y `FormControl` y lo conecta al HTML con dos directivas.
+
 ### El problema que resuelve
 
 Tienes un formulario con tres campos: producto, precio y existencias. Quieres
@@ -295,10 +304,9 @@ solo lo enlaza.
 
 ### Las dos piezas
 
-- `FormControl` es **un campo**: guarda su valor y su estado.
-- `FormGroup` es **un grupo de campos**: reúne varios controles y calcula el
-  estado del conjunto (por ejemplo, «el formulario es válido solo si todos los
-  campos lo son»).
+`FormControl` es **un campo**: guarda su valor y su estado. `FormGroup` es **un
+grupo de campos**: reúne varios controles y calcula el estado del conjunto,
+por ejemplo «el formulario es válido solo si todos los campos lo son».
 
 ```ts
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
@@ -417,6 +425,10 @@ combinación de campos contra el servidor.
 
 ## Módulo RF3: `FormBuilder` y validadores
 
+**Escribir menos no cambia lo que hace el formulario, pero sí cuánto cuesta
+leerlo.** Este módulo pasa el formulario a `FormBuilder`, agrega los
+primeros validadores y muestra qué se pierde al anotar el tipo a mano.
+
 ### El problema que resuelve
 
 Con `new FormGroup({ name: new FormControl('') })` repites `new FormControl`
@@ -522,6 +534,11 @@ elementos. Si `0` no debe ser válido, hay que sumar `Validators.min(1)`.
 <!-- study-guide:section:reactive-forms-rf4-form-state -->
 
 ## Módulo RF4: El estado del formulario
+
+**Angular sabe en todo momento si el formulario es válido, si fue tocado y
+qué vale; sólo hay que pedírselo.** Este módulo muestra ese estado en un
+panel de depuración y explica por qué pasar un control entero al pipe
+`json` rompe la página.
 
 ### El problema que resuelve
 
@@ -636,6 +653,11 @@ Porque `errors` de un grupo solo contiene los errores de los validadores del
 <!-- study-guide:section:reactive-forms-rf5-error-messages -->
 
 ## Módulo RF5: Mensajes de error con `FormUtils`
+
+**Un mensaje de error tiene dos condiciones, no una: que haya error y que
+el usuario ya haya tocado el campo.** Este módulo saca esa regla de la
+plantilla a una clase compartida que sirve igual para un campo y para un
+elemento de una lista.
 
 ### El problema que resuelve
 
@@ -849,6 +871,11 @@ inserta en el mensaje, así el número no está repetido a mano.
 
 ## Módulo RF6: Cuando el formulario crece
 
+**Los formularios reactivos escalan, pero no gratis: cada nivel de
+anidación se paga en plantilla, en código y en acceso a los errores.** Este
+módulo no agrega código al proyecto; explica dónde se complica el enfoque y
+qué lo alivia.
+
 ### El problema que resuelve
 
 El formulario de este proyecto tiene tres campos y ya ocupa bastante código.
@@ -939,6 +966,11 @@ vista, añade niveles de acceso y de plantilla sin dar nada a cambio.
 
 ## Módulo RF7: Listas dinámicas con `FormArray`
 
+**Cuando es el usuario quien decide cuántos campos hay, las claves fijas de
+un `FormGroup` no alcanzan.** Este módulo arma una lista que crece y se
+encoge con `FormArray`, y resuelve los tropiezos que trae: el `track`, la
+tecla Enter y un control que vive fuera del formulario.
+
 ### El problema que resuelve
 
 En la página `basic` los campos son fijos: producto, precio y existencias. En
@@ -957,9 +989,9 @@ myForm (FormGroup)
     └── [1] 'Final Fantasy'   -> FormControl
 ```
 
-- `FormControl`: un campo.
-- `FormGroup`: campos con **nombre** fijo (`name`, `price`).
-- `FormArray`: campos con **posición** (0, 1, 2…) y cantidad variable.
+`FormControl` sigue siendo un campo. `FormGroup` agrupa campos con **nombre**
+fijo (`name`, `price`). `FormArray` agrupa campos por **posición** (0, 1, 2…)
+y en cantidad variable.
 
 ### Crear el array
 
@@ -1252,6 +1284,11 @@ grupo, `myForm` solo contiene lo que de verdad se guarda.
 
 ## Módulo RF8: Radios, switches y casillas
 
+**Un radio, un switch y una casilla se conectan igual que un cuadro de
+texto; lo que cambia es el valor que guardan.** Este módulo junta los tres
+en una pantalla y explica por qué `required` no sirve para una casilla
+obligatoria.
+
 ### El problema que resuelve
 
 Hasta ahora todos los campos eran cuadros de texto o números. Un formulario
@@ -1422,6 +1459,10 @@ escrito.
 <!-- study-guide:section:reactive-forms-rf9-cross-field-validation -->
 
 ## Módulo RF9: Validación entre campos y patrones
+
+**Un validador de campo sólo ve su propio valor, así que comparar dos
+campos exige subir un nivel.** Este módulo escribe validadores propios de
+grupo y de campo, usa patrones y explica dónde queda cada error.
 
 ### El problema que resuelve
 
@@ -1779,6 +1820,10 @@ recibe un control.
 
 ## Módulo RF10: Validadores asíncronos
 
+**Algunas reglas no se pueden comprobar sin preguntar al servidor, y la
+respuesta tarda.** Este módulo escribe un validador asíncrono, presenta el
+estado `PENDING` y advierte de un riesgo al enviar.
+
 ### El problema que resuelve
 
 Hay preguntas que el navegador no puede contestar solo. «¿Este email ya está
@@ -1992,6 +2037,11 @@ a que el estado deje de ser `PENDING`.
 
 ## Módulo RF11: Selectores anidados con datos del servidor
 
+**Tres desplegables encadenados son tres peticiones que se disparan una a
+otra, y el orden de las respuestas no está garantizado.** Este módulo los
+conecta con `valueChanges` y `switchMap`, traduce la respuesta de la API y
+junta varias peticiones con `combineLatest`.
+
 ### El problema que resuelve
 
 Tienes tres listas desplegables que dependen una de otra: eliges un continente,
@@ -2011,15 +2061,13 @@ country  --valueChanges-->  GET /codes.alpha_3/{code}   -->  códigos de fronter
                             + un GET por cada código     -->  borders            (opciones de «border»)
 ```
 
-- **El formulario** guarda solo lo que el usuario eligió: un texto por
-  desplegable.
-- **Las listas** (`regions`, `countriesByRegion`, `borders`) son señales
-  (*signals*). La plantilla las recorre con `@for` y se redibuja sola cuando
-  una cambia. Son datos, no estado del formulario, por eso no viven dentro de
-  `myForm`.
-- **El servicio** es el único que conoce las URL y la forma de la respuesta.
-- **`valueChanges`** avisa cuando el usuario elige algo. Es lo que une el
-  formulario con el servicio.
+**El formulario** guarda solo lo que el usuario eligió: un texto por
+desplegable. **Las listas** (`regions`, `countriesByRegion`, `borders`) son
+señales (*signals*): la plantilla las recorre con `@for` y se redibuja sola
+cuando una cambia; son datos, no estado del formulario, y por eso no viven
+dentro de `myForm`. **El servicio** es el único que conoce las URL y la forma
+de la respuesta. Y **`valueChanges`** avisa cuando el usuario elige algo: es lo
+que une el formulario con el servicio.
 
 ### El formulario y las listas
 
