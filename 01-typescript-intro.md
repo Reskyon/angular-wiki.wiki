@@ -117,6 +117,11 @@ entrevista con su respuesta.
 <!-- study-guide:section:typescript-fundamentals -->
 ## Introducción: qué es TypeScript
 
+**TypeScript existe porque JavaScript descubre sus errores cuando ya es
+tarde: con el código corriendo.** Esta introducción explica qué agrega
+TypeScript encima de JavaScript, qué hace cada herramienta del proyecto y qué
+pasa con los tipos cuando el código llega al navegador.
+
 ### El problema que resuelve
 
 JavaScript no revisa tipos hasta que el código se ejecuta. Un error como
@@ -284,15 +289,15 @@ Agrega sólo los que necesiten los navegadores que de verdad quieres soportar.
 
 ### Cómo se aplica en este repositorio
 
-- `npm run dev` levanta Vite. Vite **no revisa tipos**: si hay un error de
-  tipos, la página carga igual.
-- `npx tsc` es quien revisa tipos. Ejecútalo seguido.
-- TypeScript 6.0 activa el modo **`strict` por defecto**, aunque
-  `tsconfig.json` no lo diga. Eso incluye `noImplicitAny` y
-  `strictNullChecks`.
-- `noUnusedLocals` está activo: una variable de ejemplo que no se usa rompe el
-  build. Por eso cada variable de ejemplo se usa o se exporta; las primeras
-  lecciones lo hacen con `export { ... }` al final.
+En este proyecto esa división del trabajo se nota en el día a día. `npm run
+dev` levanta Vite, y Vite **no revisa tipos**: si una lección tiene un error de
+tipos, la página carga igual y el error sólo aparece al ejecutar `npx tsc`, así
+que conviene ejecutarlo seguido. El compilador, además, trabaja en modo
+**`strict`**: TypeScript 6.0 lo activa por defecto aunque `tsconfig.json` no lo
+diga, y eso incluye `noImplicitAny` y `strictNullChecks`. Y como
+`noUnusedLocals` está activo, una variable de ejemplo que no se usa rompe el
+build; por eso cada variable de ejemplo se usa o se exporta, y las primeras
+lecciones lo hacen con `export { ... }` al final.
 
 ### Comparación con Angular
 
@@ -374,9 +379,12 @@ import sin mirar nada más. Este repositorio tiene activo
 <!-- study-guide:section:project-config -->
 ## Configuración del proyecto: `package.json`, `package-lock.json` y `tsconfig.json`
 
-Tres archivos en la raíz de `01-typescript-intro/` deciden qué se instala,
-qué versión exacta se usa y cómo se revisa el código. Todo proyecto de
+**Antes de escribir la primera línea de TypeScript, tres archivos ya
+decidieron qué se instala, qué versión exacta se usa y cómo se revisa el
+código.** Están en la raíz de `01-typescript-intro/`, y todo proyecto de
 JavaScript o TypeScript los tiene (o equivalentes), incluidos los de Angular.
+Leerlos una vez con calma ahorra muchas horas después: casi todos los «en mi
+máquina funciona» nacen en uno de los tres.
 
 ```text
 package.json          qué necesita el proyecto y qué comandos tiene      (lo editas tú)
@@ -447,9 +455,10 @@ En este proyecto, `~6.0.2` instaló `6.0.3`, y `^8.3.0` instaló `8.3.2`.
 
 ### `package-lock.json`: la foto exacta de lo instalado
 
-`package.json` dice "acepto cualquier Vite 8"; `package-lock.json` dice
-"instalé **exactamente** Vite 8.3.2, descargado de esta dirección, con este
-hash". npm lo crea y lo actualiza solo.
+Un rango de versiones es una promesa abierta, y el lockfile es la foto de lo
+que de verdad se instaló. `package.json` dice "acepto cualquier Vite 8";
+`package-lock.json` dice "instalé **exactamente** Vite 8.3.2, descargado de
+esta dirección, con este hash". npm lo crea y lo actualiza solo.
 
 ```json
 "node_modules/vite": {
@@ -517,7 +526,10 @@ regenere.
 }
 ```
 
-Acepta comentarios (`/* ... */`), aunque un JSON común no los permita.
+Este archivo es el contrato con el compilador: cada opción cambia qué acepta
+`tsc`, qué rechaza y qué da por existente. Acepta comentarios (`/* ... */`),
+aunque un JSON común no los permita. Las opciones se agrupan en tres bloques,
+y las tablas que siguen son para volver cuando una opción te resulte extraña.
 
 **Qué JavaScript se espera y en qué entorno corre:**
 
@@ -704,6 +716,11 @@ pero el error aparece en runtime.
 <!-- study-guide:section:module-01-basic-types -->
 ## Módulo 1: Tipos básicos, literales y uniones
 
+**Un tipo bien elegido convierte un error de tipeo en un error de
+compilación.** En este módulo, la vida de un personaje sólo puede ser un
+número o uno de tres textos fijos, y TypeScript se encarga de que nadie
+escriba `'FUL'` sin enterarse.
+
 Archivo: `01-typescript-intro/src/topics/01-basic-types.ts`
 
 ### El problema que resuelve
@@ -714,14 +731,13 @@ Sin tipos, `hpPoints = 'FUL'` (con un error de tipeo) pasaría sin aviso.
 
 ### Definición simple
 
-- **Anotación de tipo**: decirle al compilador qué tipo tiene algo
-  (`const name: string`).
-- **Tipos primitivos**: `string`, `number`, `boolean`, `bigint`, `symbol`,
-  `null`, `undefined`.
-- **Tipo literal**: un tipo que acepta un único valor exacto (`'FULL'` y nada
-  más).
-- **Unión** (`|`): se lee «o». `number | string` es «un número o un texto».
-- **Alias de tipo** (`type`): ponerle nombre a un tipo para no repetirlo.
+Anotar un tipo es decirle al compilador qué guarda algo: `const name: string`.
+Los tipos más simples son los **primitivos**: `string`, `number`, `boolean`,
+`bigint`, `symbol`, `null` y `undefined`. Un **tipo literal** va un paso más
+lejos y acepta un único valor exacto: `'FULL'` y nada más. Una **unión** (`|`)
+se lee «o»: `number | string` es «un número o un texto». Y cuando una unión se
+va a repetir, un **alias de tipo** (`type`) le pone nombre para escribirla una
+sola vez.
 
 ### El código del repositorio
 
@@ -840,17 +856,20 @@ alcance, y por eso no hay conflicto.
 
 ### Errores comunes
 
-- Usar `any` para "salir del paso". Usa `unknown` y estrecha.
+- Usar `any` para "salir del paso". Apaga la revisión justo donde más hacía
+  falta; usa `unknown` y estrecha.
 - Anotar todo. Si el valor inicial deja claro el tipo, la inferencia basta;
-  anota en los bordes (parámetros, retornos públicos, datos externos).
+  anota en los bordes (parámetros, retornos públicos, datos externos), que es
+  donde el compilador no puede deducir nada.
 - Creer que `number` distingue enteros de decimales. Es un único tipo de punto
   flotante (`0.1 + 0.2 !== 0.3`). Para enteros grandes existe `bigint`.
 
 ### Resumen
 
-Anota lo necesario, deja que la inferencia haga el resto, y usa uniones de
-literales para limitar los valores posibles. Para nombrar una unión se usa
-`type`; `interface` es sólo para objetos.
+La regla es anotar lo necesario y dejar que la inferencia haga el resto. Las
+uniones de literales limitan los valores posibles sin agregar código en
+runtime. Para nombrar una unión se usa `type`; `interface` es sólo para
+objetos.
 
 ### Preguntas de entrevista (senior)
 
@@ -958,6 +977,11 @@ objetos que otros pueden extender, `type` para todo lo demás.
 <!-- study-guide:section:module-02-object-interface -->
 ## Módulo 2: Arrays tipados e interfaces
 
+**Un objeto sin forma declarada acepta cualquier error de tipeo sin
+protestar.** Este módulo le da forma a un personaje con una `interface`, y
+desde ese momento el compilador rechaza `hp: 'cien'`, avisa cuando falta una
+propiedad y señala la que sobra.
+
 Archivo: `01-typescript-intro/src/topics/02-object-interface.ts`
 
 ### El problema que resuelve
@@ -968,11 +992,11 @@ descripción de esa forma, nada impide escribir `geralt.hp = 'cien'`, olvidar
 
 ### Definición simple
 
-- **Array tipado**: `string[]` es una lista donde todos los elementos son
-  `string`.
-- **Interfaz** (`interface`): describe la forma de un objeto, es decir, qué
-  propiedades tiene y de qué tipo.
-- **Propiedad opcional** (`?`): puede estar o no estar.
+Un **array tipado** como `string[]` es una lista donde todos los elementos son
+`string`. Una **interfaz** (`interface`) describe la forma de un objeto: qué
+propiedades tiene y de qué tipo es cada una. Y una **propiedad opcional**,
+marcada con `?`, puede estar o no estar en el objeto sin que el compilador
+proteste.
 
 ### El código del repositorio
 
@@ -1160,6 +1184,11 @@ nuevo, la referencia no cambia y la vista puede no actualizarse.
 <!-- study-guide:section:module-03-functions -->
 ## Módulo 3: Funciones y parámetros
 
+**En JavaScript, `addNumbers('5', 10)` devuelve `'510'` y nadie se entera
+hasta que algo se rompe más adelante.** Este módulo recorre las dos formas
+de escribir una función, qué pasa cuando un parámetro falta o tiene valor por
+defecto, y por qué `this` se comporta distinto en una flecha.
+
 Archivo: `01-typescript-intro/src/topics/03-functions.ts`
 
 ### El problema que resuelve
@@ -1171,12 +1200,11 @@ contrato en cada llamada.
 
 ### Definición simple
 
-- **Tipo de parámetro**: qué recibe la función (`a: number`).
-- **Tipo de retorno**: qué devuelve (`): number`).
-- **Parámetro opcional** (`b?: number`): se puede omitir; si se omite vale
-  `undefined`.
-- **Parámetro por defecto** (`base: number = 2`): si se omite, toma ese valor.
-- **`void`**: la función no devuelve nada útil.
+El **tipo de parámetro** dice qué recibe la función (`a: number`) y el **tipo
+de retorno**, qué devuelve (`): number`). Un **parámetro opcional**
+(`b?: number`) se puede omitir, y entonces vale `undefined`; un **parámetro
+por defecto** (`base: number = 2`) toma ese valor cuando se omite. Y `void` es
+el tipo de retorno de una función que no devuelve nada útil.
 
 ### Funciones tradicionales
 
@@ -1573,6 +1601,11 @@ eso en estado de UI se prefiere la inmutabilidad
 <!-- study-guide:section:module-04-homework-types -->
 ## Módulo 4: Interfaces anidadas (tarea)
 
+**Los datos reales tienen datos adentro, y una interfaz puede describir cada
+nivel.** Esta tarea junta interfaces y métodos para modelar un héroe con su
+dirección, y de paso fija las convenciones de nombres que usa todo el
+repositorio.
+
 Archivo: `01-typescript-intro/src/topics/04-homework-types.ts`
 
 ### El enunciado
@@ -1594,12 +1627,11 @@ interna (la dirección) en otros lugares.
 
 ### Definición simple
 
-- **Interfaz anidada**: una propiedad cuyo tipo es otra interfaz
-  (`address: Address`).
-- **Composición**: armar un tipo grande a partir de tipos pequeños, como
-  piezas de Lego.
-- **Convención de nombres**: reglas de escritura que no exige el compilador
-  pero que todo el equipo sigue para que el código se lea igual.
+Una **interfaz anidada** es una propiedad cuyo tipo es otra interfaz
+(`address: Address`). Armar un tipo grande a partir de tipos pequeños, como
+piezas de Lego, se llama **composición**. Y una **convención de nombres** es
+una regla de escritura que el compilador no exige, pero que todo el equipo
+sigue para que el código se lea igual.
 
 ### La solución del repositorio
 
@@ -1825,6 +1857,11 @@ linter (`@typescript-eslint/naming-convention`) puede exigirlo.
 
 <!-- study-guide:section:module-05-basic-destructuring -->
 ## Módulo 5: Desestructuración de objetos y arrays
+
+**Repetir `audioPlayer.` delante de cada propiedad es ruido, y la
+desestructuración lo quita en una línea.** Este módulo muestra cómo sacar
+varias propiedades de un objeto o posiciones de un array, renombrarlas y
+darles un valor por defecto, y dónde está la trampa de los dos puntos.
 
 Archivo: `01-typescript-intro/src/topics/05-basic-destructuring.ts`
 
@@ -2133,6 +2170,11 @@ no una vez fuera del flujo.
 <!-- study-guide:section:module-06-function-destructuring -->
 ## Módulo 6: Parámetro objeto y tuplas de retorno
 
+**Una llamada como `taxCalculation(products, 0.15, true, 'USD')` no se
+entiende sin abrir la función.** Este módulo resuelve dos problemas de
+diseño con dos herramientas: un objeto para las entradas y una tupla para
+las salidas.
+
 Archivo: `01-typescript-intro/src/topics/06-function-destructuring.ts`
 
 ### El problema que resuelve
@@ -2146,10 +2188,10 @@ Dos problemas comunes al diseñar funciones:
 
 ### Definición simple
 
-- **Parámetro objeto** (*options object*): la función recibe un solo objeto y
-  cada dato va con su nombre.
-- **Tupla**: un array de largo fijo donde cada posición tiene un tipo
-  conocido. `[number, number]` es "exactamente dos números".
+Con un **parámetro objeto** (*options object*) la función recibe un solo
+objeto, y cada dato va con su nombre. Una **tupla** es un array de largo fijo
+donde cada posición tiene un tipo conocido: `[number, number]` es "exactamente
+dos números".
 
 ### El código del repositorio
 
@@ -2354,10 +2396,11 @@ tupla exige exactamente dos. Para tener una tupla:
 <!-- study-guide:section:complex-data-types -->
 ## Tipos de datos: de los primitivos a tuplas y enums
 
-Sección de referencia que complementa el
-[Módulo 6](#módulo-6-parámetro-objeto-y-tuplas-de-retorno). Repasa rápido los tipos
-primitivos y se detiene en los tipos compuestos que más aparecen en
-entrevistas y en código Angular: **tuplas** y **enums**.
+**Casi todos los tipos de TypeScript se arman con siete piezas básicas.** Esta
+sección de referencia complementa el
+[Módulo 6](#módulo-6-parámetro-objeto-y-tuplas-de-retorno): repasa rápido esas
+piezas (los tipos primitivos) y se detiene en los tipos compuestos que más
+aparecen en entrevistas y en código Angular: **tuplas** y **enums**.
 
 ### Primitivos, en una tabla
 
@@ -2703,6 +2746,11 @@ referencia.
 <!-- study-guide:section:module-07-import-export-modules -->
 ## Módulo 7: Módulos, `import` y `export`
 
+**Un archivo que lo tiene todo adentro no se puede reutilizar, y un módulo
+decide qué comparte con los demás.** Este módulo importa desde `06` una
+función y una interfaz, y en el camino muestra algo que sorprende la primera
+vez: importar también ejecuta.
+
 Archivo: `01-typescript-intro/src/topics/07-import-export-modules.ts`
 
 ### El problema que resuelve
@@ -2714,10 +2762,9 @@ comparte cada uno con los demás. En este ejemplo, `07` reutiliza la función
 
 ### Definición simple
 
-- **Módulo**: un archivo con al menos un `import` o `export` en el nivel
-  superior. Todo lo que declara es privado salvo lo que exporta.
-- **`export`**: marca qué puede usar otro archivo.
-- **`import`**: trae lo que otro archivo exportó.
+Un **módulo** es un archivo con al menos un `import` o `export` en el nivel
+superior; todo lo que declara es privado salvo lo que exporta. `export` marca
+qué puede usar otro archivo, e `import` trae lo que otro archivo exportó.
 
 ### El código del repositorio
 
@@ -2928,6 +2975,11 @@ sólo en el límite público de una librería, no dentro de la aplicación.
 <!-- study-guide:section:module-08-classes -->
 ## Módulo 8: Clases, `public` y `private`
 
+**Cuando necesitas muchos objetos con la misma forma y el mismo
+comportamiento, escribirlos a mano deja de servir.** Este módulo presenta la
+clase como molde, sigue con la herencia y la composición, y termina con una
+sorpresa: `private` no oculta nada en el navegador.
+
 Archivo: `01-typescript-intro/src/topics/08-classes.ts`
 
 ### El problema que resuelve
@@ -2939,12 +2991,11 @@ un molde: una clase.
 
 ### Definición simple
 
-- **Clase**: un molde para crear objetos con las mismas propiedades y
-  métodos.
-- **Instancia**: cada objeto creado con el molde, usando `new`.
-- **Constructor**: la función que se ejecuta al hacer `new` y prepara el
-  objeto.
-- **`public` / `private`**: quién puede leer o modificar una propiedad.
+Una **clase** es un molde para crear objetos con las mismas propiedades y
+métodos, y cada objeto creado con el molde, usando `new`, es una
+**instancia**. El **constructor** es la función que se ejecuta al hacer `new`
+y prepara el objeto. `public` y `private` dicen quién puede leer o modificar
+cada propiedad.
 
 El archivo usa la imagen de un **cortador de galletas**: la clase es el
 cortador, cada galleta es una instancia. Todas tienen la misma forma; cada una
@@ -3783,6 +3834,10 @@ separado que se llama después de crear el objeto (en Angular, `ngOnInit`).
 <!-- study-guide:section:module-09-generics -->
 ## Módulo 9: Genéricos
 
+**Una función que devuelve lo mismo que recibe no debería obligarte a elegir
+entre `string`, `number` o `any`.** Los genéricos permiten escribirla una
+vez y conservar el tipo exacto en cada llamada.
+
 Archivo: `01-typescript-intro/src/topics/09-generics.ts`
 
 ### El problema que resuelve
@@ -4114,6 +4169,11 @@ llamarla.
 <!-- study-guide:section:module-10-decorators -->
 ## Módulo 10: Decoradores
 
+**Cuando muchas clases necesitan el mismo agregado, el problema es la
+repetición, y un decorador la resuelve con una etiqueta.** Este módulo
+escribe uno que reemplaza la clase, explica por qué hace falta una opción
+del compilador y muestra cómo los usa Angular.
+
 Archivo: `01-typescript-intro/src/topics/10-decorators.ts`
 
 ### El problema que resuelve
@@ -4439,6 +4499,10 @@ sola: el código de una no funciona con la otra.
 
 <!-- study-guide:section:module-11-optional-chaining -->
 ## Módulo 11: Encadenamiento opcional y la aserción de no nulo
+
+**Un dato que puede faltar es la causa más común de que un programa se
+rompa, y `?.` lo lee sin riesgo.** Este módulo compara `?.`, `??` y `!`: el
+primero pregunta, el segundo reemplaza y el tercero promete sin comprobar.
 
 Archivo: `01-typescript-intro/src/topics/11-optional-chaining.ts`
 
