@@ -23,13 +23,13 @@ tema `cyberpunk`; cómo se instalan está en el
 
 **Proyecto:** `09-teslo-shop/`. **Sitio publicado:**
 [angular-teslo.reskyon.com](https://angular-teslo.reskyon.com/), en
-construcción: el frente de la tienda carga, pero los productos salen de una
-API que todavía no está en internet, así que la portada publicada no los
-muestra. Para verla completa, clona el repositorio y usa `npm install` y
-`npm start` dentro de la carpeta (`http://localhost:4200/`), con la API
-corriendo en tu máquina (`http://localhost:3000/api`); por ahora la portada
-todavía no dibuja lo que responde, sólo una tarjeta de ejemplo, y la
-respuesta se ve en la consola del navegador.
+construcción: el frente de la tienda carga, pero todavía no muestra
+productos. La portada dibuja una sola tarjeta de ejemplo, y la API de la que
+saldrán los productos todavía no está en internet. Para verla con la API,
+clona el repositorio y usa `npm install` y `npm start` dentro de la carpeta
+(`http://localhost:4200/`), con la API corriendo en tu máquina
+(`http://localhost:3000/api`). Tampoco ahí aparecen los productos en la
+página: la respuesta se ve en la consola del navegador.
 
 **Para seguirlo en tu propio proyecto.** Nada de esta parte depende del
 repositorio: en cualquier proyecto de Angular 22 con Tailwind y daisyUI puedes

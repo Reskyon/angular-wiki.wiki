@@ -297,7 +297,7 @@ descartar lo que nadie importa.
 ## Módulo PP2: Pipes de números: `number`, `currency` y `percent`
 
 **Un número formateado a mano es un número formateado para un solo
-idioma.** Este módulo delega separadores, decimales, moneda y porcentaje en
+idioma.** Lo que sigue delega separadores, decimales, moneda y porcentaje en
 `number`, `currency` y `percent`.
 
 ### El problema que resuelve
@@ -954,7 +954,7 @@ modificar el mismo `Date` por dentro no lo haría.
 ## Módulo PP5: Que se vea bien en el celular: responsive con Tailwind y daisyUI
 
 **Una página que se ve bien en el monitor puede estar rota en el celular.**
-Este módulo apila las tarjetas y pliega el navbar con los prefijos de
+Lo que sigue apila las tarjetas y pliega el navbar con los prefijos de
 tamaño de Tailwind y daisyUI.
 
 ### El problema que resuelve
@@ -1550,7 +1550,7 @@ el valor con `as` en un `@if`, o convierte el observable en una señal.
 ## Módulo PP8: Un componente compartido: el badge de documentación
 
 **Un enlace copiado doce veces es un enlace que se arregla doce veces.**
-Este módulo lo convierte en un componente compartido con `input()`,
+Lo que sigue lo convierte en un componente compartido con `input()`,
 `computed()` y proyección de contenido.
 
 ### El problema que resuelve
@@ -2452,7 +2452,7 @@ como un valor vacío.
 ## Módulo PP12: Ordenar héroes con `sort` y `switch`
 
 **Ordenar no es una sola regla: un nombre, un booleano y un enum se comparan
-distinto.** Este módulo escribe el comparador de `sort` para cada caso con
+distinto.** Lo que sigue escribe el comparador de `sort` para cada caso con
 un `switch` y explica por qué el pipe ordena una copia.
 
 ### El problema que resuelve

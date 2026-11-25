@@ -4,7 +4,7 @@
 ruido lleva cada cambio.** Cuando varias personas (o una sola, en días
 distintos) escriben código, cada archivo termina con un estilo: unas líneas
 con punto y coma y otras sin él, comillas dobles aquí y simples allá. Nada de
-eso cambia el resultado, pero ensucia los diffs y las revisiones. Esta página
+eso cambia el resultado, pero ensucia las diferencias entre versiones (los *diffs*) y las revisiones. Esta página
 explica cómo los proyectos de `angular-ufh` (el repositorio de estudio de este
 curso) dejan ese estilo en manos de dos herramientas, para no pensar en él.
 **Prettier** es un formateador: **reescribe** el archivo con un estilo fijo
@@ -186,7 +186,7 @@ subrayados en el editor.
 
 ### Cosas a tener en cuenta
 
-Cuatro detalles que no se ven hasta que muerden.
+Cuatro detalles que no se notan hasta que causan un problema.
 
 - **`endOfLine: "auto"`:** los archivos de texto terminan cada línea con un
   carácter invisible, que es distinto en Windows (CRLF) y en macOS y Linux

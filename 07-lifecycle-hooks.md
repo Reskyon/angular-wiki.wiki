@@ -1,7 +1,7 @@
 # Parte 7: Lifecycle Hooks
 
-**Angular hace una docena de cosas con un componente antes de que lo veas, y
-las hace siempre en el mismo orden.** Esta parte es una aplicación pequeña
+**Angular hace varias cosas con un componente antes de que lo veas, y las
+hace siempre en el mismo orden.** Esta parte es una aplicación pequeña
 para ver **cuándo** hace Angular cada cosa con un componente: cuándo lo crea,
 cuándo lo revisa y cuándo lo destruye. Esos
 momentos se llaman **hooks del ciclo de vida** (*lifecycle hooks*): métodos con

@@ -306,7 +306,7 @@ Esta app es la excepción a la regla de las otras: en las partes 3, 4 y 6 los
 El token de Mapbox va en el navegador, así que debe ser público (`pk.`) y
 estar restringido por dirección. El camino es `.env` (ignorado) →
 `set-envs.mjs` → `src/environments/` (ignorado), y `prestart`, `prebuild` y
-`prewatch` lo recorren solos. En Coolify, la variable se crea con *Available at
+`prewatch` lo generan solos. En Coolify, la variable se crea con *Available at
 Buildtime*.
 
 ### Preguntas de entrevista
@@ -362,8 +362,8 @@ nadie tenga que recordarlo.
 
 ## Módulo MP2: El mapa en pantalla
 
-**Un mapa de Mapbox necesita un `div` real con alto, y Angular recién lo tiene
-listo en `ngAfterViewInit`.** Este módulo crea el mapa en ese momento, le pone
+**Un mapa de Mapbox necesita un `div` real con alto, y Angular no lo tiene
+listo hasta `ngAfterViewInit`.** Lo que sigue crea el mapa en ese momento, le pone
 un pin, lo libera al salir y cuenta los dos tropiezos del build de producción.
 
 ### El problema
@@ -1431,7 +1431,7 @@ desarmarlo; la posición se aplica aparte con `setLngLat`.
 ## Módulo MP7: Una lista de marcadores: agregar con clic, volar, borrar
 
 **Una lista de pines es una señal con un arreglo nuevo en cada cambio, y los
-pines del mapa tienen que seguirla.** Este módulo agrega marcadores con un
+pines del mapa tienen que seguirla.** Lo que sigue agrega marcadores con un
 clic, los guarda con un `id` y un color en orden, vuela hasta ellos, los borra
 y muestra por qué Tailwind no ve una clase armada al ejecutar.
 
@@ -2564,7 +2564,7 @@ del propio mapa.
 ## Módulo MP11: `fullscreen` sobre `app-map`: `[(zoom)]` y `mapReady`
 
 **Enlazar una página con `app-map` es escribir bindings en vez de crear el
-mapa.** Este módulo migra `fullscreen`: `[(zoom)]` conecta una señal con el
+mapa.** Lo que sigue migra `fullscreen`: `[(zoom)]` conecta una señal con el
 `model()` del hijo, `(centerChange)` trae el centro y `mapReady` entrega el
 mapa para el pin y el reset.
 
@@ -3280,7 +3280,7 @@ el estado queda en memoria aunque nadie lo mire; aquí son unos pocos objetos.
 ## Módulo MP14: `persistedSignal`: guardar en `localStorage` sin pensar en ello
 
 **Guardar en `localStorage` debería ser una decisión de una línea, no un
-`getItem` en cada servicio.** Este módulo escribe `persistedSignal`, una señal
+`getItem` en cada servicio.** Lo que sigue escribe `persistedSignal`, una señal
 que lee al crearse y escribe con un `effect`, y decide qué se guarda y qué no.
 
 ### El problema
@@ -4180,8 +4180,8 @@ reescribirse.
 
 ## Despliegue de la app: qué tiene de diferente
 
-**Maps App se publica como las otras apps, salvo en cuatro puntos que nacen
-del token público.** La receta general es la misma de las otras partes: **Coolify** (el panel con el
+**Maps App se publica como las otras apps, salvo en cuatro puntos: dos
+nacen del token público y dos, de la librería de Mapbox.** La receta general es la misma de las otras partes: **Coolify** (el panel con el
 que el autor compila y publica cada app en su dominio; ya apareció en el
 [Módulo MP1](#módulo-mp1-la-clave-de-mapbox-y-el-script-set-envs)), un
 `Dockerfile` en dos etapas (Node compila, Nginx sirve), Nginx con el fallback de

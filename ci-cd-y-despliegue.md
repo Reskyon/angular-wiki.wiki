@@ -135,8 +135,7 @@ Dos flujos independientes, que sólo comparten dónde viven los archivos:
 
 ### Qué es CI y qué es CD aquí
 
-Las dos siglas describen cosas que ya pasan en este proyecto, aunque no
-completas. Haces `push` y, sin que toques nada, algo compila tu cambio y te
+Las dos siglas describen cosas que ya pasan en este proyecto. Haces `push` y, sin que toques nada, algo compila tu cambio y te
 avisa si está roto. Eso es integración continua (*continuous integration*, CI). Si además lo
 publica solo en internet, eso es despliegue continuo (*continuous deployment*,
 CD). En este proyecto pasan los dos, pero no completos: la tabla dice dónde.
@@ -401,7 +400,7 @@ turno.
 <!-- study-guide:section:platform-p3-coolify -->
 ## Módulo P3: Cómo se configura todo en Coolify
 
-**Un formulario con diez campos se llena en un minuto y se entiende en una
+**Un formulario de Coolify se llena en un minuto y se entiende en una
 hora, y la hora es la que vale cuando algo falla.** Este módulo recorre cada
 campo de Coolify con su razón: por qué un `Dockerfile` por carpeta, por qué
 dos etapas, por qué el puerto 80 y dónde va cada clave.
@@ -855,8 +854,8 @@ de montar el backend de verdad, con la misma idea.
 
 ### Cómo reproducirlo, paso a paso
 
-Son siete pasos, y cada uno cierra una de las puertas por las que una clave se
-escapa. Receta para una aplicación Angular servida con Nginx en Docker, como
+Son siete pasos: los seis primeros cierran cada uno una de las puertas por las
+que una clave se escapa, y el último comprueba que todas quedaron cerradas. Receta para una aplicación Angular servida con Nginx en Docker, como
 las de este repositorio. `NOMBRE_API` es la API; cámbialo por la tuya.
 
 **1. La clave en `.env`, fuera de git.**

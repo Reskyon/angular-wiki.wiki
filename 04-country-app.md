@@ -317,7 +317,7 @@ ese archivo, Angular compila el CSS tal cual y las directivas de Tailwind
 ## Módulo C2: Elegir y cambiar el tema de daisyUI
 
 **Un tema es un cambio de ropa para toda la aplicación, y se decide en tres
-lugares distintos.** Este módulo separa qué temas se generan, cuál está
+lugares distintos.** Lo que sigue separa qué temas se generan, cuál está
 activo y cómo lo cambia el usuario.
 
 ### El problema que resuelve
@@ -538,7 +538,7 @@ respetar al sistema deja que actúen las banderas.
 ## Módulo C3: Rutas por funcionalidad con `loadChildren`
 
 **Un solo archivo de rutas crece hasta que nadie encuentra nada.** Este
-módulo reparte las rutas por funcionalidad con `loadChildren` y, de regalo,
+módulo reparte las rutas por funcionalidad con `loadChildren` y, además,
 consigue que cada parte se descargue sólo cuando se visita.
 
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
@@ -1751,7 +1751,7 @@ funciona, porque se interpreta como una ruta interna.
 ## Módulo C8: Enlaces internos y externos en un menú
 
 **`routerLink` sólo conoce las rutas de la aplicación, y un enlace externo
-lo descubre a la mala.** Este módulo resuelve un menú que mezcla rutas
+lo comprueba cuando deja de funcionar.** Lo que sigue resuelve un menú que mezcla rutas
 propias y direcciones de otros sitios con dos ramas, una plantilla
 compartida y la opción activa marcada.
 
@@ -2680,7 +2680,7 @@ la cabecera `Authorization`.
 ## Módulo C11: Un servicio tipado con mapper, carga y error
 
 **La respuesta cruda de una API no debería llegar a ningún componente.**
-Este módulo pone un servicio en el medio que traduce la respuesta a un
+Lo que sigue pone un servicio en el medio que traduce la respuesta a un
 modelo propio, maneja la carga y convierte los errores en mensajes.
 
 Este módulo está escrito como **instructivo**: al final hay una lista de pasos
@@ -3462,7 +3462,7 @@ dentro de `tap` se lanza un error, el flujo termina con error igual que con
 ## Módulo C14: Una pantalla de detalle con parámetros de ruta
 
 **La URL es la mejor memoria de una pantalla: sobrevive a la recarga y se
-puede compartir.** Este módulo construye el detalle de un país a partir del
+puede compartir.** Lo que sigue construye el detalle de un país a partir del
 código que viene en la dirección.
 
 La lista de países ya tiene un enlace en cada fila que lleva a
@@ -3837,7 +3837,8 @@ falta un respaldo (por ejemplo `navigateByUrl` a una pantalla conocida cuando
 
 ## Módulo C15: Buscar mientras se escribe, con `effect` y un retardo
 
-**Buscar con cada tecla es desperdiciar cinco de cada seis peticiones.**
+**Buscar con cada tecla es desperdiciar peticiones: al escribir «madrid»
+salen seis, y sólo la última sirve.**
 Este módulo espera a que dejes de escribir con una señal, un `effect` y un
 temporizador que se cancela solo.
 
@@ -4245,7 +4246,7 @@ llega de forma síncrona, sin pasar por la red.
 ## Módulo C17: Botones de región con `@for` y un tipo de unión
 
 **Para una lista cerrada de opciones, un botón por opción vale más que un
-campo de texto.** Este módulo convierte las regiones en botones con un tipo
+campo de texto.** Lo que sigue convierte las regiones en botones con un tipo
 de unión y un `@for`, sin tocar la búsqueda genérica.
 
 ### El problema que resuelve

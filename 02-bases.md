@@ -2528,7 +2528,7 @@ rendimiento ni de tamaño por esa decisión. Es de legibilidad y de trabajo en
 equipo. Dentro del componente conviene para plantillas cortas y componentes
 pequeños, donde ver la vista junto a la clase ayuda; en un archivo aparte
 conviene cuando la plantilla o el CSS son largos, cuando varias personas tocan
-vista y lógica por separado, o cuando se quieren diffs de git limpios. Se puede
+vista y lógica por separado, o cuando se quieren diferencias de git (*diffs*) limpias. Se puede
 mezclar (plantilla adentro, estilos afuera) y el generador de componentes lo
 permite con `--inline-template` y `--inline-style`. Lo que sí importa es la
 coherencia: elegir un criterio, por ejemplo "inline si cabe en pantalla", y
