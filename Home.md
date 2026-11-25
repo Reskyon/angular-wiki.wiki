@@ -79,6 +79,10 @@ dejó resuelto.
 - [CI/CD y despliegue](ci-cd-y-despliegue): cómo llega a internet cada
   aplicación y esta misma wiki, cómo se guardan las claves de API sin subirlas
   a git, y cómo contarlo en una entrevista.
+- [Microfrontends en Angular](microfrontends): una clase de arquitectura sobre
+  cómo partir una aplicación grande en varias que cada equipo publica por su
+  cuenta, cuándo conviene y cuándo no, y cómo se arma con la federación de
+  módulos.
 - [Angular: preguntas y respuestas de entrevista](entrevista-angular): cuarenta
   preguntas generales de entrevista técnica, de principiante a experto, cada una
   con su respuesta, ejemplos y, en los niveles altos, criterios de decisión.
