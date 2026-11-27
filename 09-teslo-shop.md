@@ -40,7 +40,8 @@ relativa.
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre la estructura de rutas con un *layout* compartido, el navbar adaptable,
 las fuentes y la animación propias de Tailwind, el servicio de productos y
-las tarjetas que muestran lo que responde la API, con dos pipes propios.
+las tarjetas que muestran lo que responde la API, con dos pipes propios, y
+la página de un producto, que lee su slug de la ruta.
 
 **Qué vas a aprender:**
 
@@ -70,6 +71,11 @@ las tarjetas que muestran lo que responde la API, con dos pipes propios.
   propios.** Cómo crear un pipe que arma la URL de la imagen y otro que recorta
   la descripción sin dejar palabras a medias, qué significa que un pipe sea
   puro y cómo se prueba.
+- [Módulo T7](#módulo-t7-el-slug-de-la-ruta-como-un-input): **El slug de la
+  ruta como un input.** Cómo la página de producto lee su parámetro, primero
+  con `ActivatedRoute` y después con `withComponentInputBinding()`, y por qué
+  la señal se lee en `params` y no en `stream` (con una planilla de Excel como
+  ejemplo).
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -174,9 +180,11 @@ es el navbar más el hueco para la página hija:
 Por ahora la portada ya pide los productos a la API (se explica en el
 [Módulo T4](#módulo-t4-los-tipos-de-la-api-y-el-servicio-de-productos)) y
 dibuja una tarjeta por producto (en el
-[Módulo T5](#módulo-t5-las-tarjetas-de-producto-con-datos-de-la-api)); las páginas de género, de producto y de «no
-encontrado» existen como esqueleto (`gender-page works!`) y se llenan en los
-módulos siguientes.
+[Módulo T5](#módulo-t5-las-tarjetas-de-producto-con-datos-de-la-api)), y la
+página de producto pide el suyo por el slug de la ruta (en el
+[Módulo T7](#módulo-t7-el-slug-de-la-ruta-como-un-input)); las páginas de
+género y de «no encontrado» existen como esqueleto (`gender-page works!`) y
+se llenan en los módulos siguientes.
 
 ### Cómo funciona por dentro
 
@@ -1179,7 +1187,7 @@ sólo dice qué mostrar
 </figure>
 <div class="card-body">
   <h2 class="card-title text-primary">
-    {{ product().title }}
+    <a [routerLink]="['/product', product().slug]">{{ product().title }}</a>
     <div class="badge badge-secondary">NEW</div>
   </h2>
   <p>{{ product().description | truncateWords: 100 }}</p>
@@ -1304,3 +1312,192 @@ el pipe no use `inject()`. Conviene probar los bordes: texto vacío, una lista
 vacía, una sola palabra más larga que el límite.
 
 <!-- /study-guide:section:teslo-t6-custom-pipes -->
+
+<!-- study-guide:section:teslo-t7-route-param-input -->
+
+## Módulo T7: El slug de la ruta como un input
+
+**La página de un producto tiene que saber qué producto mostrar, y la
+respuesta está en la dirección: `/product/mens_chill_crew_neck_sweatshirt`.**
+Este módulo cuenta cómo se lee ese pedazo de la ruta, primero con
+`ActivatedRoute`, como se hacía antes, y después con un `input()` que el
+router llena solo.
+
+### El problema
+
+Desde el [Módulo T6](#módulo-t6-pipes-propios-para-la-imagen-y-el-texto), la
+tarjeta enlaza a `/product/<slug>`. El *slug* es el nombre del producto
+escrito para una URL: minúsculas, sin espacios ni tildes. La ruta lo recibe
+como un parámetro, `product/:idSlug` en `store-front.routes.ts`, y la página
+tiene que sacarlo de ahí para pedirle ese producto a la API.
+
+### El código del repositorio
+
+La primera versión de la página leía el parámetro como se hizo siempre en
+Angular: inyectando `ActivatedRoute`, el objeto que describe la ruta activa, y
+tomando su `snapshot`:
+
+```ts
+export default class ProductPageComponent {
+  private productService = inject(ProductService)
+  private route = inject(ActivatedRoute)
+
+  slug = this.route.snapshot.paramMap.get('slug') ?? ''
+
+  productResource = rxResource({
+    params: () => ({ slug: this.slug }),
+    stream: ({ params: { slug } }) => this.productService.getProductBySlug(slug),
+  })
+}
+```
+
+Esta versión tenía dos problemas. El primero es un error de nombres: la ruta
+llama al parámetro `idSlug`, y el código pedía `slug`. `get('slug')` devolvía
+`null`, el `?? ''` lo convertía en texto vacío y la API recibía un pedido sin
+producto. El segundo es más sutil. `snapshot` es una **foto** de la ruta
+tomada al crear el componente. Si se navega de un producto a otro sin salir
+de la página (desde unos «productos relacionados», por ejemplo), Angular
+reutiliza el componente y la foto se queda con el slug viejo.
+
+La versión actual le pide al router que entregue el parámetro como un
+`input()`. Se activa una sola vez, en
+[`app.config.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/app.config.ts):
+
+```ts
+//withComponentInputBinding allows Angular to automatically bind component inputs from route parameters to avoid manually extracting them in the component code using activated route snapshots, less boilerplate and cleaner code. We just need to declare the inputs in the component and Angular will handle the rest.
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes, withComponentInputBinding()),
+    provideHttpClient(),
+  ],
+}
+```
+
+Con eso, la página ya no necesita `ActivatedRoute`: declara un `input()` con el
+mismo nombre que el parámetro de la ruta
+([`product-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/store-front/pages/product-page/product-page.component.ts)):
+
+```ts
+export default class ProductPageComponent {
+  private productService = inject(ProductService)
+
+  idSlug: InputSignal<string> = input.required<string>()
+
+  product = computed(() => (this.productResource.hasValue() ? this.productResource.value() : null))
+
+  productResource = rxResource({
+    params: () => ({ slug: this.idSlug() }),
+    stream: ({ params: { slug } }) => this.productService.getProductBySlug(slug),
+  })
+}
+```
+
+Como `idSlug` es una señal, el problema de la foto desaparece: cuando cambia
+el parámetro, cambia la señal, y el recurso vuelve a pedir el producto. La
+plantilla, por ahora, sólo muestra el título (`{{ product()?.title }}`), y el
+servicio suma un método para pedir un producto por su slug
+([`product.service.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/services/product.service.ts)):
+
+```ts
+getProductBySlug(slug: string): Observable<ProductElement> {
+  console.log(slug)
+  return (
+    this.http
+      // Get method to fetch a single product by its slug
+      // First argument is the URL with the slug, second argument is optional and can contain query parameters if needed
+      .get<ProductElement>(`${this.baseUrl}/products/${slug}`)
+      .pipe(tap((response) => console.log(response)))
+  )
+}
+```
+
+### Cómo funciona por dentro
+
+`withComponentInputBinding()` hace que el router, al activar una ruta, busque
+en el componente un `input()` con el nombre de cada parámetro y le pase su
+valor. La ruta dice `:idSlug`, así que llena el input `idSlug`. El nombre es lo
+único que los une: si no coinciden, el input nunca recibe nada. También
+funciona con los parámetros de la consulta (`?page=2`) y con los datos fijos de
+la ruta (`data`).
+
+Que `idSlug` sea una señal sólo sirve si el recurso **la vigila**, y eso
+depende de dónde se lea. `rxResource` vigila las señales que se leen dentro de
+`params`; lo que pasa dentro de `stream` no lo observa. Una planilla de Excel
+lo muestra bien. Si en la celda A1 está el slug y en B1 escribes
+`=BUSCARPRODUCTO(A1)`, Excel sabe que B1 depende de A1: cambias A1 y B1 se
+recalcula sola. Si en cambio B1 dice `=BUSCARPRODUCTO("camiseta-negra")`, con
+el valor copiado a mano, la primera vez el resultado es el mismo, pero B1 ya
+no sabe que A1 existe. En el código:
+
+| Excel                                 | `rxResource`                               |
+| ------------------------------------- | ------------------------------------------ |
+| La celda A1                           | La señal `idSlug()`, el slug de la ruta    |
+| La celda B1                           | El producto que muestra la página          |
+| Las referencias de la fórmula (`A1`)  | Lo que se lee dentro de `params`           |
+| La función `BUSCARPRODUCTO`           | `stream`, que hace la petición             |
+
+Por eso el slug se lee en `params` y `stream` sólo usa lo que recibe:
+
+```ts
+// Tracked: when idSlug changes, the resource asks again
+params: () => ({ slug: this.idSlug() }),
+stream: ({ params: { slug } }) => this.productService.getProductBySlug(slug),
+```
+
+Si se leyera dentro de `stream` (`params: () => ({})` y
+`stream: () => this.productService.getProductBySlug(this.idSlug())`), la
+primera petición saldría bien, pero un cambio de slug no dispararía otra: es
+la fórmula con el valor copiado.
+
+### Errores comunes
+
+- **Que el nombre del input no coincida con el de la ruta.** `idSlug` en la
+  ruta y `slug` en el componente no se conectan, y no hay error al compilar.
+  Pasa igual con `paramMap.get(...)`.
+- **Olvidar `withComponentInputBinding()`.** Sin él, el router no llena ningún
+  input. Con `input.required()`, leerlo da un error porque nunca recibió valor.
+- **Leer la señal dentro de `stream`.** Funciona la primera vez y deja de
+  reaccionar después.
+- **Confiar en `snapshot` cuando la página puede reutilizarse.** La foto no se
+  actualiza si se navega a otro producto sin salir del componente.
+
+### Resumen
+
+- `withComponentInputBinding()` en `provideRouter` entrega los parámetros de la
+  ruta como `input()`.
+- El input se llama igual que el parámetro (`:idSlug` → `idSlug`).
+- La señal se lee en `params` para que el recurso repita la petición cuando
+  cambia.
+- `ActivatedRoute` con `snapshot` sigue funcionando, pero no reacciona a los
+  cambios.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué hace `withComponentInputBinding()`?
+
+**Respuesta:**
+
+Hace que el router pase los parámetros de la ruta, los de la consulta y los
+datos de la ruta a los `input()` del componente que tengan el mismo nombre. Así
+el componente no necesita inyectar `ActivatedRoute` y recibe el valor como una
+señal.
+
+#### 2. ¿Qué diferencia hay entre `route.snapshot.paramMap` y un input enlazado a la ruta?
+
+**Respuesta:**
+
+`snapshot` es una foto tomada al crear el componente: si el parámetro cambia y
+Angular reutiliza el componente, la foto queda vieja. El input es una señal
+que el router actualiza en cada navegación, así que lo que dependa de ella
+(un `computed()`, un recurso) se recalcula solo.
+
+#### 3. ¿Por qué el slug se lee en `params` y no en `stream`?
+
+**Respuesta:**
+
+Porque `rxResource` sólo vigila las señales que se leen en `params`. Si cambia
+alguna, vuelve a llamar a `stream` con el valor nuevo. Lo que se lee dentro de
+`stream` no queda registrado, así que un cambio no dispara otra petición.
+
+<!-- /study-guide:section:teslo-t7-route-param-input -->
