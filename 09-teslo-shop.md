@@ -40,8 +40,9 @@ relativa.
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre la estructura de rutas con un *layout* compartido, el navbar adaptable,
 las fuentes y la animación propias de Tailwind, el servicio de productos y
-las tarjetas que muestran lo que responde la API, con dos pipes propios, y
-la página de un producto, que lee su slug de la ruta.
+las tarjetas que muestran lo que responde la API, con dos pipes propios,
+la página de un producto, que lee su slug de la ruta, y el carrusel con sus
+fotos.
 
 **Qué vas a aprender:**
 
@@ -76,6 +77,11 @@ la página de un producto, que lee su slug de la ruta.
   con `ActivatedRoute` y después con `withComponentInputBinding()`, y por qué
   la señal se lee en `params` y no en `stream` (con una planilla de Excel como
   ejemplo).
+- [Módulo T8](#módulo-t8-un-carrusel-de-imágenes-con-swiper): **Un carrusel
+  con Swiper.** Cómo usar una librería de JavaScript que no es de Angular:
+  dónde van sus estilos, `viewChild` para darle el elemento, `afterNextRender`
+  para arrancarla, `DestroyRef` para limpiarla y por qué `inject()` no funciona
+  dentro de un callback.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -1127,7 +1133,7 @@ const baseUrl = environment.baseUrl
   name: 'productImage',
 })
 export class ProductImagePipe implements PipeTransform {
-  transform(images: string | string[], ...args: unknown[]): string {
+  transform(images: string | string[] | null | undefined, ...args: unknown[]): string {
     const image = Array.isArray(images) ? images[0] : images
     return image ? `${baseUrl}/files/product/${image}` : 'images/placeholder.svg'
   }
@@ -1139,7 +1145,10 @@ con la dirección delante. Cambian dos cosas. El pipe acepta un nombre suelto
 **o** una lista, y `Array.isArray` decide cuál recibió; así sirve en la
 tarjeta, que le pasa `images`, y en una galería que le pase una sola imagen. Y
 el caso sin imagen ya no devuelve un texto vacío para que otro lo resuelva:
-devuelve directamente el placeholder de `public/images/`.
+devuelve directamente el placeholder de `public/images/`. El tipo acepta
+también `null` y `undefined`, para que una plantilla pueda pasarle un dato que
+todavía no llegó (`product()?.images`) y reciba el placeholder en vez de un
+error de tipos.
 
 Para la descripción hace falta un pipe que corte en una palabra entera. Como
 no depende de los productos, va en `shared/`
@@ -1182,20 +1191,34 @@ sólo dice qué mostrar
 ([`product-card.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/components/product-card/product-card.component.html)):
 
 ```html
-<figure>
-  <img [src]="product().images | productImage" [alt]="product().title" />
-</figure>
-<div class="card-body">
-  <h2 class="card-title text-primary">
-    <a [routerLink]="['/product', product().slug]">{{ product().title }}</a>
-    <div class="badge badge-secondary">NEW</div>
-  </h2>
-  <p>{{ product().description | truncateWords: 100 }}</p>
-  <div class="card-actions justify-end">
-    <a class="btn btn-soft btn-accent" [routerLink]="['/product', product().slug]">View More</a>
+<!-- Product card component with custom animation for fade-in effect -->
+<!-- Using PRODUCT_TRUNCATE_LENGTH constant for description truncation -->
+<div class="card bg-base-100 shadow-sm animate-fade-in">
+  <!-- Adding loading="lazy" to the product image for better performance, especially for pages with many images, this helps to defer loading off-screen images until they are needed -->
+  <figure>
+    <img [src]="product().images | productImage" [alt]="product().title" loading="lazy" />
+  </figure>
+  <div class="card-body">
+    <h2 class="card-title text-primary">
+      <a [routerLink]="['/product', product().slug]">{{ product().title }}</a>
+      <div class="badge badge-secondary">NEW</div>
+    </h2>
+    <p>{{ product().description | truncateWords: PRODUCT_TRUNCATE_LENGTH }}</p>
+    <div class="card-actions justify-end">
+      <a class="btn btn-soft btn-accent" [routerLink]="['/product', product().slug]">View More</a>
+    </div>
   </div>
 </div>
 ```
+
+El límite del recorte no está escrito en la plantilla: es la constante
+`PRODUCT_TRUNCATE_LENGTH` (50) de
+[`product.constants.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/constants/product.constants.ts).
+La plantilla sólo ve lo que pertenece a la clase, no los imports del archivo,
+así que el componente la expone como propiedad
+(`protected readonly PRODUCT_TRUNCATE_LENGTH = PRODUCT_TRUNCATE_LENGTH`).
+`loading="lazy"` se explica en el
+[Módulo T8](#módulo-t8-un-carrusel-de-imágenes-con-swiper), más adelante.
 
 Antes, la imagen era `[src]="imageUrl()"` y había que ir al componente para
 saber de dónde salía. Ahora `product().images | productImage` se lee de
@@ -1376,7 +1399,9 @@ export const appConfig: ApplicationConfig = {
 
 Con eso, la página ya no necesita `ActivatedRoute`: declara un `input()` con el
 mismo nombre que el parámetro de la ruta
-([`product-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/store-front/pages/product-page/product-page.component.ts)):
+([`product-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/store-front/pages/product-page/product-page.component.ts),
+versión de esta etapa; el Módulo T8 le suma el carrusel, la espera y el botón
+para volver):
 
 ```ts
 export default class ProductPageComponent {
@@ -1394,9 +1419,10 @@ export default class ProductPageComponent {
 ```
 
 Como `idSlug` es una señal, el problema de la foto desaparece: cuando cambia
-el parámetro, cambia la señal, y el recurso vuelve a pedir el producto. La
-plantilla, por ahora, sólo muestra el título (`{{ product()?.title }}`), y el
-servicio suma un método para pedir un producto por su slug
+el parámetro, cambia la señal, y el recurso vuelve a pedir el producto. En
+esta etapa la plantilla mostraba el título, la descripción y la primera foto
+(el [Módulo T8](#módulo-t8-un-carrusel-de-imágenes-con-swiper) las pone
+todas en un carrusel), y el servicio suma un método para pedir un producto por su slug
 ([`product.service.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/services/product.service.ts)):
 
 ```ts
@@ -1501,3 +1527,280 @@ alguna, vuelve a llamar a `stream` con el valor nuevo. Lo que se lee dentro de
 `stream` no queda registrado, así que un cambio no dispara otra petición.
 
 <!-- /study-guide:section:teslo-t7-route-param-input -->
+
+<!-- study-guide:section:teslo-t8-swiper-carousel -->
+
+## Módulo T8: Un carrusel de imágenes con Swiper
+
+**Cada producto de la API trae varias fotos, y la página del producto
+mostraba sólo la primera.** Este módulo las pone en un carrusel con
+[Swiper](https://swiperjs.com/), una librería de JavaScript para deslizar
+imágenes, y cuenta cómo se usa una librería que no es de Angular sin pelearse
+con Angular: cuándo arrancarla, de dónde sacar el elemento HTML que necesita y
+cómo limpiarla al salir.
+
+### El problema
+
+Desde el [Módulo T7](#módulo-t7-el-slug-de-la-ruta-como-un-input), la página
+del producto sabe qué producto pedir. Lo que le falta es mostrarlo bien: una
+remera tiene foto de frente y de espalda, y la plantilla usaba
+`product()?.images | productImage`, que se queda con la primera.
+
+La primera idea es el carrusel de daisyUI, que ya está instalado. Funciona
+sólo con CSS: las fotos van en fila y se desliza con el dedo. Pero las flechas
+son enlaces a anclas (`#slide2`), que cambian la dirección de la página, no
+tiene puntos de paginación ni vuelve al principio después de la última foto.
+Swiper resuelve todo eso, con un costo: es JavaScript puro, no un componente
+de Angular, y necesita un elemento HTML real sobre el que trabajar.
+
+### El código del repositorio
+
+Swiper se instala con `npm i swiper`. Hay dos formas de usarlo en Angular.
+**Swiper Element** son etiquetas propias (`<swiper-container>`) y es lo que
+propone su documentación; el detalle es que obliga a declarar
+`CUSTOM_ELEMENTS_SCHEMA`, que apaga la revisión de las etiquetas desconocidas en
+esa plantilla, y un error de tipeo pasa en silencio. El repositorio usa la otra:
+el **núcleo** (`new Swiper(...)`) encerrado en un componente propio. Así queda
+tipado y el resto de la aplicación no sabe que Swiper existe.
+
+Los estilos van primero. Angular no deja importar un `.css` desde un archivo
+TypeScript, así que se agregan al arreglo `styles` de
+[`angular.json`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/angular.json):
+el CSS base y uno por cada módulo que se use.
+
+```json
+"styles": [
+  "node_modules/swiper/swiper.css",
+  "node_modules/swiper/modules/navigation.css",
+  "node_modules/swiper/modules/pagination.css",
+  "src/tailwind.css",
+  "src/styles.scss"
+]
+```
+
+El componente es genérico y vive en `shared/`
+([`carousel.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/shared/components/carousel/carousel.component.ts)).
+Los comentarios son parte de la explicación:
+
+```ts
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core'
+// Swiper core instead of Swiper Element (<swiper-container>): Swiper Element needs CUSTOM_ELEMENTS_SCHEMA, which turns off Angular's template checks for unknown tags, so a typo would fail silently. With the core we keep types and only import the modules we use.
+import Swiper from 'swiper'
+// Swiper core comes naked on purpose: navigation arrows, pagination dots and the rest are modules we import and register one by one, so the bundle only carries what we use.
+import { Navigation, Pagination } from 'swiper/modules'
+
+import { ProductImagePipe } from '../../../products/pipes/product-image.pipe'
+
+// Swiper styles are not imported here: they live in the "styles" array of angular.json (swiper.css plus one file per module), because Angular does not support importing CSS from a TS file like other bundlers do. Without them the slides stack one under the other.
+@Component({
+  selector: 'carousel',
+  imports: [ProductImagePipe],
+  templateUrl: './carousel.component.html',
+})
+export class CarouselComponent {
+  images = input.required<string[]>()
+  // Swiper is not an Angular component, it is a plain JS library that needs a real HTML element to work on. viewChild gives us that element from the #swiperDiv reference in the template.
+  swiperDiv = viewChild.required<ElementRef<HTMLDivElement>>('swiperDiv')
+  // Like the receipt you keep before leaving the store: inject() only works while Angular is creating the component (constructor or field), so we grab DestroyRef here and use it later inside the callback.
+  private destroyRef = inject(DestroyRef)
+
+  constructor() {
+    // Swiper needs the real DOM, so it starts after the first render. In the constructor the template does not exist yet, and afterNextRender runs only in the browser, never on the server.
+    afterNextRender(() => {
+      const swiper = new Swiper(this.swiperDiv().nativeElement, {
+        modules: [Navigation, Pagination],
+        loop: true,
+        // The classes must match the divs in the template, Swiper looks for them inside the container
+        pagination: { el: '.swiper-pagination', clickable: true },
+        navigation: { nextEl: '.swiper-button-next', prevEl: '.swiper-button-prev' },
+      })
+      // Clean up after ourselves: Swiper adds its own listeners (window resize, touch and mouse drag), and if we leave the page without destroying it they keep living in memory.
+      this.destroyRef.onDestroy(() => swiper.destroy())
+    })
+  }
+
+  // Swiper reads the slides only once, when it starts. If images changed after that, we would need swiper.update(). The product page avoids it by rendering the carousel only when the product has arrived (@if).
+}
+```
+
+La plantilla tiene la forma que Swiper espera: un contenedor `.swiper`, adentro
+un `.swiper-wrapper` y una `.swiper-slide` por foto, y los `div` vacíos donde
+Swiper dibuja los puntos y las flechas
+([`carousel.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/shared/components/carousel/carousel.component.html)):
+
+```html
+<div #swiperDiv class="swiper">
+  <div class="swiper-wrapper">
+    @for (image of images(); track image; let i = $index) {
+      <div class="swiper-slide">
+        <img
+          [src]="image | productImage"
+          loading="lazy"
+          [alt]="'Foto ' + (i + 1)"
+          class="w-full aspect-square object-cover"
+        />
+      </div>
+    }
+  </div>
+  <div class="swiper-pagination"></div>
+  <div class="swiper-button-prev"></div>
+  <div class="swiper-button-next"></div>
+</div>
+```
+
+`loading="lazy"` le dice al navegador que no descargue una foto hasta que
+esté por aparecer en pantalla; la tarjeta de la portada usa lo mismo. Y
+`aspect-square object-cover` hace que todas las fotos ocupen un cuadrado,
+recortando lo que sobra en vez de deformarlas.
+
+La página del producto
+([`product-page.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/store-front/pages/product-page/product-page.component.html))
+muestra un indicador mientras llega la respuesta y dibuja el carrusel sólo
+cuando el producto ya está:
+
+```html
+@if (isLoading()) {
+  <div class="flex justify-center items-center h-screen">
+    <span class="loading loading-spinner loading-lg"></span>
+  </div>
+}
+<!-- The carousel is drawn only when the product has arrived, so Swiper starts with the images already in the DOM. One @if with "as" is enough: inside it, product is never null and we do not need ?. -->
+@if (product(); as product) {
+  <carousel [images]="productImages()" />
+  <h2 class="text-2xl font-bold text-primary my-5">{{ product.title }}</h2>
+  <p>{{ product.description }}</p>
+}
+
+<button (click)="navigateBack()" class="btn btn-outline btn-accent mt-4">Go Back</button>
+```
+
+Del lado del componente
+([`product-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/store-front/pages/product-page/product-page.component.ts),
+fragmento), aparecen tres piezas nuevas junto al recurso del Módulo T7:
+
+```ts
+productImages = computed(() => this.product()?.images ?? [])
+
+// A really cool feature of rxResource is that it provides an easy way to track loading state
+// without having to manually manage it. This is especially useful for showing
+// loading indicators in the UI.
+isLoading = computed(() => this.productResource.isLoading())
+
+// Same as the browser back button. If the user opened this URL directly (a shared link), there is no previous page in the app and it leaves the site
+navigateBack() {
+  window.history.back()
+}
+```
+
+`isLoading()` viene gratis con `rxResource`: vale `true` mientras la petición
+está en camino, sin que haga falta una señal propia que prender y apagar.
+
+### Cómo funciona por dentro
+
+Angular y Swiper se reparten el trabajo. Angular dibuja el HTML (el
+contenedor y una diapositiva por foto, con el `@for`) y Swiper, después, toma
+ese HTML y le agrega el movimiento: arrastrar, las flechas, los puntos. Por eso
+el orden importa, y hay tres piezas que lo garantizan.
+
+La primera es `viewChild`. El `#swiperDiv` de la plantilla es una referencia a
+un elemento, y `viewChild.required('swiperDiv')` la convierte en una señal que
+devuelve ese elemento. Es lo que se le pasa a `new Swiper(...)`.
+
+La segunda es `afterNextRender`. En el constructor la plantilla todavía no
+existe: si se creara Swiper ahí, no encontraría el contenedor. `afterNextRender`
+guarda la función y la ejecuta una sola vez, cuando Angular terminó de dibujar
+el componente en la página. Además, sólo corre en el navegador, nunca en el
+servidor, donde no hay página que deslizar.
+
+La tercera es la limpieza. Swiper agrega sus propios oyentes de eventos (el
+cambio de tamaño de la ventana, el arrastre con el dedo o el mouse), y Angular
+no sabe que existen. Si se sale de la página sin destruirlo, quedan vivos en
+memoria. `DestroyRef.onDestroy` registra una función que Angular llama al
+destruir el componente, y ahí va `swiper.destroy()`.
+
+Hay un detalle con `inject()`: sólo funciona mientras Angular está creando el
+componente, en el constructor o al declarar una propiedad. La función de
+`afterNextRender` corre después, así que un `inject(DestroyRef)` dentro de
+ella falla. Es como el ticket de la tienda: hay que pedirlo antes de salir,
+porque después ya no hay a quién pedírselo. Por eso `destroyRef` se declara
+como propiedad y el callback sólo lo usa.
+
+Por último, Swiper lee las diapositivas una sola vez, al arrancar. Si después
+cambiaran las fotos, habría que avisarle con `swiper.update()`. La página lo
+evita con el `@if`: el carrusel no existe hasta que el producto llega, así que
+Swiper arranca con las fotos ya puestas.
+
+### Errores comunes
+
+- **Olvidar el CSS.** Sin `swiper.css`, las fotos quedan una debajo de la otra
+  y las flechas no aparecen. Después de tocar `styles` en `angular.json` hay
+  que reiniciar `ng serve`.
+- **Llamar a `inject()` dentro de `afterNextRender`.** Angular avisa que
+  `inject()` se usó fuera de su contexto. Se inyecta en una propiedad y se usa
+  adentro.
+- **Crear Swiper en el constructor.** El contenedor todavía no existe.
+- **Cambiar las clases de la plantilla.** Swiper busca `.swiper-wrapper`,
+  `.swiper-slide` y las clases que se le pasan en `pagination` y `navigation`;
+  si no coinciden, no hay error, pero tampoco puntos ni flechas.
+- **Un producto con una sola foto y `loop: true`.** No hay con qué dar la
+  vuelta: Swiper avisa en la consola que faltan diapositivas para el modo
+  circular.
+
+### Resumen
+
+- Swiper se usa desde su núcleo (`new Swiper`) dentro de un componente propio;
+  Swiper Element obliga a `CUSTOM_ELEMENTS_SCHEMA`.
+- Los estilos van en `styles` de `angular.json`, uno por módulo.
+- `viewChild` da el elemento, `afterNextRender` espera a que exista y
+  `DestroyRef` limpia al salir.
+- `inject()` se llama al crear el componente, nunca dentro de un callback.
+- Con `@if`, el carrusel se dibuja cuando el producto ya llegó, y `isLoading()`
+  de `rxResource` muestra la espera.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cómo se integra una librería de JavaScript que manipula el DOM en un componente de Angular?
+
+**Respuesta:**
+
+Se le da un elemento de la plantilla con `viewChild`, se la inicia en
+`afterNextRender` (cuando ese elemento ya está en la página) y se la destruye
+con `DestroyRef.onDestroy`. Conviene encerrarla en un componente propio, para
+que el resto de la aplicación use una etiqueta de Angular y no la librería.
+
+#### 2. ¿Por qué `inject()` falla dentro de `afterNextRender` y funciona en una propiedad?
+
+**Respuesta:**
+
+Porque `inject()` necesita saber qué componente se está creando, y eso sólo se
+sabe mientras Angular lo construye: en el constructor y al inicializar las
+propiedades. El callback de `afterNextRender` corre más tarde. Se inyecta antes
+y se guarda en una propiedad; si hace falta inyectar más tarde, existe
+`runInInjectionContext`.
+
+#### 3. ¿Qué diferencia hay entre `afterNextRender` y hacer el trabajo en el constructor?
+
+**Respuesta:**
+
+En el constructor la plantilla todavía no está en la página, así que no hay
+elementos que tocar. `afterNextRender` ejecuta la función una vez, después del
+siguiente dibujo, y sólo en el navegador. Es el reemplazo de `ngAfterViewInit`
+para el trabajo con el DOM.
+
+#### 4. ¿Qué gana el componente con `CUSTOM_ELEMENTS_SCHEMA` y qué pierde?
+
+**Respuesta:**
+
+Gana poder usar etiquetas que Angular no conoce, como las de un *web
+component* (`<swiper-container>`). Pierde la revisión de esas etiquetas: un
+nombre mal escrito o una propiedad inexistente ya no da error al compilar.
+
+<!-- /study-guide:section:teslo-t8-swiper-carousel -->
