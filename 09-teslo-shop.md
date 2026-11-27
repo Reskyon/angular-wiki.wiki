@@ -23,13 +23,12 @@ tema `cyberpunk`; cómo se instalan está en el
 
 **Proyecto:** `09-teslo-shop/`. **Sitio publicado:**
 [angular-teslo.reskyon.com](https://angular-teslo.reskyon.com/), en
-construcción: el frente de la tienda carga, pero todavía no muestra
-productos. La portada dibuja una sola tarjeta de ejemplo, y la API de la que
-saldrán los productos todavía no está en internet. Para verla con la API,
-clona el repositorio y usa `npm install` y `npm start` dentro de la carpeta
-(`http://localhost:4200/`), con la API corriendo en tu máquina
-(`http://localhost:3000/api`). Tampoco ahí aparecen los productos en la
-página: la respuesta se ve en la consola del navegador.
+construcción: el frente de la tienda carga, pero la portada queda sin
+productos, porque la API de la que salen todavía no está en internet. Para
+verla con productos, clona el repositorio y usa `npm install` y `npm start`
+dentro de la carpeta (`http://localhost:4200/`), con la API corriendo en tu
+máquina (`http://localhost:3000/api`): la portada dibuja una tarjeta por
+producto.
 
 **Para seguirlo en tu propio proyecto.** Nada de esta parte depende del
 repositorio: en cualquier proyecto de Angular 22 con Tailwind y daisyUI puedes
@@ -40,7 +39,8 @@ relativa.
 
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre la estructura de rutas con un *layout* compartido, el navbar adaptable,
-las fuentes y la animación propias de Tailwind y el servicio de productos.
+las fuentes y la animación propias de Tailwind, el servicio de productos y
+las tarjetas que muestran lo que responde la API.
 
 **Qué vas a aprender:**
 
@@ -61,6 +61,11 @@ las fuentes y la animación propias de Tailwind y el servicio de productos.
   tipos de la API y el servicio de productos.** Cómo describir con interfaces lo
   que responde la API, por qué hace falta `provideHttpClient()` y cómo la
   portada pide los productos con `rxResource`.
+- [Módulo T5](#módulo-t5-las-tarjetas-de-producto-con-datos-de-la-api): **Las
+  tarjetas con datos de la API.** Cómo guardar la dirección de la API en los
+  archivos de entorno, mandar opciones en la URL, sacar la lista del recurso
+  con `computed()` y `hasValue()`, dibujar una tarjeta por producto con `@for` e
+  `input.required()` y mostrar una imagen de reserva.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -164,7 +169,8 @@ es el navbar más el hueco para la página hija:
 
 Por ahora la portada ya pide los productos a la API (se explica en el
 [Módulo T4](#módulo-t4-los-tipos-de-la-api-y-el-servicio-de-productos)) y
-muestra una tarjeta de ejemplo; las páginas de género, de producto y de «no
+dibuja una tarjeta por producto (en el
+[Módulo T5](#módulo-t5-las-tarjetas-de-producto-con-datos-de-la-api)); las páginas de género, de producto y de «no
 encontrado» existen como esqueleto (`gender-page works!`) y se llenan en los
 módulos siguientes.
 
@@ -668,7 +674,9 @@ export enum Size {
 
 El servicio
 ([`product.service.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/services/product.service.ts)),
-en la versión de este momento del repositorio:
+en su **primera versión** (el
+[Módulo T5](#módulo-t5-las-tarjetas-de-producto-con-datos-de-la-api) le agrega
+la dirección desde el entorno y las opciones de paginación):
 
 ```ts
 @Injectable({
@@ -695,7 +703,8 @@ export const appConfig: ApplicationConfig = {
 ```
 
 Y la portada
-([`home-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/store-front/pages/home-page/home-page.component.ts)):
+([`home-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/store-front/pages/home-page/home-page.component.ts)),
+también en su primera versión:
 
 ```ts
 export default class HomePageComponent {
@@ -743,7 +752,8 @@ export default class HomePageComponent {
   error de «no provider» para `HttpClient`.
 - **Dejar la dirección de la API escrita en el servicio.** Sirve en tu máquina,
   pero en otro entorno la dirección es otra. Lo habitual es guardarla en los
-  archivos `environment*.ts` y leerla de ahí.
+  archivos `environment*.ts` y leerla de ahí, que es lo que hace el
+  Módulo T5.
 - **Creer que la interfaz valida la respuesta.** Sólo describe lo que esperas;
   una API que cambia un campo rompe la pantalla sin aviso del compilador.
 - **Dejar el `tap` con `console.log` al terminar.** Es útil para ver la
@@ -794,3 +804,242 @@ anterior y de limpiar la suscripción cuando el componente se destruye. Con
 acordarse de cancelar.
 
 <!-- /study-guide:section:teslo-t4-api-types-and-service -->
+
+<!-- study-guide:section:teslo-t5-product-cards -->
+
+## Módulo T5: Las tarjetas de producto con datos de la API
+
+**La portada deja de mostrar una tarjeta inventada y dibuja una por cada
+producto que responde la API.** Para eso, la dirección de la API pasa a los
+archivos de entorno, el servicio recibe opciones de paginación, la portada
+saca la lista del recurso con un `computed()` y la tarjeta recibe su producto
+con un `input()`.
+
+### El problema
+
+Hasta el [Módulo T4](#módulo-t4-los-tipos-de-la-api-y-el-servicio-de-productos)
+los productos llegaban, pero sólo se veían en la consola. Faltaban cuatro
+cosas. La dirección de la API estaba escrita dentro del servicio. La petición
+no decía cuántos productos traer. La portada no sacaba la lista del recurso. Y
+la tarjeta no sabía qué producto mostrar. Hay además un caso que aparece
+apenas se usan datos reales: un producto **sin imágenes**.
+
+### El código del repositorio
+
+La dirección de la API, en los archivos de entorno
+([`environment.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/environments/environment.ts)
+y `environment.development.ts`, por ahora iguales):
+
+```ts
+export const environment = {
+  production: true,
+  baseUrl: 'http://localhost:3000/api',
+}
+```
+
+Las opciones de la petición
+([`api.interface.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/interfaces/api.interface.ts)):
+
+```ts
+export interface Options {
+  limit?: number
+  offset?: number
+  gender?: string
+}
+```
+
+El servicio, sin los comentarios
+([`product.service.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/services/product.service.ts)):
+
+```ts
+export class ProductService {
+  private http = inject(HttpClient)
+  private baseUrl = environment.baseUrl
+
+  getProducts(options: Options): Observable<ProductResponse> {
+    const { limit = 9, offset = 0, gender = '' } = options
+    return (
+      this.http
+        .get<ProductResponse>(`${this.baseUrl}/products`, { params: { limit, offset, gender } })
+        .pipe(tap((response) => console.log(response)))
+    )
+  }
+}
+```
+
+La portada
+([`home-page.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/store-front/pages/home-page/home-page.component.ts)
+y su plantilla):
+
+```ts
+export default class HomePageComponent {
+  private productService = inject(ProductService)
+  private fetchProductOptions = {
+    limit: 9,
+    offset: 0,
+    gender: '',
+  }
+  products = computed(() =>
+    this.productsResource.hasValue() ? this.productsResource.value().products : [],
+  )
+
+  productsResource: ResourceRef<ProductResponse | undefined> = rxResource({
+    params: () => this.fetchProductOptions,
+    stream: ({ params: fetchProductOptions }) =>
+      this.productService.getProducts(fetchProductOptions),
+  })
+}
+```
+
+```html
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-5">
+  @for (product of products(); track product.id) {
+    <product-card [product]="product" />
+  }
+</div>
+```
+
+La tarjeta
+([`product-card.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/components/product-card/product-card.component.ts)
+y su plantilla):
+
+```ts
+export class ProductCardComponent {
+  private baseUrl = environment.baseUrl
+  private baseImageUrl = `${this.baseUrl}/files/product`
+  product: InputSignal<ProductElement> = input.required<ProductElement>()
+  imageUrl: Signal<string> = computed(() => {
+    const image = this.product().images?.[0]
+    return image ? `${this.baseImageUrl}/${image}` : 'images/placeholder.svg'
+  })
+}
+```
+
+```html
+<figure>
+  <img [src]="imageUrl()" [alt]="product().title" />
+</figure>
+<div class="card-body">
+  <h2 class="card-title text-primary">
+    {{ product().title }}
+    <div class="badge badge-secondary">NEW</div>
+  </h2>
+  <p>
+    {{ product().description }}
+  </p>
+  <div class="card-actions justify-end">
+    <a class="btn btn-soft btn-accent" [routerLink]="['/products', product().slug]">View More</a>
+  </div>
+</div>
+```
+
+La imagen de reserva es un SVG propio, `public/images/placeholder.svg`: un
+cuadro gris con un dibujo de foto y el texto «No image».
+
+> **Pendiente (API en internet).** `environment.ts`, el de producción, todavía
+> apunta a `http://localhost:3000/api`. En el sitio publicado esa dirección es
+> la máquina de quien visita, donde no hay ninguna API, así que la petición
+> falla y la portada queda sin tarjetas. Se resuelve cuando la API esté
+> publicada y el entorno de producción apunte a ella.
+
+### Cómo funciona por dentro
+
+- **Los archivos de entorno se cambian solos al compilar.** El código importa
+  siempre `@environments/environment`. Con `ng serve` (configuración de
+  desarrollo), `angular.json` reemplaza ese archivo por
+  `environment.development.ts` (*fileReplacements*); con `ng build`, queda el de
+  producción. Así cada entorno tiene su dirección sin tocar el código.
+- **`params` arma la parte de la URL que va después del `?`** (*query
+  string*). `{ limit, offset, gender }` se convierte en
+  `/products?limit=9&offset=0&gender=`. `HttpClient` acepta números y textos,
+  así que no hace falta pasarlos a texto a mano. Los valores por defecto de la
+  desestructuración (`limit = 9`) se usan cuando quien llama no manda esa
+  opción: la petición siempre lleva los tres parámetros, a la vista en la
+  pestaña de red.
+- **`params` en `rxResource` decide cuándo se repite la petición.** Aquí
+  devuelve un objeto normal, no una señal, así que el recurso pide los
+  productos una sola vez, igual que en el Módulo T4. Si fuera una señal (por
+  ejemplo, la página actual), cada cambio dispararía una petición nueva.
+  `stream` recibe ese objeto como `params` y lo pasa al servicio.
+- **`hasValue()` pregunta antes de leer.** Mientras la petición está en camino
+  no hay valor, y si falla, leer `value()` lanza un error. `hasValue()` dice si
+  ya hay un valor que se puede leer; por eso `products` devuelve la lista o un
+  arreglo vacío, y la plantilla siempre tiene algo que recorrer. Al ser un
+  `computed()`, se recalcula solo cuando el recurso cambia.
+- **`@for` necesita `track`.** `track product.id` le dice a Angular cómo
+  reconocer cada producto entre una lista y la siguiente, para mover o
+  reutilizar la tarjeta en vez de dibujarla de nuevo. Sin `track`, la plantilla
+  no compila.
+- **`input.required()` obliga al padre a pasar el producto.** Si la portada
+  escribe `<product-card />` sin `[product]`, el error aparece al compilar, no
+  al ejecutar. Dentro de la tarjeta, `product()` se lee como cualquier señal.
+- **La imagen de reserva vive en `public/`.** Lo que está en `public/` se
+  copia tal cual a la raíz del sitio, así que `images/placeholder.svg` se
+  encuentra desde cualquier ruta gracias a `<base href="/">` de `index.html`.
+  Las imágenes reales las sirve la API en `/api/files/product/<nombre>`.
+
+### Errores comunes
+
+- **Importar `environment.development` directamente.** Funciona en tu máquina,
+  pero el build de producción también usaría la dirección de desarrollo,
+  porque el reemplazo de `angular.json` sólo actúa sobre
+  `environment.ts`. Se importa siempre `@environments/environment`.
+- **Leer `value()` sin preguntar antes.** Mientras carga es `undefined`, y si
+  la petición falló, leerlo lanza un error. `hasValue()` cubre los dos casos.
+- **Armar la URL de la imagen en la plantilla sin pensar en el caso vacío.**
+  Un producto sin imágenes termina pidiendo `.../files/product/undefined`. Un
+  `computed()` con imagen de reserva lo resuelve en un solo lugar.
+- **Dejar `localhost` en el entorno de producción.** En internet,
+  `localhost` es la computadora de quien visita, no tu servidor.
+
+### Resumen
+
+- La dirección de la API va en `environment*.ts` y se importa siempre desde
+  `environment`.
+- `params` de `HttpClient` arma la *query string* a partir de un objeto.
+- `computed()` con `hasValue()` saca la lista del recurso sin romperse mientras
+  carga o si falla.
+- `@for` con `track` dibuja una tarjeta por producto, y la tarjeta lo recibe con
+  `input.required()`.
+- Un `computed()` en la tarjeta elige entre la imagen real y la de reserva.
+
+### Preguntas de entrevista
+
+#### 1. ¿Cómo sabe Angular qué archivo de entorno usar?
+
+**Respuesta:**
+
+Por la configuración de compilación. En `angular.json`, la configuración de
+desarrollo tiene un `fileReplacements` que cambia `environment.ts` por
+`environment.development.ts`. El código importa siempre `environment`, y el
+compilador pone el archivo que corresponde. Por eso importar el de desarrollo
+directamente es un error: se salta el reemplazo.
+
+#### 2. ¿Para qué sirve `track` en `@for`?
+
+**Respuesta:**
+
+Le da a Angular una forma de reconocer cada elemento entre una versión de la
+lista y la siguiente. Con un identificador estable, como `product.id`, Angular
+mueve o reutiliza los elementos que ya existen en lugar de borrarlos y
+crearlos de nuevo, lo que es más rápido y conserva su estado.
+
+#### 3. ¿Por qué la portada usa `hasValue()` antes de leer `value()`?
+
+**Respuesta:**
+
+Porque el recurso no siempre tiene valor: mientras carga es `undefined`, y si
+la petición falla, leer `value()` lanza un error. `hasValue()` devuelve `true`
+sólo cuando hay un valor que se puede leer, y además le dice a TypeScript que
+dentro de esa rama `value()` no es `undefined`.
+
+#### 4. ¿Qué diferencia hay entre `input()` e `input.required()`?
+
+**Respuesta:**
+
+`input()` es opcional: si el padre no lo pasa, vale `undefined` o el valor por
+defecto que le des. `input.required()` exige que el padre lo pase, y si falta,
+el error aparece al compilar. Para una tarjeta que no tiene sentido sin su
+producto, `required` es lo correcto.
+
+<!-- /study-guide:section:teslo-t5-product-cards -->

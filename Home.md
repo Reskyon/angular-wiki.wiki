@@ -12,12 +12,12 @@ el código completo y termina con preguntas de entrevista que llevan su
 respuesta a la vista. Sirve para tres cosas: aprender Angular en orden,
 repasar un concepto puntual y preparar una entrevista técnica.
 
-> **Estado, 24 de noviembre de 2026.** Las Partes 1 a 8 están completas, y
+> **Estado, 27 de noviembre de 2026.** Las Partes 1 a 8 están completas, y
 > cada aplicación de las Partes 2 a 8 está publicada en internet (la Parte 1 no
 > es una página, sino ejemplos que se ven en la consola). La Parte 9 (Teslo
 > Shop) está en construcción: el frente de la tienda ya está publicado, pero
-> todavía no muestra productos reales. La portada dibuja una sola tarjeta de
-> ejemplo, y la API de productos corre sólo en la máquina de quien la
+> todavía no muestra productos. La portada dibuja una tarjeta por cada
+> producto de la API, y esa API corre sólo en la máquina de quien la
 > desarrolla.
 >
 > **Lo que viene:** los siguientes pasos de la tienda, que se agregan al final
