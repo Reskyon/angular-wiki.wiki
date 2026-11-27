@@ -40,7 +40,7 @@ relativa.
 Esta página va creciendo: cada módulo nuevo se agrega al final. Por ahora
 cubre la estructura de rutas con un *layout* compartido, el navbar adaptable,
 las fuentes y la animación propias de Tailwind, el servicio de productos y
-las tarjetas que muestran lo que responde la API.
+las tarjetas que muestran lo que responde la API, con dos pipes propios.
 
 **Qué vas a aprender:**
 
@@ -66,6 +66,10 @@ las tarjetas que muestran lo que responde la API.
   archivos de entorno, mandar opciones en la URL, sacar la lista del recurso
   con `computed()` y `hasValue()`, dibujar una tarjeta por producto con `@for` e
   `input.required()` y mostrar una imagen de reserva.
+- [Módulo T6](#módulo-t6-pipes-propios-para-la-imagen-y-el-texto): **Pipes
+  propios.** Cómo crear un pipe que arma la URL de la imagen y otro que recorta
+  la descripción sin dejar palabras a medias, qué significa que un pipe sea
+  puro y cómo se prueba.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -197,7 +201,7 @@ Tres ideas hacen que esto funcione:
   `export default class`. El layout y las páginas se cargan por ruta, y por eso
   son los únicos componentes del proyecto con `export default`.
 - **Los dos puntos de `:gender` son un parámetro.** `gender/:gender` coincide
-  con `/gender/men`, `/gender/female` o `/gender/lo-que-sea`, y guarda esa
+  con `/gender/men`, `/gender/women` o `/gender/lo-que-sea`, y guarda esa
   última parte con el nombre `gender`. En otro módulo la página lo leerá.
 
 La ruta `'**'` es el **comodín** (*wildcard*): coincide con cualquier dirección
@@ -308,7 +312,7 @@ export interface NavLink {
 
 export const NAV_LINKS: readonly NavLink[] = [
   { label: 'Men', path: '/gender/men' },
-  { label: 'Women', path: '/gender/female' },
+  { label: 'Women', path: '/gender/women' },
   { label: 'Kids', path: '/gender/kid' },
 ]
 ```
@@ -901,7 +905,9 @@ export default class HomePageComponent {
 
 La tarjeta
 ([`product-card.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/components/product-card/product-card.component.ts)
-y su plantilla):
+y su plantilla), en su **primera versión**. El
+[Módulo T6](#módulo-t6-pipes-propios-para-la-imagen-y-el-texto) pasa la
+imagen y el recorte del texto a dos pipes, y corrige el enlace:
 
 ```ts
 export class ProductCardComponent {
@@ -991,6 +997,11 @@ cuadro gris con un dibujo de foto y el texto «No image».
   `computed()` con imagen de reserva lo resuelve en un solo lugar.
 - **Dejar `localhost` en el entorno de producción.** En internet,
   `localhost` es la computadora de quien visita, no tu servidor.
+- **Un enlace que no coincide con la ruta.** La primera versión enlazaba a
+  `/products/<slug>`, pero la ruta es `product/:idSlug`. No hay error al
+  compilar: el router no encuentra la ruta y cae en el comodín, así que «View
+  More» lleva a la página de «no encontrado». Hay que copiar el camino de
+  `store-front.routes.ts`, no escribirlo de memoria.
 
 ### Resumen
 
@@ -1001,7 +1012,8 @@ cuadro gris con un dibujo de foto y el texto «No image».
   carga o si falla.
 - `@for` con `track` dibuja una tarjeta por producto, y la tarjeta lo recibe con
   `input.required()`.
-- Un `computed()` en la tarjeta elige entre la imagen real y la de reserva.
+- Un `computed()` en la tarjeta elige entre la imagen real y la de reserva (el
+  Módulo T6 lo cambia por un pipe).
 
 ### Preguntas de entrevista
 
@@ -1043,3 +1055,252 @@ el error aparece al compilar. Para una tarjeta que no tiene sentido sin su
 producto, `required` es lo correcto.
 
 <!-- /study-guide:section:teslo-t5-product-cards -->
+
+<!-- study-guide:section:teslo-t6-custom-pipes -->
+
+## Módulo T6: Pipes propios para la imagen y el texto
+
+**La tarjeta deja de calcular cosas y sólo muestra: la URL de la imagen y el
+recorte de la descripción pasan a dos pipes propios.** El módulo parte de la
+versión que la tarjeta tenía antes, la que el componente todavía conserva
+comentada, y muestra paso a paso cómo se mejora.
+
+### El problema
+
+En el [Módulo T5](#módulo-t5-las-tarjetas-de-producto-con-datos-de-la-api) la
+tarjeta armaba ella misma la URL de la imagen. El componente todavía guarda
+esa versión, comentada a propósito, para que se vea de dónde se partió
+([`product-card.component.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/components/product-card/product-card.component.ts)):
+
+```ts
+export class ProductCardComponent {
+  // private baseUrl = environment.baseUrl
+  // private baseImageUrl = `${this.baseUrl}/files/product`
+  product: InputSignal<ProductElement> = input.required<ProductElement>()
+  // imageUrl: Signal<string> = computed(() => {
+  //   const image = this.product().images[0]
+  //   return image ? `${this.baseImageUrl}/${image}` : ''
+  // })
+
+  // To simplify the component, the image URL computation is delegated to the productImage pipe in the template.
+}
+```
+
+Ese `computed()` funcionaba: tomaba la primera imagen, le ponía delante la
+dirección de la API y, si no había imagen, devolvía un texto vacío. El
+problema es dónde vive. La lógica queda encerrada en la tarjeta, y la página de
+detalle del producto, que también muestra imágenes, tendría que copiarla. Y la
+tarjeta, que sólo debería mostrar un producto, termina sabiendo cómo están
+organizados los archivos en el servidor.
+
+Con la descripción pasaba algo parecido. Para que todas las tarjetas tengan un
+texto corto, lo primero que se prueba es el pipe `slice` de Angular
+(`description | slice: 0 : 100`). Pero `slice` corta por posición de
+carácter: deja palabras a medias («algo» en vez de «algodón») y no avisa que
+el texto sigue.
+
+### El código del repositorio
+
+La salida es la misma para los dos casos: sacar la transformación del
+componente y ponerla en un **pipe propio**. Un pipe es una función que se usa
+en la plantilla con `|`, como `date` o `currency`. Se escribe una vez y sirve
+en cualquier componente.
+
+Empecemos por la imagen. El `computed()` de antes pasa casi entero a un pipe
+([`product-image.pipe.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/pipes/product-image.pipe.ts)):
+
+```ts
+import { Pipe, type PipeTransform } from '@angular/core'
+
+import { environment } from '@environments/environment'
+const baseUrl = environment.baseUrl
+
+@Pipe({
+  name: 'productImage',
+})
+export class ProductImagePipe implements PipeTransform {
+  transform(images: string | string[], ...args: unknown[]): string {
+    const image = Array.isArray(images) ? images[0] : images
+    return image ? `${baseUrl}/files/product/${image}` : 'images/placeholder.svg'
+  }
+}
+```
+
+Si lo comparas con el `computed()`, la idea es la misma: la primera imagen
+con la dirección delante. Cambian dos cosas. El pipe acepta un nombre suelto
+**o** una lista, y `Array.isArray` decide cuál recibió; así sirve en la
+tarjeta, que le pasa `images`, y en una galería que le pase una sola imagen. Y
+el caso sin imagen ya no devuelve un texto vacío para que otro lo resuelva:
+devuelve directamente el placeholder de `public/images/`.
+
+Para la descripción hace falta un pipe que corte en una palabra entera. Como
+no depende de los productos, va en `shared/`
+([`truncate-words.pipe.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/shared/pipes/truncate-words.pipe.ts)):
+
+```ts
+// Cuts the text at the last whole word before the limit and adds an ellipsis
+@Pipe({ name: 'truncateWords' })
+export class TruncateWordsPipe implements PipeTransform {
+  transform(value: string | null | undefined, limit = 100, ellipsis = '…'): string {
+    if (!value || value.length <= limit) return value ?? ''
+
+    // If the character right after the limit is a space, the last word is already whole.
+    // Otherwise cut at the last space; a single word longer than the limit has no space
+    // (lastIndexOf returns -1), so it is cut at the limit
+    const lastSpace = value.lastIndexOf(' ', limit)
+    const cut =
+      value[limit] === ' '
+        ? value.slice(0, limit)
+        : value.slice(0, lastSpace > 0 ? lastSpace : limit)
+
+    // Removes trailing characters that are not letters or numbers (",", ".", "-", "(", spaces…)
+    // so they do not clash with the ellipsis: "cotton, …" becomes "cotton…"
+    // \p{L} = any letter (accents and ñ included), \p{N} = any digit; the "u" flag enables them
+    return cut.replace(/[^\p{L}\p{N}]+$/u, '') + ellipsis
+  }
+}
+```
+
+La lectura va en tres pasos. Si el texto entra en el límite, se devuelve tal
+cual. Si no, `lastIndexOf(' ', limit)` busca hacia atrás el último espacio
+antes del límite y se corta ahí; si justo después del límite hay un espacio, la
+última palabra ya está entera y se corta en el límite. Por último, la
+expresión `[^\p{L}\p{N}]+$` borra lo que quede al final y no sea letra ni
+número, para que no aparezca «algodón,…».
+
+Con los dos pipes, la tarjeta ya no calcula nada. El componente los declara en
+`imports: [RouterLink, TruncateWordsPipe, ProductImagePipe]`, y la plantilla
+sólo dice qué mostrar
+([`product-card.component.html`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/components/product-card/product-card.component.html)):
+
+```html
+<figure>
+  <img [src]="product().images | productImage" [alt]="product().title" />
+</figure>
+<div class="card-body">
+  <h2 class="card-title text-primary">
+    {{ product().title }}
+    <div class="badge badge-secondary">NEW</div>
+  </h2>
+  <p>{{ product().description | truncateWords: 100 }}</p>
+  <div class="card-actions justify-end">
+    <a class="btn btn-soft btn-accent" [routerLink]="['/product', product().slug]">View More</a>
+  </div>
+</div>
+```
+
+Antes, la imagen era `[src]="imageUrl()"` y había que ir al componente para
+saber de dónde salía. Ahora `product().images | productImage` se lee de
+izquierda a derecha: las imágenes del producto, pasadas por el pipe que arma
+la URL.
+
+Un beneficio extra de sacar la lógica a un pipe es que se prueba sola, sin
+montar la tarjeta. Basta con crear la clase y llamar a `transform`
+([`product-image.pipe.spec.ts`](https://github.com/Reskyon/angular-ufh/blob/main/09-teslo-shop/src/app/products/pipes/product-image.pipe.spec.ts),
+fragmento; se corre con `ng test`):
+
+```ts
+describe('ProductImagePipe', () => {
+  const pipe = new ProductImagePipe()
+  const imageUrl = `${environment.baseUrl}/files/product/shirt.jpg`
+
+  it('builds the URL from a single image name', () => {
+    expect(pipe.transform('shirt.jpg')).toBe(imageUrl)
+  })
+
+  it('uses the first image of a list', () => {
+    expect(pipe.transform(['shirt.jpg', 'back.jpg'])).toBe(imageUrl)
+  })
+
+  it('returns the placeholder when the list is empty', () => {
+    expect(pipe.transform([])).toBe('images/placeholder.svg')
+  })
+})
+```
+
+### Cómo funciona por dentro
+
+Un pipe es una clase con un método `transform`. Lo que va a la izquierda del
+`|` es el primer argumento, y lo que va después de cada `:` son los
+siguientes. Así, `description | truncateWords: 100` es lo mismo que llamar a
+`transform(description, 100)`; `ellipsis` no se pasa, y toma su valor por
+defecto.
+
+Los pipes son **puros** por defecto: Angular sólo vuelve a llamar a
+`transform` cuando cambia lo que recibe. Si es un objeto o un arreglo, lo que
+tiene que cambiar es la referencia, no el contenido. En la práctica se
+comporta como el `computed()` que reemplazó: no recalcula si nada cambió. La
+diferencia es que el `computed()` pertenecía a un componente y el pipe se
+puede usar en cualquiera.
+
+Como los componentes, un pipe es *standalone*: no se registra en un módulo,
+sino en el `imports` de cada componente que lo usa.
+
+### Errores comunes
+
+- **Olvidar el pipe en `imports`.** La plantilla no compila: Angular no conoce
+  ese nombre.
+- **Comparar `-1` con `||`.** `lastIndexOf` devuelve `-1` cuando no encuentra
+  nada, y `-1` no es un valor falso (entre los números, sólo `0` lo es). Con
+  `value.lastIndexOf(' ', limit) || limit`, una palabra sin espacios termina
+  cortada en `slice(0, -1)`: casi entera, sin la última letra. Hay que
+  preguntar `lastSpace > 0`.
+- **Devolver `unknown` desde `transform`.** Es lo que trae la plantilla del
+  generador. Con `unknown`, quien usa el pipe pierde el tipo; se declara el tipo
+  real (`string`).
+- **Recortar por caracteres en una tarjeta cuando lo que importa es la
+  altura.** Si el objetivo es que todas las tarjetas midan lo mismo, la clase
+  `line-clamp-3` de Tailwind corta por líneas visibles y deja el texto completo
+  en la página para los lectores de pantalla. El pipe sirve cuando hace falta
+  un máximo de caracteres.
+
+### Resumen
+
+- Un pipe propio es una clase con `@Pipe` y un método `transform`; se usa con
+  `|` y recibe parámetros con `:`.
+- Es puro: sólo recalcula cuando cambia lo que recibe.
+- `productImage` arma la URL de la imagen o devuelve el placeholder.
+- `truncateWords` corta en la última palabra entera y limpia la puntuación
+  final antes de `…`.
+- Se prueba sin montar componentes, llamando a `transform`.
+
+### Preguntas de entrevista
+
+#### 1. ¿Qué es un pipe puro y qué ventaja tiene?
+
+**Respuesta:**
+
+Es un pipe que Angular sólo vuelve a ejecutar cuando cambia su entrada. Todos
+los pipes propios lo son, salvo que se declare `pure: false`. La ventaja es el
+rendimiento: si la descripción no cambió, el recorte no se recalcula en cada
+detección de cambios. La contracara es que no ve cambios internos de un objeto
+o un arreglo: si agregas un elemento a la misma lista, el pipe no se entera.
+
+#### 2. ¿Cuándo conviene un pipe y cuándo un `computed()` en el componente?
+
+**Respuesta:**
+
+Un pipe conviene cuando la transformación es de presentación y se va a usar
+en varias plantillas, como formatear una fecha o armar la URL de una imagen.
+Un `computed()` conviene cuando el valor depende del estado de ese componente
+o se usa en su lógica, no sólo en la plantilla.
+
+#### 3. ¿Por qué el `slice` de Angular no sirve para recortar una descripción?
+
+**Respuesta:**
+
+Porque corta por posición de carácter, sin mirar las palabras: puede dejar
+«algo» en vez de «algodón» y no agrega puntos suspensivos. Un pipe propio
+puede buscar el último espacio antes del límite, limpiar la puntuación final
+y agregar `…`.
+
+#### 4. ¿Cómo se prueba un pipe?
+
+**Respuesta:**
+
+Como una función: se crea la clase con `new` y se llama a `transform` con
+distintas entradas, comparando el resultado. No hace falta `TestBed` mientras
+el pipe no use `inject()`. Conviene probar los bordes: texto vacío, una lista
+vacía, una sola palabra más larga que el límite.
+
+<!-- /study-guide:section:teslo-t6-custom-pipes -->
