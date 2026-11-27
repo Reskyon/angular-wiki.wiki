@@ -55,6 +55,9 @@ guía lo dice.
   convierte en archivos estáticos y cómo se sirve con Docker y Nginx; el
   autor lo publica con Coolify y Cloudflare, pero la receta sirve para
   cualquier hosting.
+- [Módulo A6](#módulo-a6-compilación-aot-y-jit): **Compilar antes o en el
+  navegador.** Qué cambia entre AOT y JIT, cuánto pesa la diferencia en este
+  proyecto y por qué «JIT para desarrollo» dejó de ser cierto en Angular 9.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, el código del
 repositorio, cómo funciona por dentro, errores comunes y preguntas de
@@ -3633,3 +3636,225 @@ cliente. La validación que protege al servidor siempre tiene que estar en el
 servidor.
 
 <!-- /study-guide:section:angular-a5-deploy-coolify -->
+
+---
+
+<!-- study-guide:section:angular-a6-aot-jit -->
+## Módulo A6: Compilación AOT y JIT
+
+**El navegador no entiende una plantilla de Angular: alguien tiene que
+traducirla a JavaScript, y la única pregunta es cuándo.** Si se traduce en
+tu computadora, antes de publicar, se llama AOT; si se traduce en el
+navegador de cada visitante, al abrir la página, se llama JIT. Este módulo no
+sale de una clase del curso: parte de una comparación que circula mucho («JIT
+para desarrollo, AOT para producción») y la contrasta con lo que hace hoy el
+proyecto `02-bases`. Esa regla era cierta hasta Angular 8; desde Angular 9,
+los dos comandos que usas todos los días ya compilan por adelantado.
+
+### El problema que resuelve
+
+Una plantilla como esta es HTML con agregados que sólo Angular entiende:
+
+```html
+<h1>{{ name() }}</h1>
+@if (isAdmin()) {
+  <button (click)="remove()">Borrar</button>
+}
+```
+
+El navegador sabe mostrar `<h1>` y `<button>`, pero no sabe qué es
+`{{ name() }}`, `@if` ni `(click)`. Antes de que la aplicación funcione,
+alguien tiene que convertir ese texto en código JavaScript que cree los
+elementos, escriba el texto y escuche el clic. Ese «alguien» es el
+**compilador de Angular**, y puede trabajar en dos momentos distintos.
+
+### Dos momentos para compilar
+
+```text
+JIT (Just In Time, "justo a tiempo")
+  tu computadora                  navegador del visitante
+  --------------                  -----------------------
+  TypeScript -> JS    --descarga-->  app + plantillas como texto
+  (plantillas sin tocar)             + el compilador de Angular
+                                     |
+                                     v
+                                  compila las plantillas al abrir
+                                     |
+                                     v
+                                  recién ahí se ve la página
+
+AOT (Ahead Of Time, "por adelantado")
+  tu computadora                  navegador del visitante
+  --------------                  -----------------------
+  TypeScript -> JS    --descarga-->  app con las plantillas ya
+  plantillas -> instrucciones JS     convertidas en instrucciones
+  (aquí se detectan los errores)     |
+                                     v
+                                  se ve la página
+```
+
+Con **JIT**, cada visitante descarga el compilador junto con la aplicación y
+su navegador hace el trabajo de traducir las plantillas cada vez que abre la
+página. Con **AOT**, ese trabajo se hace una sola vez, al construir, y el
+navegador recibe el resultado.
+
+Una comparación: JIT es mandar un mueble en piezas, con el manual y la
+herramienta; AOT es mandarlo armado. La comparación se queda corta en un
+punto: con AOT el armado además revisa que todas las piezas encajen, cosa que
+ningún manual hace por ti (se ve en «Errores al construir», más abajo).
+
+### Qué recibe el navegador con AOT
+
+La plantilla deja de existir como texto. El compilador la convierte en una
+función con instrucciones del estilo «crea un `<h1>`», «escribe este texto»,
+«si la condición cambia, actualiza esto». Una idea simplificada, no el código
+real (el de verdad usa funciones internas de Angular y queda minificado):
+
+```ts
+// Simplified idea of what the AOT compiler generates for the template above
+function template(mode: 'create' | 'update', ctx: Component) {
+  if (mode === 'create') {
+    createElement('h1')
+    createText('')
+  }
+  if (mode === 'update') {
+    setText(ctx.name())
+    toggleBlock(ctx.isAdmin(), () => {
+      /* create the button and listen to (click) -> ctx.remove() */
+    })
+  }
+}
+```
+
+Por eso con AOT no hace falta enviar el compilador: el navegador sólo
+ejecuta instrucciones ya escritas.
+
+### La prueba: el mismo proyecto con y sin AOT
+
+`ng build` acepta la opción `--aot`, y su valor por defecto es `true`.
+Construir `02-bases` de las dos maneras (Angular 22) da esto:
+
+| Build                        | Carga inicial, sin comprimir | Lo que viaja por la red |
+| ---------------------------- | ---------------------------- | ----------------------- |
+| `ng build` (AOT)             | 235 kB                       | 64 kB                   |
+| `ng build --aot=false` (JIT) | 1,06 MB                      | 257 kB                  |
+
+Con JIT, la carga inicial pesa unas **cuatro veces más**, porque el
+compilador viaja con la aplicación. Tanto, que el build de producción
+**falla**: supera el máximo de 1 MB que `ng new` deja configurado en los
+*budgets* de `angular.json` (los límites de tamaño del build, que se explican
+en el [Módulo A2](#angularjson-el-panel-de-control-del-cli)).
+
+### Errores al construir, no en pantalla
+
+AOT no sólo traduce: también **revisa**. Si una plantilla usa una propiedad
+que no existe (`{{ user().nme }}`) o le pasa a un `input()` un tipo que no
+corresponde, `ng build` se detiene con el error. Con JIT, ese mismo error
+aparece recién cuando alguien abre la pantalla en el navegador. Es lo que
+explica la pregunta 5 del
+[Módulo A2](#5-qué-revisa-el-compilador-de-angular-que-typescript-solo-no-revisa):
+en un proyecto de Angular, el chequeo de tipos de verdad es `ng build`.
+
+Hay también una ganancia de seguridad: como el navegador nunca compila
+plantillas a partir de texto, no hay forma de que un texto que llegue de
+afuera termine interpretado como plantilla.
+
+### Mito: «JIT para desarrollo, AOT para producción»
+
+**Ya no.** Hasta Angular 8, `ng serve` compilaba con JIT, porque reconstruir
+con AOT era lento, y sólo `ng build --prod` usaba AOT. El precio era
+conocido: la aplicación se comportaba distinto en desarrollo y en producción,
+y algunos errores de plantilla aparecían recién al publicar.
+
+Angular 9 estrenó un compilador nuevo, **Ivy**, que compila cada componente
+por separado y lo bastante rápido como para usar AOT siempre. Desde entonces:
+
+- `ng build` usa AOT: la opción `aot` vale `true` por defecto.
+- `ng serve` también: en `02-bases/angular.json`, `serve` usa la
+  configuración `development` de `build`, que no toca `aot`, así que hereda
+  el `true`.
+- `ng build --aot` es redundante: pide algo que ya está activo.
+
+Lo que sí distingue a desarrollo de producción en `angular.json` es otra
+cosa: la configuración `development` apaga la minificación
+(`"optimization": false`) y genera mapas de código (`"sourceMap": true`) para
+depurar el TypeScript original en el navegador.
+
+### La comparación, corregida
+
+| Aspecto                 | JIT                                                      | AOT                                           |
+| ----------------------- | -------------------------------------------------------- | --------------------------------------------- |
+| Cuándo compila          | En el navegador, al abrir la app                         | Al construir (`ng build` y `ng serve`)        |
+| Compilador en el bundle | Sí                                                       | No                                            |
+| Errores de plantilla    | Al abrir la pantalla                                     | Al construir                                  |
+| Primera carga           | Más lenta: descarga el compilador y compila              | Más rápida: sólo ejecuta                      |
+| Dónde se ve hoy         | Proyectos con Angular 8 o anterior, o `aot: false` a propósito | El valor por defecto, en desarrollo y en producción |
+
+### Errores comunes
+
+- Repetir «JIT en desarrollo, AOT en producción» como si fuera la regla
+  actual. Lo fue hasta Angular 8.
+- Escribir `ng build --aot` pensando que activa algo: ya está activo.
+- Poner `"aot": false` en `angular.json` para «compilar más rápido» en
+  desarrollo: se pierden los errores de plantilla al construir y la
+  aplicación deja de comportarse igual que en producción.
+- Confundir AOT con la optimización: AOT traduce plantillas; minificar y
+  quitar el código sin uso es la opción `optimization`.
+
+### Resumen
+
+- Las plantillas tienen que convertirse en JavaScript: JIT lo hace en el
+  navegador, AOT al construir.
+- Con AOT el compilador no viaja al navegador: en `02-bases`, la carga
+  inicial pasa de 1,06 MB (JIT) a 235 kB.
+- AOT detecta los errores de plantilla en el build, no en pantalla.
+- Desde Angular 9 (Ivy), `ng serve` y `ng build` usan AOT por defecto.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Qué diferencia hay entre compilar con AOT y con JIT?
+
+**Respuesta:**
+
+El momento en que se traducen las plantillas. Con AOT se traducen al
+construir la aplicación y el navegador recibe instrucciones de JavaScript ya
+listas; con JIT el navegador recibe las plantillas como texto junto con el
+compilador de Angular, y las traduce al abrir la página. AOT da una carga
+inicial más chica y más rápida, detecta los errores de plantilla en el build
+y evita compilar texto en el cliente. JIT queda para proyectos viejos o para
+casos poco comunes en los que la plantilla no se conoce al construir.
+
+#### 2. ¿`ng serve` usa JIT?
+
+**Respuesta:**
+
+No, desde Angular 9. Hasta Angular 8, `ng serve` compilaba con JIT porque
+reconstruir con AOT era lento. Ivy compila cada componente por separado y
+permitió usar AOT también en desarrollo, de modo que la aplicación se
+comporta igual en `ng serve` y en producción. Se comprueba en `angular.json`:
+`serve` apunta a una configuración de `build`, y la opción `aot` de `build`
+vale `true` por defecto.
+
+#### 3. ¿Por qué un build con `aot: false` pesa más?
+
+**Respuesta:**
+
+Porque el compilador de Angular tiene que viajar al navegador para traducir
+las plantillas allí. En `02-bases`, la carga inicial pasa de 235 kB con AOT a
+1,06 MB sin él, y el build de producción falla por superar el *budget* de
+1 MB. Además, cada visitante gasta tiempo de CPU en compilar lo mismo, cuando
+con AOT se compila una sola vez.
+
+#### 4. ¿En qué ayuda AOT a la seguridad?
+
+**Respuesta:**
+
+En que el navegador nunca convierte texto en plantillas. Con AOT, las
+plantillas existen sólo en el código fuente y llegan al cliente convertidas
+en instrucciones; no hay un compilador en la página que pueda recibir un
+texto armado por un atacante y ejecutarlo como plantilla. No reemplaza las
+otras defensas: Angular sigue escapando lo que se muestra con interpolación,
+y `innerHTML` o `bypassSecurityTrust*` con datos del usuario siguen siendo
+peligrosos.
+
+<!-- /study-guide:section:angular-a6-aot-jit -->

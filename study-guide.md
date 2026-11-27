@@ -108,7 +108,7 @@ cuando buscas un tema concreto.
 | Página                                                   | Proyecto               | Qué cubre                                                                     |
 | -------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
 | [Parte 1: TypeScript sin framework](01-typescript-intro) | `01-typescript-intro/` | Qué es TypeScript, configuración del proyecto, los módulos 1 a 11 y el repaso de tipos de datos |
-| [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales y despliegue en Coolify (A1 a A5) |
+| [Parte 2: Angular](02-bases)                             | `02-bases/`            | Qué es Angular, mitos, framework y bloques, `ng new`, estructura de carpetas, temas puntuales, despliegue en Coolify y compilación AOT y JIT (A1 a A6) |
 | [Parte 3: GIFs App](03-gifs-app)                         | `03-gifs-app/`         | Tailwind CSS, rutas perezosas, dashboard, signals, pedir datos a una API, historial de búsquedas, galería masonry, scroll infinito, depuración, la clave detrás de un proxy y el despliegue (G1 a G15, con G8 al final) |
 | [Parte 4: Country App](04-country-app)                   | `04-country-app/`      | Tailwind CSS y daisyUI, rutas por funcionalidad, layout con rutas hijas, componentes compartidos, iconos SVG, menús y búsqueda, proxy, servicio tipado y búsqueda genérica con `rxResource`, pantalla de detalle, búsqueda en tiempo real, caché, botones de región, búsqueda en la URL y la anatomía de un `rxResource` (C1 a C19) |
 | [Parte 5: Pipes App](05-pipes-app)                       | `05-pipes-app/`        | Pipes de texto (`lowercase`, `uppercase`, `titlecase`), título de la ruta, pipes de números (`number`, `currency`, `percent`) y pipes de fecha (`date`), un pipe propio de zona horaria, el diseño responsive, pipes poco comunes (`i18nSelect`, `i18nPlural`, `slice`, `json`, `keyvalue`), `AsyncPipe`, un componente compartido, un pipe propio con argumento, las constantes, pipes con `enum`, ordenación de arrays, filtrado y reset (PP1 a PP13) |
@@ -172,6 +172,7 @@ angular-ufh/
 │                               Módulo A3: estructura de carpetas por defecto
 │                               Módulo A4: temas puntuales
 │                               Módulo A5: desplegar en Coolify
+│                               Módulo A6: compilación AOT y JIT
 ├── 03-gifs-app/                Parte 3: GIFs App                  → página 03-gifs-app
 │                               Módulo G1: instalar Tailwind CSS en un proyecto con SCSS
 │                               Módulo G2: rutas con carga perezosa
@@ -302,6 +303,7 @@ del módulo en su página.
 | A3    | Estructura de carpetas por defecto         | Saber qué hay en cada carpeta, y estilos globales y de componente |
 | A4    | Temas puntuales                            | Navegar, `@for`/`@if`, `input()`/`output()`, servicios y efectos  |
 | A5    | Desplegar en Coolify                       | Publicar la SPA con Docker, Nginx, Coolify y Cloudflare           |
+| A6    | Compilación AOT y JIT                      | Saber cuándo se compilan las plantillas y por qué hoy es AOT      |
 
 **Parte 3: GIFs App** ([03-gifs-app](03-gifs-app))
 

@@ -48,7 +48,8 @@ dejó resuelto.
     (tipos, interfaces, funciones, clases, genéricos, decoradores).
   - [Parte 2: Angular](02-bases): crear el primer proyecto, entender cada
     carpeta, navegar entre páginas, pasar datos entre componentes, guardar
-    estado en un servicio y publicar la aplicación en internet.
+    estado en un servicio, publicar la aplicación en internet y entender
+    cuándo compila Angular las plantillas (AOT y JIT).
   - [Parte 3: GIFs App](03-gifs-app): una galería de GIFs que pide datos a una
     API. Rutas con carga perezosa, estado con *signals*, historial de
     búsquedas, scroll infinito, depuración y la clave de la API protegida con
