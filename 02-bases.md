@@ -1076,7 +1076,8 @@ proyecto nuevo igual que los demás.
 
 Aparte, el CLI siempre crea `.vscode/mcp.json`, aunque elijas "Ninguna": es la
 configuración del servidor MCP de Angular, que le da a los asistentes
-compatibles herramientas del CLI.
+compatibles herramientas del CLI. Qué es y cómo usarlo está en la página
+[MCP en Angular](mcp).
 
 **Lo que no pregunta, pero decide por ti.** En Angular 22 estas opciones ya
 vienen resueltas y se cambian con una opción del comando:

@@ -50,7 +50,7 @@ errores comunes y preguntas de entrevista con su respuesta.
 
 [Índice de la guía](study-guide) ·
 [Anterior: Parte 9 (Teslo Shop)](09-teslo-shop) ·
-[Siguiente: preguntas y respuestas de entrevista](entrevista-angular)
+[Siguiente: MCP en Angular](mcp)
 
 ---
 

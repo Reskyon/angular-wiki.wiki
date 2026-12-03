@@ -33,11 +33,12 @@ la Parte 1 son ejemplos de TypeScript, la Parte 3 una galería de GIFs, la
 Parte 8 un mapa, la Parte 9 una tienda. Cada parte tiene **su propia página**
 en esta wiki, con el mismo nombre que la carpeta del proyecto en el repositorio
 (`01-typescript-intro/` → [01-typescript-intro](01-typescript-intro)). Además
-hay seis páginas que no son partes sino referencia: [CI/CD y
+hay siete páginas que no son partes sino referencia: [CI/CD y
 despliegue](ci-cd-y-despliegue), la [hoja de atajos](cheatsheet), el [formato
 del código](formato-del-codigo), la [plantilla de un proyecto
 nuevo](nuevo-proyecto), la clase de [microfrontends](microfrontends), que
-explica cómo partir una aplicación grande entre varios equipos, y las
+explica cómo partir una aplicación grande entre varios equipos, la de
+[MCP](mcp), que conecta un asistente de IA con Angular, y las
 [preguntas y respuestas de entrevista](entrevista-angular), que repasan todo
 el curso por nivel de experiencia.
 
@@ -61,6 +62,7 @@ consultarla cuando una página cite un prefijo que no recuerdas:
 | MP      | Parte 8: Maps App (`08-maps-app`)             | MP10: el mapa como componente              |
 | T       | Parte 9: Teslo Shop (`09-teslo-shop`)         | T2: un navbar que se adapta al celular     |
 | P       | CI/CD y despliegue (la plataforma)            | P5: proteger las claves de API             |
+| MC      | MCP en Angular                                | MC5: instalar el servidor                  |
 
 Cuando una página dice «el Módulo G15 de la Parte 3», es eso: la página
 `03-gifs-app`, sección «Módulo G15». En la Parte 3 hay una excepción al orden
@@ -118,6 +120,7 @@ cuando buscas un tema concreto.
 | [Parte 9: Teslo Shop](09-teslo-shop)                     | `09-teslo-shop/`       | Una tienda en línea, en construcción: rutas con un layout compartido y carga perezosa (T1), un navbar que se adapta al celular con `input()`, `ng-template` y `@source inline` (T2), fuentes y una animación propias con `@font-face` y `@theme` (T3), los tipos de la API, el servicio de productos y `rxResource` (T4), y las tarjetas con datos de la API, con `environment`, `computed()` y `@for` (T5), pipes propios para la imagen y el texto (T6), el slug de la ruta como un `input()` con `withComponentInputBinding()` (T7), y un carrusel de fotos con Swiper, `viewChild` y `afterNextRender` (T8) |
 | [CI/CD y despliegue](ci-cd-y-despliegue)                 | —                      | Cómo llega a internet cada app y esta wiki, cómo se guardan las claves de API sin subirlas a git, y un guion para contarlo en una entrevista (P1 a P6) |
 | [Microfrontends en Angular](microfrontends) | — | Qué son, cuándo convienen y cuándo no, un *shell* y varios remotos, la federación de módulos por dentro, el paso a paso con Native Federation, lo que se gana y lo que se paga, y cómo decidir (MF1 a MF7) |
+| [MCP en Angular](mcp) | — | Qué es MCP, para qué y por qué se usa, cómo funciona, el servidor oficial de Angular, instalación, ejemplos, comandos y buenas prácticas (MC1 a MC8) |
 | [Angular: preguntas y respuestas de entrevista](entrevista-angular) | — | El mapa de fundamentos de front end por nivel (de *junior* a *staff*) y cuarenta preguntas generales de entrevista en cuatro niveles (principiante, intermedio, avanzado y experto), con su respuesta y ejemplos |
 | [Hoja de atajos de Angular](cheatsheet)                  | —                      | Referencia rápida de sintaxis, con lo legacy y su forma actual                |
 | [Formato del código](formato-del-codigo)                 | —                      | Comillas simples y sin punto y coma con Prettier, ESLint y formateo al guardar |
@@ -142,6 +145,15 @@ angular-ufh/
 │                               Módulo MF5: paso a paso en Angular
 │                               Módulo MF6: lo que se gana y lo que se paga
 │                               Módulo MF7: cómo decidir
+├── (sin carpeta)                MCP en Angular                     → página mcp
+│                               Módulo MC1: qué es MCP
+│                               Módulo MC2: para qué y por qué se usa
+│                               Módulo MC3: cómo funciona por dentro
+│                               Módulo MC4: el MCP de Angular
+│                               Módulo MC5: instalación
+│                               Módulo MC6: uso y ejemplos
+│                               Módulo MC7: comandos
+│                               Módulo MC8: buenas prácticas
 ├── (sin carpeta)                CI/CD y despliegue                 → página ci-cd-y-despliegue
 │                               Módulo P1: el panorama completo
 │                               Módulo P2: de la edición de la wiki al sitio web
@@ -465,3 +477,19 @@ con rutas diferidas y componentes standalone.
 | MF5   | Paso a paso en Angular                 | Armar un *shell* y un remoto con Native Federation y desplegarlos por separado |
 | MF6   | Lo que se gana y lo que se paga        | Nombrar los costos: versiones, pruebas, rendimiento y monitoreo |
 | MF7   | Cómo decidir                           | Subir la escalera de monolito a microfrontends sólo cuando hace falta |
+
+**MCP en Angular** ([mcp](mcp))
+
+Sirve en cualquier momento, pero aprovecha más a quien ya puede revisar el
+código que propone un asistente.
+
+| Etapa | Tema                      | Resultado esperado                                     |
+| ----- | ------------------------- | ------------------------------------------------------ |
+| MC1   | Qué es MCP                | Explicarlo y distinguirlo de una API                   |
+| MC2   | Para qué y por qué se usa | Saber cuándo ayuda y cuándo no hace falta              |
+| MC3   | Cómo funciona por dentro  | Seguir un pedido entre anfitrión, cliente y servidor   |
+| MC4   | El MCP de Angular         | Elegir entre sus nueve herramientas                    |
+| MC5   | Instalación               | Conectarlo a Claude Code, Codex, VS Code o Cursor      |
+| MC6   | Uso y ejemplos            | Pedir un cambio que se pueda comprobar                 |
+| MC7   | Comandos                  | Agregar, revisar y limitar el servidor                 |
+| MC8   | Buenas prácticas          | Usarlo con los permisos mínimos y revisar el resultado |

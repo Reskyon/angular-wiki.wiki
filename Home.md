@@ -84,6 +84,9 @@ dejó resuelto.
   cómo partir una aplicación grande en varias que cada equipo publica por su
   cuenta, cuándo conviene y cuándo no, y cómo se arma con la federación de
   módulos.
+- [MCP en Angular](mcp): qué es MCP, por qué ayuda a un asistente de IA y cómo
+  instalar y usar el servidor oficial de Angular en Claude Code, Codex y otros
+  editores.
 - [Angular: preguntas y respuestas de entrevista](entrevista-angular): cuarenta
   preguntas generales de entrevista técnica, de principiante a experto, cada una
   con su respuesta, ejemplos y, en los niveles altos, criterios de decisión.
